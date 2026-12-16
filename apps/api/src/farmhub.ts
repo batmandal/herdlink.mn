@@ -46,7 +46,9 @@ export class FarmHub extends DurableObject<Env> {
     if (this.m) return this.m;
     const saved = await this.ctx.storage.get<Meta>('meta');
     if (saved) {
-      saved.modules ??= await this.activeModules(farmId);
+      saved.modules ??= await this.activeModules(farmId); // saved before module filtering existed
+      // never keep values of modules the farm does not have
+      for (const k of Object.keys(saved.state) as Metric[]) if (!saved.modules.includes(METRICS[k].module)) delete saved.state[k];
       return (this.m = saved);
     }
     const th = await this.db.select().from(t.thresholds).where(eq(t.thresholds.farmId, farmId));
@@ -232,9 +234,10 @@ export class FarmHub extends DurableObject<Env> {
 
   /* ---------------- every 5 minutes ---------------- */
   async alarm() {
-    const m = this.m ?? (await this.ctx.storage.get<Meta>('meta'));
-    if (!m) return;
-    this.m = m;
+    // always go through load(): it also upgrades state saved by older versions
+    const farmId = this.m?.farmId ?? (await this.ctx.storage.get<Meta>('meta'))?.farmId;
+    if (!farmId) return;
+    const m = await this.load(farmId);
     const now = Date.now();
     const upto = Math.floor(now / BUCKET) * BUCKET;
     const from = m.flushedTo ?? upto - RAW_KEEP;

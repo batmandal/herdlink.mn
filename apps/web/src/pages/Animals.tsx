@@ -1,10 +1,13 @@
-import { useDeferredValue, useState, type FormEvent } from 'react';
+import { useDeferredValue, useEffect, useState, type FormEvent } from 'react';
+import { useSearch } from '@tanstack/react-router';
 import { SPECIES, type AnimalInput } from '@herdlink/shared';
 import { useAnimals, useFarmId, useFarmMutations, useOverview } from '../api';
 
 export default function Animals() {
   const farmId = useFarmId();
-  const [q, setQ] = useState('');
+  const { q: fromBar } = useSearch({ from: '/app/animals' });
+  const [q, setQ] = useState(fromBar ?? '');
+  useEffect(() => { if (fromBar !== undefined) setQ(fromBar); }, [fromBar]);
   const dq = useDeferredValue(q.trim());
   const list = useAnimals(farmId, dq);
   const ov = useOverview(farmId).data;
@@ -25,7 +28,6 @@ export default function Animals() {
   return (
     <div className="page">
       <div className="head">
-        <h1>Малын бүртгэл</h1>
         <span className="muted">{ov ? `${ov.animals.toLocaleString('mn-MN')} толгой` : ''}</span>
         <button className="btn pri" onClick={() => setAdding((v) => !v)}>{adding ? 'Хаах' : 'Мал нэмэх'}</button>
       </div>

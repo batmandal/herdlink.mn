@@ -1,12 +1,13 @@
 import { useState, type FormEvent } from 'react';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { useAuth } from '../api';
+import { LOGO } from '../components/Shell';
 
 function AuthFrame({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <div className="auth">
       <div className="auth-box">
-        <div className="brand big"><img src="/icon.svg" alt="" width={40} height={40} /><b>HerdLink</b></div>
+        <div className="brand"><svg viewBox="0 0 40 40" aria-hidden="true"><path d={LOGO} /></svg><span>HerdLink</span></div>
         <h1>{title}</h1>
         {children}
       </div>

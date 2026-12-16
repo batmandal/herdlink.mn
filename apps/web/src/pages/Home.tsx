@@ -5,7 +5,7 @@ import { useFarmId, useFarmMutations, useMe, useOverview, type OverviewRes } fro
 import { ago, hhmm } from '../format';
 
 const MOD_NAME: Record<string, string> = { ...Object.fromEntries(Object.entries(MODULES).map(([k, v]) => [k, v.name])), gateway: 'Холболт' };
-const MOD_PAGE: Record<string, '/water' | undefined> = { water: '/water' };
+const MOD_PAGE: Record<string, string | undefined> = { water: '/m/water', fence: '/m/fence', feed: '/m/feed' };
 
 /** most urgent first: not yet acknowledged, then alarm before warn, then the oldest */
 function rank(a: Alert, b: Alert) {
@@ -42,7 +42,9 @@ export function Home() {
   const next = open.filter((a) => a !== top);
   return (
     <div className="home">
-      <p className="kicker">{open.length === 1 ? '1 асуудал' : `${open.length} асуудал`} · хамгийн яаралтай нь эхэнд</p>
+      <div className="hhead">
+        <div><p className="hk">Хамгийн яаралтай нь эхэнд · {hhmm(Date.now())}</p><h1>{open.length} асуудал</h1></div>
+      </div>
       <AlertCard a={top} ov={ov} farmId={farmId} />
       {next.length > 0 && (
         <section className="group" aria-label="Дараа нь">
@@ -69,16 +71,16 @@ function StatusCard({ ov }: { ov: OverviewRes }) {
   }
   const connected = ov.gatewaySeen != null;
   return (
-    <article className="card ok status">
+    <article className="hcalm ic5 okc">
       <div className="txt">
-        <p className="eyebrow">Хэвийн</p>
-        <h1>{connected ? 'Бүгд хэвийн' : 'Асуудал алга'}</h1>
+        <p className="when">Хэвийн</p>
+        <h3>{connected ? 'Бүгд хэвийн' : 'Асуудал алга'}</h3>
         <p className="sub">
           {connected ? `Сүүлд ${hhmm(ov.gatewaySeen!)}-д шалгасан` : 'Төхөөрөмж холбогдоогүй тул одоохондоо зөвхөн малын бүртгэл ажиллаж байна.'}
         </p>
         <div className="act">
-          {connected ? <Link to="/animals" className="btn pri">Малын бүртгэл</Link>
-            : ov.role === 'owner' && <Link to="/settings" className="btn pri">Төхөөрөмж холбох</Link>}
+          {connected ? <Link to="/animals" className="pri">Малын бүртгэл</Link>
+            : ov.role === 'owner' && <Link to="/settings" className="pri">Төхөөрөмж холбох</Link>}
         </div>
       </div>
       <dl className="vit">{vit.map(([l, v]) => <div key={l}><dt>{l}</dt><dd>{v}</dd></div>)}</dl>
@@ -98,29 +100,29 @@ function AlertCard({ a, ov, farmId }: { a: Alert; ov: OverviewRes; farmId: strin
   const err = mut.patchAlert.error ?? mut.command.error;
 
   return (
-    <article className={`card ${a.level}`} aria-live="polite">
+    <article className={`ic5 ${a.level}`} aria-live="polite">
       <div className="txt">
-        <p className="eyebrow">Одоо · {MOD_NAME[a.module] ?? a.module} · {ago(a.startedAt)}</p>
-        <h1>{a.title}</h1>
+        <p className="when">Одоо · {MOD_NAME[a.module] ?? a.module} · {ago(a.startedAt)}</p>
+        <h3>{a.title}</h3>
         <p className="sub">
           {liveDetail(a, ov)}
           {a.assignedTo && <> · {name(a.assignedTo) ?? 'Гишүүн'}-д даалгасан</>}
         </p>
         <div className="act">
           {a.action ? (
-            <button className="btn pri" disabled={!!pending || busy} onClick={() => mut.command.mutate(a.action!.kind)}>
+            <button className="pri" disabled={!!pending || busy} onClick={() => mut.command.mutate(a.action!.kind)}>
               {pending ? `${a.action.label}: ${pending.status === 'sent' ? 'төхөөрөмж рүү илгээсэн' : 'хүлээгдэж байна'}…` : a.action.label}
             </button>
           ) : null}
-          <button className={a.action ? 'btn link' : 'btn pri'} disabled={busy} onClick={() => mut.patchAlert.mutate({ id: a.id, ack: true })}>Хүлээн авлаа</button>
+          <button className={a.action ? '' : 'pri'} disabled={busy} onClick={() => mut.patchAlert.mutate({ id: a.id, ack: true })}>Хүлээн авлаа</button>
           {helpers.length > 0 && (
-            <select className="btn link" aria-label="Даалгах" value={a.assignedTo ?? ''} disabled={busy}
+            <select className="assign" aria-label="Даалгах" value={a.assignedTo ?? ''} disabled={busy}
               onChange={(e) => mut.patchAlert.mutate({ id: a.id, assignTo: e.target.value || null })}>
               <option value="">Даалгах…</option>
               {helpers.map((m) => <option key={m.id} value={m.id}>{m.name}-д даалгах</option>)}
             </select>
           )}
-          {page && <Link to={page} className="btn link">Дэлгэрэнгүй</Link>}
+          {page && <Link to="/m/$module" params={{ module: a.module }}>Дэлгэрэнгүй</Link>}
         </div>
         {err && <p className="err" role="alert">{err.message}</p>}
       </div>

@@ -7,7 +7,7 @@ import { Home } from './pages/Home';
 
 // less-used pages load on demand
 const Animals = lazy(() => import('./pages/Animals'));
-const Water = lazy(() => import('./pages/Water'));
+const ModulePage = lazy(() => import('./pages/Module'));
 const Settings = lazy(() => import('./pages/Settings'));
 
 const root = createRootRoute({ component: Outlet });
@@ -27,12 +27,15 @@ const app = createRoute({
   },
 });
 const home = createRoute({ getParentRoute: () => app, path: '/', component: Home });
-const animals = createRoute({ getParentRoute: () => app, path: '/animals', component: Animals });
-const water = createRoute({ getParentRoute: () => app, path: '/water', component: Water });
+const animals = createRoute({
+  getParentRoute: () => app, path: '/animals', component: Animals,
+  validateSearch: (s: Record<string, unknown>): { q?: string } => (typeof s.q === 'string' && s.q ? { q: s.q } : {}),
+});
+const moduleRoute = createRoute({ getParentRoute: () => app, path: '/m/$module', component: ModulePage });
 const settings = createRoute({ getParentRoute: () => app, path: '/settings', component: Settings });
 
 export const router = createRouter({
-  routeTree: root.addChildren([login, register, app.addChildren([home, animals, water, settings])]),
+  routeTree: root.addChildren([login, register, app.addChildren([home, animals, moduleRoute, settings])]),
   defaultPreload: 'intent',
 });
 declare module '@tanstack/react-router' { interface Register { router: typeof router } }

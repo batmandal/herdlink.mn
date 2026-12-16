@@ -28,10 +28,18 @@ export const queryClient = new QueryClient({
 });
 
 /* ---------- UI state ---------- */
-type Ui = { farmId: string | null; setFarm: (id: string | null) => void; online: boolean; setOnline: (v: boolean) => void };
+type Ui = {
+  farmId: string | null; setFarm: (id: string | null) => void;
+  online: boolean; setOnline: (v: boolean) => void;
+  theme: 'light' | 'dark' | null; setTheme: (t: 'light' | 'dark') => void;
+};
 export const useUi = create<Ui>()(persist(
-  (set) => ({ farmId: null, setFarm: (farmId) => set({ farmId }), online: true, setOnline: (online) => set({ online }) }),
-  { name: 'herdlink-ui', partialize: (s) => ({ farmId: s.farmId }) },
+  (set) => ({
+    farmId: null, setFarm: (farmId) => set({ farmId }),
+    online: true, setOnline: (online) => set({ online }),
+    theme: null, setTheme: (theme) => set({ theme }),
+  }),
+  { name: 'herdlink-ui', partialize: (s) => ({ farmId: s.farmId, theme: s.theme }) },
 ));
 
 export type OverviewRes = Overview & { pending: Command[] };
