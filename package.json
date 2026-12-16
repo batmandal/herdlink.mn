@@ -1,0 +1,25 @@
+{
+  "name": "herdlink-platform",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "dev": "npm run dev --workspace @herdlink/api & npm run dev --workspace @herdlink/web & wait",
+    "build": "npm run build --workspace @herdlink/web",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "test": "npm run test --workspaces --if-present",
+    "db:migrate:local": "npm run db:migrate:local --workspace @herdlink/api",
+    "db:migrate:remote": "npm run db:migrate:remote --workspace @herdlink/api",
+    "deploy": "npm run build && npm run deploy --workspace @herdlink/api",
+    "sim": "node --experimental-strip-types scripts/sim-gateway.ts"
+  },
+  "allowScripts": {
+    "esbuild@0.18.20": true,
+    "esbuild@0.25.12": true,
+    "esbuild@0.28.2": true,
+    "workerd@1.20261210.1": true
+  }
+}

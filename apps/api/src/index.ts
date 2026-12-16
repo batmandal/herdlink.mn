@@ -1,0 +1,304 @@
+import { Hono, type Context } from 'hono';
+import { getCookie, setCookie, deleteCookie } from 'hono/cookie';
+import { HTTPException } from 'hono/http-exception';
+import { drizzle } from 'drizzle-orm/d1';
+import { and, desc, eq, gt, isNull, like, or, sql } from 'drizzle-orm';
+import type { z } from 'zod';
+import {
+  registerInput, loginInput, animalInput, memberInput, thresholdsInput, alertPatch, commandInput, ingestInput,
+  DEFAULT_MODULES, METRICS, isMetric,
+  type Alert, type Animal, type Me, type Member, type ModuleId, type Overview, type Role, type Thresholds,
+} from '@herdlink/shared';
+import * as t from './db/schema';
+import { hashPassword, verifyPassword, DUMMY_HASH, newToken, sha256, SESSION_COOKIE, SESSION_TTL_MS } from './auth';
+import type { Env } from './env';
+export { FarmHub } from './farmhub';
+
+type Vars = { userId: string; farmId: string; role: Role };
+type C = Context<{ Bindings: Env; Variables: Vars }>;
+const app = new Hono<{ Bindings: Env; Variables: Vars }>().basePath('/api');
+const db = (c: C) => drizzle(c.env.DB);
+const hub = (c: C, farmId: string) => c.env.FARM.get(c.env.FARM.idFromName(farmId));
+const isUnique = (e: unknown) => /UNIQUE constraint/.test(`${e} ${(e as { cause?: unknown })?.cause ?? ''}`);
+const fail = (status: 400 | 401 | 403 | 404 | 409, message: string) => { throw new HTTPException(status, { message }); };
+
+async function body<S extends z.ZodType>(c: C, schema: S): Promise<z.infer<S>> {
+  const raw = await c.req.json().catch(() => fail(400, 'JSON буруу байна'));
+  const r = schema.safeParse(raw);
+  if (!r.success) fail(400, r.error.issues[0]?.message ?? 'Мэдээлэл буруу байна');
+  return r.data as z.infer<S>;
+}
+
+app.onError((err, c) => {
+  if (err instanceof HTTPException) return c.json({ error: err.message }, err.status);
+  console.error(err);
+  return c.json({ error: 'Серверийн алдаа гарлаа' }, 500);
+});
+
+/* Mutations must be JSON: a cross-site form cannot send that without a CORS preflight, which we never allow. */
+app.use('*', async (c, next) => {
+  const m = c.req.method;
+  if (m !== 'GET' && m !== 'HEAD' && !c.req.path.startsWith('/api/ingest')
+    && !(c.req.header('content-type') ?? '').startsWith('application/json')) fail(400, 'Content-Type: application/json хэрэгтэй');
+  await next();
+});
+
+/* ---------------- auth ---------------- */
+async function startSession(c: C, userId: string) {
+  const token = newToken();
+  await db(c).insert(t.sessions).values({ id: await sha256(token), userId, expiresAt: Date.now() + SESSION_TTL_MS });
+  setCookie(c, SESSION_COOKIE, token, { httpOnly: true, secure: true, sameSite: 'Lax', path: '/', maxAge: SESSION_TTL_MS / 1000 });
+}
+
+async function me(c: C, userId: string): Promise<Me> {
+  const d = db(c);
+  const [u] = await d.select().from(t.users).where(eq(t.users.id, userId));
+  if (!u) fail(401, 'Нэвтрээгүй байна');
+  const farms = await d.select({ id: t.farms.id, name: t.farms.name, role: t.farmMembers.role })
+    .from(t.farmMembers).innerJoin(t.farms, eq(t.farms.id, t.farmMembers.farmId)).where(eq(t.farmMembers.userId, userId));
+  return { id: u!.id, name: u!.name, phone: u!.phone, farms };
+}
+
+app.post('/auth/register', async (c) => {
+  const inp = await body(c, registerInput);
+  const d = db(c);
+  const [dup] = await d.select({ id: t.users.id }).from(t.users).where(eq(t.users.phone, inp.phone));
+  if (dup) fail(409, 'Энэ дугаар бүртгэлтэй байна');
+  const now = Date.now(), userId = crypto.randomUUID(), farmId = crypto.randomUUID();
+  await d.batch([
+    d.insert(t.users).values({ id: userId, phone: inp.phone, name: inp.name, passwordHash: await hashPassword(inp.password), createdAt: now }),
+    d.insert(t.farms).values({ id: farmId, name: inp.farmName, createdAt: now }),
+    d.insert(t.farmMembers).values({ farmId, userId, role: 'owner' }),
+    d.insert(t.farmModules).values(DEFAULT_MODULES.map((moduleId) => ({ farmId, moduleId, active: true }))),
+  ]);
+  await startSession(c, userId);
+  return c.json(await me(c, userId), 201);
+});
+
+app.post('/auth/login', async (c) => {
+  const inp = await body(c, loginInput);
+  const [u] = await db(c).select().from(t.users).where(eq(t.users.phone, inp.phone));
+  const ok = await verifyPassword(inp.password, u?.passwordHash ?? DUMMY_HASH);
+  if (!u || !ok) fail(401, 'Утасны дугаар эсвэл нууц үг буруу байна');
+  await startSession(c, u!.id);
+  return c.json(await me(c, u!.id));
+});
+
+app.post('/auth/logout', async (c) => {
+  const tok = getCookie(c, SESSION_COOKIE);
+  if (tok) await db(c).delete(t.sessions).where(eq(t.sessions.id, await sha256(tok)));
+  deleteCookie(c, SESSION_COOKIE, { path: '/' });
+  return c.json({ ok: true });
+});
+
+/* everything below needs a session, except the gateway endpoint */
+app.use('*', async (c, next) => {
+  if (c.req.path.startsWith('/api/auth/') || c.req.path.startsWith('/api/ingest')) return next();
+  const tok = getCookie(c, SESSION_COOKIE);
+  if (!tok) fail(401, 'Нэвтрээгүй байна');
+  const [s] = await db(c).select({ userId: t.sessions.userId }).from(t.sessions)
+    .where(and(eq(t.sessions.id, await sha256(tok!)), gt(t.sessions.expiresAt, Date.now())));
+  if (!s) fail(401, 'Нэвтрэх хугацаа дууссан');
+  c.set('userId', s!.userId);
+  await next();
+});
+
+app.get('/me', async (c) => c.json(await me(c, c.var.userId)));
+
+/* ---------------- farm scope ---------------- */
+app.use('/farms/:farmId/*', async (c, next) => {
+  const farmId = c.req.param('farmId')!;
+  const [mem] = await db(c).select({ role: t.farmMembers.role }).from(t.farmMembers)
+    .where(and(eq(t.farmMembers.farmId, farmId), eq(t.farmMembers.userId, c.var.userId)));
+  if (!mem) fail(404, 'Аж ахуй олдсонгүй');
+  c.set('farmId', farmId);
+  c.set('role', mem!.role);
+  await next();
+});
+const ownerOnly = (c: C) => { if (c.var.role !== 'owner') fail(403, 'Зөвхөн эзэн хийх боломжтой'); };
+
+const toAlert = (a: typeof t.alerts.$inferSelect): Alert => ({
+  id: a.id, metric: a.metric, module: a.module, level: a.level, title: a.title, detail: a.detail,
+  action: a.actionKind && a.actionLabel ? { kind: a.actionKind as 'pump_on', label: a.actionLabel } : null,
+  startedAt: a.startedAt, ackedBy: a.ackedBy, ackedAt: a.ackedAt, assignedTo: a.assignedTo,
+});
+
+async function members(c: C, farmId: string): Promise<Member[]> {
+  return db(c).select({ id: t.users.id, name: t.users.name, phone: t.users.phone, role: t.farmMembers.role })
+    .from(t.farmMembers).innerJoin(t.users, eq(t.users.id, t.farmMembers.userId)).where(eq(t.farmMembers.farmId, farmId));
+}
+
+app.get('/farms/:farmId/overview', async (c) => {
+  const farmId = c.var.farmId, d = db(c);
+  const [live, [farm], open, [cnt], mods, mem] = await Promise.all([
+    hub(c, farmId).overview(farmId),
+    d.select().from(t.farms).where(eq(t.farms.id, farmId)),
+    d.select().from(t.alerts).where(and(eq(t.alerts.farmId, farmId), isNull(t.alerts.resolvedAt))),
+    d.select({ n: sql<number>`count(*)` }).from(t.animals).where(eq(t.animals.farmId, farmId)),
+    d.select({ id: t.farmModules.moduleId }).from(t.farmModules).where(and(eq(t.farmModules.farmId, farmId), eq(t.farmModules.active, true))),
+    members(c, farmId),
+  ]);
+  const res: Overview & { pending: typeof live.pending } = {
+    farm: { id: farm!.id, name: farm!.name }, role: c.var.role,
+    state: live.state, gatewaySeen: live.gatewaySeen, pending: live.pending,
+    alerts: open.map(toAlert), animals: cnt?.n ?? 0, modules: mods.map((m) => m.id as ModuleId), members: mem,
+  };
+  return c.json(res);
+});
+
+app.get('/farms/:farmId/live', async (c) => {
+  if (c.req.header('Upgrade') !== 'websocket') fail(400, 'WebSocket хэрэгтэй');
+  const url = new URL(c.req.url);
+  url.searchParams.set('farm', c.var.farmId);
+  return hub(c, c.var.farmId).fetch(new Request(url, c.req.raw));
+});
+
+app.patch('/farms/:farmId/alerts/:id', async (c) => {
+  const inp = await body(c, alertPatch), farmId = c.var.farmId, id = c.req.param('id');
+  const set: Partial<typeof t.alerts.$inferInsert> = {};
+  if (inp.ack) { set.ackedBy = c.var.userId; set.ackedAt = Date.now(); }
+  if (inp.assignTo !== undefined) {
+    if (inp.assignTo && !(await members(c, farmId)).some((m) => m.id === inp.assignTo)) fail(400, 'Ийм гишүүн алга');
+    set.assignedTo = inp.assignTo;
+  }
+  if (!Object.keys(set).length) fail(400, 'Өөрчлөх зүйл алга');
+  const r = await db(c).update(t.alerts).set(set).where(and(eq(t.alerts.id, id), eq(t.alerts.farmId, farmId))).returning();
+  if (!r[0]) fail(404, 'Дохиолол олдсонгүй');
+  await hub(c, farmId).alertsChanged();
+  return c.json(toAlert(r[0]!));
+});
+
+app.post('/farms/:farmId/commands', async (c) => {
+  const inp = await body(c, commandInput);
+  return c.json(await hub(c, c.var.farmId).command(c.var.farmId, inp.kind, c.var.userId), 202);
+});
+
+app.get('/farms/:farmId/readings', async (c) => {
+  const metric = c.req.query('metric') ?? '';
+  if (!isMetric(metric)) fail(400, 'Ийм үзүүлэлт алга');
+  const hours = Math.max(1, Math.min(48, Number(c.req.query('hours') ?? 24) || 24));
+  return c.json(await hub(c, c.var.farmId).readings(c.var.farmId, metric as keyof typeof METRICS, hours));
+});
+
+/* ---------------- registry ---------------- */
+const toAnimal = (a: typeof t.animals.$inferSelect): Animal => ({
+  id: a.id, tag: a.tag, species: a.species, sex: a.sex, birthYear: a.birthYear, name: a.name, note: a.note, createdAt: a.createdAt,
+});
+
+app.get('/farms/:farmId/animals', async (c) => {
+  const q = (c.req.query('q') ?? '').trim();
+  const where = q
+    ? and(eq(t.animals.farmId, c.var.farmId), or(like(t.animals.tag, `%${q}%`), like(t.animals.name, `%${q}%`)))
+    : eq(t.animals.farmId, c.var.farmId);
+  const rows = await db(c).select().from(t.animals).where(where).orderBy(desc(t.animals.createdAt)).limit(200);
+  return c.json(rows.map(toAnimal));
+});
+
+app.post('/farms/:farmId/animals', async (c) => {
+  const inp = await body(c, animalInput);
+  const row = { id: crypto.randomUUID(), farmId: c.var.farmId, tag: inp.tag, species: inp.species, sex: inp.sex,
+    birthYear: inp.birthYear ?? null, name: inp.name || null, note: inp.note || null, createdAt: Date.now() };
+  try { await db(c).insert(t.animals).values(row); }
+  catch (e) { if (isUnique(e)) fail(409, 'Энэ ээмгийн дугаар бүртгэлтэй байна'); throw e; }
+  return c.json(toAnimal(row), 201);
+});
+
+app.patch('/farms/:farmId/animals/:id', async (c) => {
+  const inp = await body(c, animalInput.partial());
+  const r = await db(c).update(t.animals).set({ ...inp, name: inp.name || null, note: inp.note || null })
+    .where(and(eq(t.animals.id, c.req.param('id')), eq(t.animals.farmId, c.var.farmId))).returning();
+  if (!r[0]) fail(404, 'Мал олдсонгүй');
+  return c.json(toAnimal(r[0]!));
+});
+
+app.delete('/farms/:farmId/animals/:id', async (c) => {
+  ownerOnly(c);
+  await db(c).delete(t.animals).where(and(eq(t.animals.id, c.req.param('id')), eq(t.animals.farmId, c.var.farmId)));
+  return c.json({ ok: true });
+});
+
+/* ---------------- members ---------------- */
+app.get('/farms/:farmId/members', async (c) => c.json(await members(c, c.var.farmId)));
+
+app.post('/farms/:farmId/members', async (c) => {
+  ownerOnly(c);
+  const inp = await body(c, memberInput), d = db(c);
+  let [u] = await d.select({ id: t.users.id }).from(t.users).where(eq(t.users.phone, inp.phone));
+  if (!u) {
+    u = { id: crypto.randomUUID() };
+    await d.insert(t.users).values({ id: u.id, phone: inp.phone, name: inp.name, passwordHash: await hashPassword(inp.password), createdAt: Date.now() });
+  }
+  try { await d.insert(t.farmMembers).values({ farmId: c.var.farmId, userId: u.id, role: 'helper' }); }
+  catch { fail(409, 'Энэ хүн аль хэдийн гишүүн байна'); }
+  return c.json(await members(c, c.var.farmId), 201);
+});
+
+app.delete('/farms/:farmId/members/:userId', async (c) => {
+  ownerOnly(c);
+  const uid = c.req.param('userId');
+  if (uid === c.var.userId) fail(400, 'Өөрийгөө хасах боломжгүй');
+  await db(c).delete(t.farmMembers).where(and(eq(t.farmMembers.farmId, c.var.farmId), eq(t.farmMembers.userId, uid), eq(t.farmMembers.role, 'helper')));
+  return c.json(await members(c, c.var.farmId));
+});
+
+/* ---------------- thresholds ---------------- */
+async function thresholdsOf(c: C, farmId: string): Promise<Required<Thresholds>> {
+  const rows = await db(c).select().from(t.thresholds).where(eq(t.thresholds.farmId, farmId));
+  const out = Object.fromEntries(Object.entries(METRICS).map(([k, d]) => [k, { warn: d.warn, alarm: d.alarm }])) as Required<Thresholds>;
+  for (const r of rows) if (isMetric(r.metric)) out[r.metric] = { warn: r.warn, alarm: r.alarm };
+  return out;
+}
+
+app.get('/farms/:farmId/thresholds', async (c) => c.json(await thresholdsOf(c, c.var.farmId)));
+
+app.put('/farms/:farmId/thresholds', async (c) => {
+  ownerOnly(c);
+  const inp = await body(c, thresholdsInput), d = db(c), farmId = c.var.farmId;
+  const ups = [];
+  for (const [metric, v] of Object.entries(inp)) {
+    if (!isMetric(metric)) fail(400, `Ийм үзүүлэлт алга: ${metric}`);
+    if (!(v.alarm < v.warn)) fail(400, `${METRICS[metric as keyof typeof METRICS].label}: аюулын босго анхааруулгынхаас бага байх ёстой`);
+    ups.push(d.insert(t.thresholds).values({ farmId, metric, warn: v.warn, alarm: v.alarm })
+      .onConflictDoUpdate({ target: [t.thresholds.farmId, t.thresholds.metric], set: { warn: v.warn, alarm: v.alarm } }));
+  }
+  if (ups.length) await d.batch(ups as [typeof ups[0], ...typeof ups]);
+  const all = await thresholdsOf(c, farmId);
+  await hub(c, farmId).setThresholds(farmId, all);
+  return c.json(all);
+});
+
+/* ---------------- gateway devices ---------------- */
+app.get('/farms/:farmId/devices', async (c) => {
+  ownerOnly(c);
+  return c.json(await db(c).select({ id: t.devices.id, name: t.devices.name, lastSeen: t.devices.lastSeen, createdAt: t.devices.createdAt })
+    .from(t.devices).where(eq(t.devices.farmId, c.var.farmId)));
+});
+
+app.post('/farms/:farmId/devices', async (c) => {
+  ownerOnly(c);
+  const inp = await c.req.json().catch(() => ({})) as { name?: string };
+  const token = `hlg_${newToken()}`, id = crypto.randomUUID();
+  await db(c).insert(t.devices).values({ id, farmId: c.var.farmId, name: (inp.name ?? 'Gateway').slice(0, 60), tokenHash: await sha256(token), createdAt: Date.now() });
+  return c.json({ id, token }, 201); // the token is shown once
+});
+
+app.delete('/farms/:farmId/devices/:id', async (c) => {
+  ownerOnly(c);
+  await db(c).delete(t.devices).where(and(eq(t.devices.id, c.req.param('id')), eq(t.devices.farmId, c.var.farmId)));
+  return c.json({ ok: true });
+});
+
+/* ---------------- gateway ingest ---------------- */
+app.post('/ingest', async (c) => {
+  const auth = c.req.header('authorization') ?? '';
+  const token = auth.startsWith('Bearer ') ? auth.slice(7) : '';
+  if (!token) fail(401, 'Төхөөрөмжийн токен алга');
+  const [dev] = await db(c).select({ farmId: t.devices.farmId }).from(t.devices).where(eq(t.devices.tokenHash, await sha256(token)));
+  if (!dev) fail(401, 'Токен буруу');
+  const inp = await body(c, ingestInput);
+  return c.json(await hub(c, dev!.farmId).ingest(dev!.farmId, inp));
+});
+
+app.notFound((c) => c.json({ error: 'Олдсонгүй' }, 404));
+
+export default { fetch: app.fetch } satisfies ExportedHandler<Env>;
