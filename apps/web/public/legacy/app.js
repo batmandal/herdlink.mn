@@ -1010,7 +1010,7 @@ function renderPanels(){
   boardLayout();
   BENTO.forEach(([id,cls])=>{ const m=MODULES.find(x=>x.id===id), el=ggrid.querySelector(`.pnl[data-id="${id}"]`); if(!el) return; el.hidden=!isOn(id);
     el.className=`pnl gcard ${m.status} ${cls}${selected===id?' sel':''}`;
-    let ln=LINE[id](m); if(ST.offline&&id!=='drone') ln+=`, ${offAgo()} мин өмнөх`;
+    let ln=LINE[id](m); if(ST.offline&&id!=='drone') ln+=ST.neverSeen?', жишээ утга':`, ${offAgo()} мин өмнөх`;
     el.setAttribute('aria-label',`${m.name}: ${ln}. ${STATUS_TEXT[m.status]}. Дэлгэрэнгүй, тохиргоо`);
     document.getElementById('st-'+id).innerHTML=STAT_SVG[m.status]||STAT_SVG.ok;
     document.getElementById('viz-'+id).innerHTML=ART[id](m); document.getElementById('ln-'+id).textContent=ln; });
@@ -1020,7 +1020,7 @@ function renderPanelsOld(){
     const open=OPEN.has(id)||m.status==='alarm'||m.status==='warn';
     el.className=`pnl gcard ${m.status}${selected===id?' sel':''}${open?' open':''}`; const b=el.querySelector('.badge'); b.className='badge '+m.status; b.textContent=BADGE[m.status];
     const sm=document.getElementById('sum-'+id); sm.textContent=SUM[id](m); sm.className='sum '+(m.status==='ok'||m.status==='off'?'':m.status);
-    document.getElementById('upd-'+id).textContent=id==='drone'?'':ST.offline?`Холболтгүй, сүүлд ${offAgo()} мин өмнө`:'Шинэчлэгдсэн 1 мин өмнө';
+    document.getElementById('upd-'+id).textContent=id==='drone'?'':ST.offline?(ST.neverSeen?'Төхөөрөмж холбогдоогүй, жишээ утга':`Холболтгүй, сүүлд ${offAgo()} мин өмнө`):'Шинэчлэгдсэн 1 мин өмнө';
     const mb=el.querySelector('.more2'); if(mb) mb.textContent=open?'Графикийг нуух':'Графикийг харах';
     document.getElementById('viz-'+id).innerHTML=VIZ[id](); document.getElementById('lg-'+id).innerHTML=LG[id]||''; });
   waterLvl=null; renderKPIs(); }
@@ -1087,7 +1087,7 @@ function refresh(){
   evalAll();
   const list=activeAlerts(), n={ok:0,warn:0,alarm:0}; MODULES.forEach(m=>{ if(n[m.status]!==undefined) n[m.status]++; });
   // summary
-  if(ST.offline) countsEl.innerHTML=`<span class="count">Холболтгүй, төлөв ${offAgo()} мин хуучин</span>`;
+  if(ST.offline) countsEl.innerHTML=`<span class="count">${ST.neverSeen?'Төхөөрөмж холбогдоогүй, жишээ утга':`Холболтгүй, төлөв ${offAgo()} мин хуучин`}</span>`;
   else if(!n.alarm && !n.warn) countsEl.innerHTML=`<span class="count allok">${CHECK_SVG}Бүгд хэвийн</span>`;
   else { const firstA=list.find(x=>x.m.status==='alarm'), firstW=list.find(x=>x.m.status==='warn');
     countsEl.innerHTML=(n.alarm?`<button class="count alarm" data-go="${firstA.m.id}"><i style="background:var(--alarm)"></i>${n.alarm} аюул</button>`:'')+
@@ -1132,11 +1132,12 @@ function activateDroneOld(){ if(ROLE!=='owner') return; confirmBox({title:'Др�
 function droneOn(){ moduleOn('drone'); }
 addEventListener('message',e=>{ if(e.data==='hl:drone-on') droneOn(); });
 function renderNext(){ const el=document.getElementById('nextCard'); const list=activeAlerts();
-  if(ST.offline){ el.hidden=false; el.className='nextcard off'; el.innerHTML=`<small>Дараагийн алхам</small><b>Холболтыг шалгах</b><span>Starlink-ийн тэжээл, антенн дээрх цасыг шалгана уу. Өгөгдөл ${offAgo()} минутын өмнөх.</span>`; return; }
+  if(ST.offline){ el.hidden=false; el.className='nextcard off'; el.innerHTML=ST.neverSeen?`<small>Дараагийн алхам</small><b>Төхөөрөмж холбох</b><span>Хот айлын gateway-г Тохиргоо → Төхөөрөмж хэсгээс холбоно уу. Түүнийг холбох хүртэл самбар дээрх тоонууд жишээ утга.</span>`:`<small>Дараагийн алхам</small><b>Холболтыг шалгах</b><span>Starlink-ийн тэжээл, антенн дээрх цасыг шалгана уу. Өгөгдөл ${offAgo()} минутын өмнөх.</span>`; return; }
   el.hidden=true; } // no standing "next step" card; only the offline notice above is shown
 document.getElementById('nextCard').addEventListener('click',e=>{ const b=e.target.closest('[data-go]'); if(b) select(b.dataset.go); });
 function renderNet(){ const nb=document.getElementById('netbar'); document.body.classList.toggle('offline',!!ST.offline); nb.hidden=!ST.offline;
-  if(ST.offline){ const t=new Date(ST.offSince); nb.innerHTML=`<b>Starlink холболт тасарсан.</b> Сүүлд ${hhmm(t)}-д шинэчлэгдсэн, ${offAgo()} минутын өмнөх өгөгдөл харагдаж байна.`; } }
+  if(ST.offline&&ST.neverSeen){ nb.innerHTML='<b>Төхөөрөмж холбогдоогүй.</b> Харагдаж буй ус, хашаа, өвсний тоонууд жишээ утга. Gateway-г Тохиргоо → Төхөөрөмж хэсгээс холбоно уу.'; }
+  else if(ST.offline){ const t=new Date(ST.offSince); nb.innerHTML=`<b>Starlink холболт тасарсан.</b> Сүүлд ${hhmm(t)}-д шинэчлэгдсэн, ${offAgo()} минутын өмнөх өгөгдөл харагдаж байна.`; } }
 setInterval(()=>{ if(ST.offline){ renderNet(); renderNext(); } },30000);
 /* search: the most common task gets one field */
 const ANIMALS=[{n:'Цагаан эм хонь',sp:'Хонь',id:'2384',rfid:'496 0001 2384',h:'Хонин сүрэг'},{n:'Халтар ухна',sp:'Ямаа',id:'1187',rfid:'496 0001 1187',h:'Ямаан сүрэг'},
@@ -2144,7 +2145,7 @@ document.body.appendChild(aiCard);
 aiCard.addEventListener('click',()=>{ if(selected!=='ai') select('ai'); });
 function aiText(){ const n=activeAlerts().length;
   document.getElementById('aiSt').textContent=n?`${n} зөвлөгөө`:'Хэвийн';
-  document.getElementById('aiNote').textContent=n?'Асуудлуудыг хооронд нь холбож юу хийхийг зөвлөнө.':`Анхаарах зүйл алга. Ус ${Math.round(ST.waterLevel*100)}%, өвс ${ST.hayDays} хоног.`; }
+  document.getElementById('aiNote').textContent=n?'Асуудлуудыг хооронд нь холбож юу хийхийг зөвлөнө.':ST.neverSeen?'Төхөөрөмж холбогдоогүй тул мэдрэгчийн өгөгдөл алга. Gateway-г холбосны дараа зөвлөгөө өгнө.':`Анхаарах зүйл алга. Ус ${Math.round(ST.waterLevel*100)}%, өвс ${ST.hayDays} хоног.`; }
 let mapBaseH=0;
 function aiUnderMap(){ if(!document.body.classList.contains('live')) return;
   if(isNarrow()){ aiCard.style.top=''; return; }   /* phone: height follows the camera card (v11) */
