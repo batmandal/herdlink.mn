@@ -3,10 +3,11 @@ import { getCookie, setCookie, deleteCookie } from 'hono/cookie';
 import { HTTPException } from 'hono/http-exception';
 import { drizzle } from 'drizzle-orm/d1';
 import { and, desc, eq, gt, gte, isNull, like, or, sql } from 'drizzle-orm';
+import type { BatchItem } from 'drizzle-orm/batch';
 import type { z } from 'zod';
 import {
   registerInput, loginInput, animalInput, memberInput, thresholdsInput, alertPatch, commandInput, ingestInput,
-  DEFAULT_MODULES, METRICS, isMetric,
+  DEFAULT_MODULES, METRICS, MODULES, isMetric,
   type Alert, type Animal, type Me, type Member, type ModuleId, type Overview, type Role, type Thresholds,
   type RegistryAnimal, type GpsCollar, type Camera, type CameraEvent,
 } from '@herdlink/shared';
@@ -195,6 +196,18 @@ app.get('/farms/:farmId/animals', async (c) => {
   return c.json(rows.map(toAnimal));
 });
 
+/* switch a module on (the owner, from the module's "Идэвхжүүлэх") */
+app.post('/farms/:farmId/modules', async (c) => {
+  ownerOnly(c);
+  const { module } = (await c.req.json().catch(() => ({}))) as { module?: string };
+  if (!module || !(module in MODULES)) fail(400, 'Ийм модуль алга');
+  const d = db(c), farmId = c.var.farmId;
+  await d.insert(t.farmModules).values({ farmId, moduleId: module!, active: true })
+    .onConflictDoUpdate({ target: [t.farmModules.farmId, t.farmModules.moduleId], set: { active: true } });
+  await hub(c, farmId).modulesChanged(farmId);
+  return c.json({ ok: true });
+});
+
 /* everything the registry module needs, without the 200-row limit of the list above */
 app.get('/farms/:farmId/registry', async (c) => {
   const rows = await db(c).select().from(t.animals).where(eq(t.animals.farmId, c.var.farmId)).orderBy(t.animals.tag).limit(5000);
@@ -322,6 +335,48 @@ app.delete('/farms/:farmId/devices/:id', async (c) => {
 });
 
 /* ---------------- gateway ingest ---------------- */
+
+/* GPS fixes and camera detections go straight to D1 (FarmHub only tracks threshold metrics).
+   Sending them switches the module on for the farm, so a newly connected collar or camera shows up by itself. */
+const ACCEPT_PAST_MS = 48 * 3600_000, ACCEPT_FUTURE_MS = 5 * 60_000, KEEP_FIXES_MS = 30 * 24 * 3600_000;
+async function ingestModules(c: C, farmId: string, inp: z.output<typeof ingestInput>) {
+  const d = db(c), now = Date.now(), ok = (ts: number) => ts > now - ACCEPT_PAST_MS && ts < now + ACCEPT_FUTURE_MS;
+  const stmts: BatchItem<'sqlite'>[] = [];
+  const fixStmts: D1PreparedStatement[] = []; // after the collars exist
+  const turnOn: ModuleId[] = [];
+  if (inp.gps?.length) {
+    turnOn.push('gps');
+    const known = new Map((await d.select({ id: t.collars.id, serial: t.collars.serial }).from(t.collars).where(eq(t.collars.farmId, farmId))).map((k) => [k.serial, k.id]));
+    for (const g of inp.gps) {
+      let id = known.get(g.serial);
+      if (!id) {
+        id = crypto.randomUUID(); known.set(g.serial, id);
+        stmts.push(d.insert(t.collars).values({ id, farmId, serial: g.serial, herd: g.herd ?? 'sheep', battery: g.battery ?? 100, createdAt: now }));
+      } else if (g.battery != null || g.herd) {
+        stmts.push(d.update(t.collars).set({ ...(g.battery != null && { battery: g.battery }), ...(g.herd && { herd: g.herd }) }).where(eq(t.collars.id, id)));
+      }
+      // one statement for all of a collar's fixes (D1 allows 100 bound values per statement, a JSON array is one)
+      const fx = g.fixes.filter((f) => ok(f.ts)).map((f) => [f.ts, f.lat, f.lng]);
+      if (fx.length) fixStmts.push(c.env.DB.prepare(`INSERT OR IGNORE INTO gps_fixes (collar_id, ts, lat, lng)
+        SELECT ?1, value->>0, value->>1, value->>2 FROM json_each(?2)`).bind(id, JSON.stringify(fx)));
+    }
+    // keep 30 days of positions
+    fixStmts.push(c.env.DB.prepare('DELETE FROM gps_fixes WHERE ts < ?1 AND collar_id IN (SELECT id FROM collars WHERE farm_id = ?2)').bind(now - KEEP_FIXES_MS, farmId));
+  }
+  if (inp.cameras?.length || inp.detections?.length) turnOn.push('camera');
+  for (const k of inp.cameras ?? [])
+    stmts.push(d.insert(t.cameras).values({ farmId, id: k.id, name: k.name, scene: k.scene ?? 'pen', online: k.online ?? true })
+      .onConflictDoUpdate({ target: [t.cameras.farmId, t.cameras.id], set: { name: k.name, online: k.online ?? true, ...(k.scene && { scene: k.scene }) } }));
+  const det = (inp.detections ?? []).filter((e) => ok(e.ts));
+  if (det.length) stmts.push(d.insert(t.cameraEvents).values(det.map((e) => ({ id: crypto.randomUUID(), farmId, cameraId: e.camera, ts: e.ts, level: e.level, text: e.text, confidence: e.confidence }))));
+  const active = new Set((await d.select({ m: t.farmModules.moduleId }).from(t.farmModules).where(and(eq(t.farmModules.farmId, farmId), eq(t.farmModules.active, true)))).map((r) => r.m));
+  const add = turnOn.filter((m) => !active.has(m));
+  for (const m of add) stmts.push(d.insert(t.farmModules).values({ farmId, moduleId: m, active: true }).onConflictDoUpdate({ target: [t.farmModules.farmId, t.farmModules.moduleId], set: { active: true } }));
+  if (stmts.length) await d.batch(stmts as [BatchItem<'sqlite'>, ...BatchItem<'sqlite'>[]]);
+  if (fixStmts.length) await c.env.DB.batch(fixStmts);
+  if (add.length) await hub(c, farmId).modulesChanged(farmId);
+}
+
 app.post('/ingest', async (c) => {
   const auth = c.req.header('authorization') ?? '';
   const token = auth.startsWith('Bearer ') ? auth.slice(7) : '';
@@ -329,7 +384,9 @@ app.post('/ingest', async (c) => {
   const [dev] = await db(c).select({ farmId: t.devices.farmId }).from(t.devices).where(eq(t.devices.tokenHash, await sha256(token)));
   if (!dev) fail(401, 'Токен буруу');
   const inp = await body(c, ingestInput);
-  return c.json(await hub(c, dev!.farmId).ingest(dev!.farmId, inp));
+  const farmId = dev!.farmId;
+  if (inp.gps?.length || inp.cameras?.length || inp.detections?.length) await ingestModules(c, farmId, inp);
+  return c.json(await hub(c, farmId).ingest(farmId, inp));
 });
 
 app.notFound((c) => c.json({ error: 'Олдсонгүй' }, 404));

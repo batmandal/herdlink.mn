@@ -230,7 +230,7 @@ const CAMS=HLD&&HLD.cameras&&HLD.cameras.length?HLD.cameras.map(c=>({id:c.id,nam
   {id:4,name:'Гол хаалга',scene:'gate'},{id:5,name:'Өвөлжөөний зам',scene:'road'},{id:6,name:'Тэжээлийн агуулах',scene:'barn'},
   {id:7,name:'Хаваржааны хашаа',scene:'pen',off:true},{id:8,name:'Хаваржааны худаг',scene:'well',off:true}];
 const cam=id=>CAMS.find(c=>c.id===id);
-const VIEWS=[{id:'v1',name:'Харагдац 1',cams:[1,2,3,4,5,6]},{id:'v2',name:'Харагдац 2',cams:[2,3,4]},{id:'ov',name:'Өвөлжөө',cams:[1,4,5,6]},{id:'hv',name:'Хаваржаа',cams:[7,8]}].map(v=>({...v,cams:v.cams.filter(id=>CAMS.some(c=>c.id===id))})).filter(v=>v.cams.length);
+const VIEWS=[{id:'v1',name:'Харагдац 1',cams:[1,2,3,4,5,6]},{id:'v2',name:'Харагдац 2',cams:[2,3,4]},{id:'ov',name:'Өвөлжөө',cams:[1,4,5,6]},{id:'hv',name:'Хаваржаа',cams:[7,8]}].map(v=>({...v,cams:v.cams.filter(id=>CAMS.some(c=>c.id===id))}));
 let view='v1', layout='single', solo=1, tab='live';
 
 /* ---------- time: live vs playback ---------- */

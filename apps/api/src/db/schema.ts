@@ -68,7 +68,7 @@ export const collars = sqliteTable('collars', {
   herd: text('herd').notNull(),
   battery: integer('battery').notNull(),
   createdAt: ts('created_at').notNull(),
-}, (t) => [index('collars_farm').on(t.farmId)]);
+}, (t) => [uniqueIndex('collars_farm_serial').on(t.farmId, t.serial)]);
 
 export const gpsFixes = sqliteTable('gps_fixes', {
   collarId: text('collar_id').notNull().references(() => collars.id, { onDelete: 'cascade' }),

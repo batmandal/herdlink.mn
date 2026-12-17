@@ -1573,3 +1573,9 @@ body.live .dock{top:auto;bottom:calc(env(safe-area-inset-bottom,0px) + 16px)}
 .hl-act .pri{background:#22332A;color:#fff;font-weight:700} .hl-err{color:var(--alarm)!important}
 .hl-boot-err{position:fixed;left:50%;top:40%;transform:translate(-50%,-50%);z-index:200;display:flex;flex-direction:column;gap:8px;align-items:flex-start;padding:22px 24px;border-radius:18px;background:#fff;color:#1E2420;font-family:"Golos Text",sans-serif;box-shadow:0 20px 50px rgba(0,0,0,.2)}
 .hl-boot-err button{border:0;border-radius:12px;padding:10px 16px;background:#22332A;color:#fff;font:700 14px "Golos Text",sans-serif;cursor:pointer}
+/* platform: a board card whose device is not connected yet */
+.hl-no{position:absolute;inset:0;z-index:600;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:16px;text-align:center;background:rgba(242,237,229,.82);color:#1E2420;font-family:"Golos Text",sans-serif;backdrop-filter:blur(2px)}
+.hl-no[hidden]{display:none}
+.hl-no b{font-size:15px;font-weight:700} .hl-no span{font-size:13px;color:#5F6A63}
+:root[data-theme="dark"] .hl-no{background:rgba(14,23,38,.82);color:#EEF1EC} :root[data-theme="dark"] .hl-no span{color:#A6B0AA}
+.cam-v.hl-det .det{display:block}

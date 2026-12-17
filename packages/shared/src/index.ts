@@ -95,8 +95,24 @@ export const GATEWAY_OFFLINE_MS = 15 * 60 * 1000;
 export const ingestInput = z.object({
   readings: z
     .array(z.object({ metric: z.string(), value: z.number().finite(), ts: z.number().int().optional() }))
-    .max(500),
+    .max(500)
+    .default([]),
   acks: z.array(z.object({ id: z.string(), ok: z.boolean() })).max(50).optional(),
+  /** GPS collars: position fixes, collars are created on first report */
+  gps: z.array(z.object({
+    serial: z.string().trim().min(1).max(40),
+    herd: z.enum(['sheep', 'cattle', 'horse', 'horse2', 'horse3']).optional(),
+    battery: z.number().int().min(0).max(100).optional(),
+    fixes: z.array(z.object({ ts: z.number().int(), lat: z.number().min(-90).max(90), lng: z.number().min(-180).max(180) })).max(400),
+  })).max(200).optional(),
+  /** cameras (created/renamed on report) and what they detected */
+  cameras: z.array(z.object({
+    id: z.number().int().min(1).max(99), name: z.string().trim().min(1).max(60), scene: z.string().max(20).optional(), online: z.boolean().optional(),
+  })).max(32).optional(),
+  detections: z.array(z.object({
+    camera: z.number().int().min(1).max(99), ts: z.number().int(), level: z.enum(['info', 'warn', 'alarm']),
+    text: z.string().trim().min(1).max(120), confidence: z.number().int().min(0).max(100),
+  })).max(200).optional(),
 });
 export type IngestInput = z.infer<typeof ingestInput>;
 

@@ -15,6 +15,13 @@
       "when": 1797470620296,
       "tag": "0001_modules_data",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1797474836664,
+      "tag": "0002_collar_serial",
+      "breakpoints": true
     }
   ]
 }

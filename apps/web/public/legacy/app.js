@@ -2089,9 +2089,9 @@ document.body.appendChild(mapCard);
 const CAMP=[45.3721,100.5964];  // Жинст, Баянхонгор (жишээ өвөлжөө)
 const HERDS=[{n:'Хонь',c:'#F3EFE6',k:150,o:[0.0010,-0.0060]},{n:'Ямаа',c:'#D9B26A',k:90,o:[-0.0012,-0.0020]},{n:'Үхэр',c:'#A0623E',k:42,o:[0.0008,0.0035]},{n:'Адуу',c:'#5B4636',k:30,o:[-0.0010,0.0075]}];
 const PASTURE=[[0.013,-0.017],[0.016,0.002],[0.010,0.015],[-0.006,0.017],[-0.016,0.008],[-0.015,-0.012],[-0.002,-0.019]].map(([a,b])=>[CAMP[0]+a,CAMP[1]+b]);
-let lmap=null, dots=[], herdC=[], fenceL=null;
+let lmap=null, dots=[], herdC=[], fenceL=null, HLMAP_REAL=null; // HLMAP_REAL: the platform draws the farm's collars instead (bridge)
 function inPoly(p,poly){ let c=false; for(let i=0,j=poly.length-1;i<poly.length;j=i++){ const [yi,xi]=poly[i],[yj,xj]=poly[j]; if(((yi>p[0])!==(yj>p[0]))&&(p[1]<(xj-xi)*(p[0]-yi)/(yj-yi)+xi)) c=!c; } return c; }
-function initMap(){ if(lmap) return; const el=document.getElementById('lvMap');
+function initMap(){ if(lmap) return; const el=document.getElementById('lvMap'); if(HLMAP_REAL&&typeof L!=='undefined'){ HLMAP_REAL(el); return; }
   if(typeof L==='undefined'){ el.innerHTML='<div class="nomap">Газрын зураг ачаалахад интернет хэрэгтэй</div>'; return; }
   lmap=L.map(el,{zoomControl:false,attributionControl:true,preferCanvas:true,scrollWheelZoom:true}).setView([CAMP[0]-0.002,CAMP[1]-0.001],15);
   L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:18,attribution:'Esri, Maxar'}).addTo(lmap);
@@ -2306,10 +2306,42 @@ if(HL_BOOT){ (function(){
   else if(location.pathname!=='/'){ history.replaceState(null,'','/'); }
 
   /* module summary lines from the farm's data */
+  let gpsData=null, camData=null, loadGps=()=>{}, loadCams=()=>{};
   { const setM=(id,t)=>{ const m=MODULES.find(x=>x.id===id); if(m){ m.baseMetric=t; } };
     setM('registry',`${ST.herd.toLocaleString('ru-RU')} толгой`);
-    if(isOn('gps')) api(`/farms/${farmId}/gps`).then(c=>{ setM('gps',`${c.length} хүзүүвч`); refresh(); }).catch(()=>{});
-    if(isOn('camera')) api(`/farms/${farmId}/cameras`).then(r=>{ const on=r.cameras.filter(c=>c.online).length; setM('camera',`${on}/${r.cameras.length} бичиж байна`); refresh(); }).catch(()=>{}); }
+    loadGps=()=>api(`/farms/${farmId}/gps`).then(c=>{ gpsData=c; if(c.length) setM('gps',`${c.length} хүзүүвч`); drawCollars(); refresh(); }).catch(()=>{});
+    loadCams=()=>api(`/farms/${farmId}/cameras`).then(r=>{ camData=r; const on=r.cameras.filter(c=>c.online).length; if(r.cameras.length) setM('camera',`${on}/${r.cameras.length} бичиж байна`); camCard(); refresh(); }).catch(()=>{});
+    loadGps(); loadCams(); setInterval(()=>{ loadGps(); loadCams(); },60000); }
+
+  /* board cards: the farm's cameras and collars instead of the 3D samples */
+  function camCard(){ const cams=(camData&&camData.cameras||[]).filter(c=>c.online).slice(0,3), card=lcamCard, v=document.getElementById('lcamV');
+    let no=v.querySelector('.hl-no'); if(!no){ no=document.createElement('div'); no.className='hl-no'; v.appendChild(no); }
+    no.hidden=!!cams.length; no.innerHTML='<b>Камер холбогдоогүй</b><span>Камерыг gateway-д холбоход энд гарна</span>';
+    card.querySelectorAll('[data-cam]').forEach((b,i)=>{ const c=cams[i]; b.hidden=cams.length?!c:i>0; if(c) b.textContent=c.name; if(c&&LCAMS[i]){ LCAMS[i].n=c.name; LCAMS[i].w=''; } });
+    if(lcamIx>=Math.max(1,cams.length)) lcamSel(0); else lcamSel(lcamIx);
+    const recent=(camData&&camData.events||[]).filter(e=>e.level!=='info'&&Date.now()-e.ts<3600e3).pop(), det=card.querySelector('.det');
+    if(det&&recent) det.textContent=`${recent.text} · ${hhmm(new Date(recent.ts))}`;
+    v.classList.toggle('hl-det',!!recent); }
+  const HERD_COL={sheep:'#F3EFE6',cattle:'#A0623E',horse:'#5B4636',horse2:'#7A6A55',horse3:'#C08A4A'}, HERD_N={sheep:'Хонь',cattle:'Үхэр',horse:'Адуу',horse2:'Адуу',horse3:'Адуу'};
+  let collarG=null;
+  HLMAP_REAL=el=>{ lmap=L.map(el,{zoomControl:false,attributionControl:true,preferCanvas:true,scrollWheelZoom:true}).setView(CAMP,14);
+    L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:18,attribution:'Esri, Maxar'}).addTo(lmap);
+    collarG=L.layerGroup().addTo(lmap); setTimeout(drawCollars,60); };
+  function drawCollars(){ if(!lmap||!collarG) return; collarG.clearLayers(); const list=(gpsData||[]).filter(c=>c.fixes.length);
+    const card=document.getElementById('lvMap'); let no=card.querySelector('.hl-no');
+    if(!no){ no=document.createElement('div'); no.className='hl-no'; no.innerHTML='<b>GPS хүзүүвч холбогдоогүй</b><span>Хүзүүвч байршлаа илгээхэд энд гарна</span>'; card.appendChild(no); }
+    no.hidden=!!list.length; if(!list.length){ document.getElementById('mapCnt').textContent=''; return; }
+    const pts=list.map(c=>{ const f=c.fixes[c.fixes.length-1], ll=[f[1],f[2]];
+      L.circleMarker(ll,{radius:5,color:'rgba(0,0,0,.55)',weight:1,fillColor:HERD_COL[c.herd]||'#fff',fillOpacity:1}).addTo(collarG)
+        .bindPopup(`<b>${esc(c.animalTag||c.serial)}</b><br>${HERD_N[c.herd]||''} · ${hhmm(new Date(f[0]))} · ${c.battery}%`); return ll; });
+    const fit=()=>{ lmap.invalidateSize(); if(lmap.getSize().x) lmap.fitBounds(L.latLngBounds(pts).pad(0.25),{maxZoom:16}); };
+    fit(); setTimeout(fit,150); setTimeout(fit,800);
+    const per={}; list.forEach(c=>{ const n=HERD_N[c.herd]||c.herd; per[n]=(per[n]||0)+1; });
+    document.getElementById('mapLg').innerHTML=Object.entries(per).map(([n,k])=>`<span><i style="background:${HERD_COL[list.find(c=>(HERD_N[c.herd]||c.herd)===n).herd]}"></i>${n} ${k}</span>`).join('');
+    document.getElementById('mapCnt').textContent=`${list.length} хүзүүвч`; }
+
+  /* switching a module on is saved for the farm */
+  { const _on=moduleOn; moduleOn=function(id){ const was=isOn(id); _on(id); if(!was) api(`/farms/${farmId}/modules`,{method:'POST',body:{module:id}}).catch(fail); }; }
 
   /* no weather source yet: show the clock and the farm, hide the sample forecast */
   document.getElementById('wxTemp').hidden=true; document.querySelector('#wxBtn svg').style.display='none';
