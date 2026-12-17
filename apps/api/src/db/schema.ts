@@ -56,8 +56,23 @@ export const animals = sqliteTable('animals', {
   birthDate: ts('birth_date'),
   damId: text('dam_id'),
   sireId: text('sire_id'),
+  castrated: integer('castrated', { mode: 'boolean' }).notNull().default(false),
+  origin: text('origin'),
+  exitAt: ts('exit_at'),
+  exitReason: text('exit_reason'),
+  exitNote: text('exit_note'),
+  exitBuyer: text('exit_buyer'),
+  exitPrice: integer('exit_price'),
   createdAt: ts('created_at').notNull(),
-}, (t) => [uniqueIndex('animals_farm_tag').on(t.farmId, t.tag)]);
+}, (t) => [uniqueIndex('animals_farm_tag').on(t.farmId, t.tag), uniqueIndex('animals_farm_eid').on(t.farmId, t.eid)]);
+
+/* every ear tag a fixed reader saw (counts at the pen entrance) */
+export const rfidReads = sqliteTable('rfid_reads', {
+  farmId: text('farm_id').notNull().references(() => farms.id, { onDelete: 'cascade' }),
+  eid: text('eid').notNull(),
+  ts: ts('ts').notNull(),
+  source: text('source').notNull(),
+}, (t) => [primaryKey({ columns: [t.farmId, t.eid, t.ts] })]);
 
 /* GPS collars and their position fixes */
 export const collars = sqliteTable('collars', {

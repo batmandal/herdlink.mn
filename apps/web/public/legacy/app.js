@@ -2305,6 +2305,10 @@ if(HL_BOOT){ (function(){
   if(location.pathname==='/settings'){ history.replaceState(null,'','/'); openSettings('users'); }
   else if(location.pathname!=='/'){ history.replaceState(null,'','/'); }
 
+  /* the registry page saved: herd size on home and the board follows */
+  addEventListener('message',e=>{ if(!e.data||e.data.hl!=='registry-changed') return;
+    api(`/farms/${farmId}/overview`).then(ov=>{ ST.herd=ov.animals; const m=MODULES.find(x=>x.id==='registry'); if(m) m.baseMetric=`${ST.herd.toLocaleString('ru-RU')} толгой`; refresh(); }).catch(()=>{}); });
+
   /* module summary lines from the farm's data */
   let gpsData=null, camData=null, loadGps=()=>{}, loadCams=()=>{};
   { const setM=(id,t)=>{ const m=MODULES.find(x=>x.id===id); if(m){ m.baseMetric=t; } };

@@ -14,7 +14,8 @@
     "db:migrate:local": "npm run db:migrate:local --workspace @herdlink/api",
     "db:migrate:remote": "npm run db:migrate:remote --workspace @herdlink/api",
     "deploy": "npm run build && npm run deploy --workspace @herdlink/api",
-    "sim": "node --experimental-strip-types scripts/sim-gateway.ts"
+    "sim": "node --experimental-strip-types scripts/sim-gateway.ts",
+    "test:api": "node scripts/test-registry.mjs"
   },
   "allowScripts": {
     "esbuild@0.18.20": true,

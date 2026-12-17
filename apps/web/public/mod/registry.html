@@ -571,7 +571,7 @@ html[data-nav="back"]::view-transition-old(pages){animation-name:vt-out-r}html[d
 'use strict';
 const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
 const RM=matchMedia('(prefers-reduced-motion: reduce)');
-const NOW=new Date(2026,9,16,14,32),DAY=864e5;
+const NOW=window.HL_DATA&&window.HL_DATA.animals?new Date():new Date(2026,9,16,14,32),DAY=864e5;
 function mulberry(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
 let R=mulberry(20261016);
 const ri=(a,b)=>a+Math.floor(R()*(b-a+1)),pick=a=>a[Math.floor(R()*a.length)];
@@ -642,13 +642,15 @@ const HLREAL=!!(window.HL_DATA&&window.HL_DATA.animals);
 if(HLREAL){ ALL.length=0; const byId=new Map(); const seqs={};
   window.HL_DATA.animals.forEach((r,i)=>{ const sp=SP[r.sp]?r.sp:'sheep', by=r.birthYear||new Date(r.birthDate||r.createdAt).getFullYear();
     const bd=new Date(r.birthDate||new Date(by,3,1).getTime());
-    const a={ord:i,sp,sex:r.sex==='эм'?'F':'M',bd,by,wf:1,color:r.color||'—',seq:seqs[sp]=(seqs[sp]||0)+1,kids:[],ev:[],photos:[null,null,null,null],
+    const a={ord:i,sp,sex:r.sex==='эм'?'F':'M',bd,by,wf:1,color:r.color||'—',seq:parseInt(String(r.tag).replace(/\D/g,''),10)||(seqs[sp]=(seqs[sp]||0)+1),kids:[],ev:[],photos:[null,null,null,null],
       breed:r.breed||'—',tag:r.tag,eid:r.eid||'',sid:'HL-'+by+'-'+pad(i,5),reg:new Date(r.createdAt),active:true,hlId:r.id,_dam:r.damId,_sire:r.sireId,note:r.note};
-    if(r.name) a.mark=r.name; ALL.push(a); byId.set(r.id,a); });
+    a.mark=r.note||r.name||''; if(r.castrated) a.cast=true; a._w=[];
+    if(r.exitAt){ a.exit=new Date(r.exitAt); a.exitR=r.exitReason||'Гарсан'; a.exitNote=r.exitNote; a.exitBuyer=r.exitBuyer; a.exitPrice=r.exitPrice; a.exitUser=true; }
+    a._origin=r.origin; ALL.push(a); byId.set(r.id,a); });
   ALL.forEach(a=>{ const d=byId.get(a._dam), s=byId.get(a._sire);
-    if(d&&s){ a.dam=d; a.sire=s; d.kids.push(a); s.kids.push(a); a.bw=+(SP[a.sp].kg*.08).toFixed(1); a.comp='Хүндрэлгүй'; a.twin=false; }
-    a.origin=a.dam?'Манайд төрсөн':'Анхны бүртгэлээр'; });
-  ALL.forEach(a=>{ if(a.sex==='M'){ a.isSire=a.kids.length>0; a.cast=!a.isSire&&ageY(a)>=1; } });
+    if(d){ a.dam=d; d.kids.push(a); a.comp='Хүндрэлгүй'; a.twin=false; } if(s){ a.sire=s; s.kids.push(a); }
+    a.origin=a._origin||(a.dam?'Манайд төрсөн':'Анхны бүртгэлээр'); });
+  ALL.forEach(a=>{ if(a.sex==='M'){ a.isSire=a.kids.length>0&&!a.cast; } });
 }
 const IDX=new Map(ALL.map(a=>[a.ord,a]));
 /* flags */
@@ -1083,7 +1085,9 @@ $('#fileIn').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!
 let rlT;function renderListSoon(){clearTimeout(rlT);rlT=setTimeout(()=>{if(S.stack[0].p==='list'){const sc=$('#tbl').scrollTop;renderList();$('#tbl').scrollTop=sc;}},50);}
 
 /* ---------- registration form ---------- */
-function nextTag(sp){const mx=ALL.filter(a=>a.sp===sp).reduce((m,a)=>Math.max(m,a.seq),0);return SP[sp].pre+'-'+pad(mx+1,4);}
+function nextTag(sp){const pre=SP[sp].pre+'-',used=new Set(ALL.map(a=>a.tag.toLowerCase()));
+  let n=ALL.reduce((m,a)=>a.tag.startsWith(pre)?Math.max(m,parseInt(a.tag.slice(pre.length),10)||0):m,0)+1;
+  while(used.has((pre+pad(n,4)).toLowerCase()))n++;return pre+pad(n,4);}
 function newEid(){let e;do{e='4960001'+pad(Math.floor(Math.random()*1e8),8)}while(EIDS.has(e));return e;}
 function newForm(sp){S.form={mode:'new',sp:sp||null,sex:null,eid:'',tag:'',bdate:'',ageMode:'date',cls:'',breed:'',color:'',mark:'',origin:'born',dam:null,sire:null,seller:'',photos:[null,null,null,null],cert:null,err:{}};if(sp){S.form.tag=nextTag(sp);S.form.breed=SP[sp].breeds[0];}nav('fwd',()=>go({p:'form'}));}
 function editForm(a){S.form={mode:'edit',a,sp:a.sp,sex:a.sex==='F'?'F':a.cast?'C':'M',eid:a.eid,tag:a.tag,bdate:fD(a.bd).replace(/\./g,'-'),ageMode:'date',breed:a.breed,color:a.color,mark:a.mark||'',origin:a.dam?'born':'bought',dam:a.dam,sire:a.sire,seller:'',photos:a.photos.slice(),cert:a.cert,err:{}};nav('fwd',()=>go({p:'form'}),()=>nm($('#ident h1'),'hero-tag'));}
@@ -1093,7 +1097,7 @@ function renderForm(){const f=S.form,ed=f.mode==='edit',s=f.sp?SP[f.sp]:null;con
   const sires=s?ALL.filter(a=>a.active&&!a.exit&&a.sp===f.sp&&a.isSire):[];
   $('#fwrap').innerHTML=`<div class="fcols"><div>
    <div class="fsec"><h3>Таних тэмдэг</h3><p>RFID ээмгийг уншуулахад дугаар автоматаар бөглөгдөнө.</p>
-    <label class="fl" for="fEid">RFID</label><div class="idrow"><input class="inp m" id="fEid" value="${f.eid?fE(f.eid):''}" placeholder="Уншуулаагүй" readonly aria-invalid="${!!f.err.eid}"><button class="btn" id="fScan" ${ed?'disabled':''}>Уншуулах</button></div>${E('eid')}
+    <label class="fl" for="fEid">RFID</label><div class="idrow"><input class="inp m" id="fEid" value="${f.eid?fE(f.eid):''}" placeholder="${window.HLP?'Уншуулах эсвэл 15 оронтой дугаар':'Уншуулаагүй'}" ${window.HLP?'inputmode="numeric"':'readonly'} aria-invalid="${!!f.err.eid}"><button class="btn" id="fScan" ${ed&&!window.HLP?'disabled':''}>${ed&&window.HLP?'Ээмэг солих':'Уншуулах'}</button></div>${E('eid')}
     <div class="f2"><div><label class="fl" for="fTag">Ээмэгний дугаар</label><input class="inp m" id="fTag" value="${esc(f.tag)}" ${ed?'readonly':''} placeholder="${s?nextTag(f.sp):'Эхлээд төрлөө сонгоно'}" aria-invalid="${!!f.err.tag}">${E('tag')}</div>
      <div><label class="fl">Тусгай дугаар</label><input class="inp m" value="${ed?f.a.sid:'Хадгалахад олгогдоно'}" readonly style="color:var(--ink3)"></div></div></div>
    <div class="fsec"><h3>Үндсэн мэдээлэл</h3>
@@ -1116,10 +1120,10 @@ function renderForm(){const f=S.form,ed=f.mode==='edit',s=f.sp?SP[f.sp]:null;con
    <div class="fsec"><h3>Гэрчилгээ</h3><p>Байгаа бол оруулна. Заавал биш.</p>
     <div class="certup"><span>${f.cert?esc(f.cert.file||f.cert.kind):'Файл сонгоогүй'}</span><button class="btn" data-f-cert>${f.cert?'Солих':'Оруулах'}</button></div></div>
    </div></div>`;}
-function readForm(){const f=S.form;const g=id=>$('#'+id);if(g('fTag'))f.tag=g('fTag').value.trim();if(g('fBd'))f.bdate=g('fBd').value;if(g('fBr')&&f.sp)f.breed=g('fBr').value;if(g('fCol'))f.color=g('fCol').value;if(g('fMark'))f.mark=g('fMark').value.trim();
+function readForm(){const f=S.form;const g=id=>$('#'+id);if(g('fTag'))f.tag=g('fTag').value.trim();if(window.HLP&&g('fEid')){const v=g('fEid').value.trim();f.eid=v?(HLP.parseEid(v)||v.replace(/\s/g,'')):'';}if(g('fBd'))f.bdate=g('fBd').value;if(g('fBr')&&f.sp)f.breed=g('fBr').value;if(g('fCol'))f.color=g('fCol').value;if(g('fMark'))f.mark=g('fMark').value.trim();
   if(g('fDam')&&!g('fDam').disabled)f.dam=IDX.get(+g('fDam').value)||null;if(g('fSire')&&!g('fSire').disabled)f.sire=IDX.get(+g('fSire').value)||null;if(g('fSell'))f.seller=g('fSell').value.trim();}
 $('#fwrap').addEventListener('click',e=>{const f=S.form;if(!f)return;const t=e.target.closest('button');if(!t||t.disabled)return;readForm();
-  if(t.id==='fScan'){t.textContent='Уншиж байна…';t.disabled=true;setTimeout(()=>{f.eid=newEid();f.err.eid=null;renderForm();toast('RFID уншигдлаа');},1100);return;}
+  if(t.id==='fScan'){if(window.HLP){HLP.scanForm(t);return;}t.textContent='Уншиж байна…';t.disabled=true;setTimeout(()=>{f.eid=newEid();f.err.eid=null;renderForm();toast('RFID уншигдлаа');},1100);return;}
   if(t.dataset.fSp){f.sp=t.dataset.fSp;f.tag=nextTag(f.sp);f.breed=SP[f.sp].breeds[0];f.color='';f.dam=f.sire=null;f.err.sp=null;renderForm();return;}
   if('fAdd' in t.dataset){openSpModal(k=>{f.sp=k;f.tag=nextTag(k);f.breed=SP[k].breeds[0];f.color='';f.dam=f.sire=null;renderForm();});return;}
   if(t.dataset.fSex){f.sex=t.dataset.fSex;$$('[data-f-sex]').forEach(x=>x.setAttribute('aria-pressed',x===t));if(f.err.sex){f.err.sex=null;const er=t.parentElement.nextElementSibling;if(er&&er.classList.contains('ferr'))er.remove();}return;}
@@ -1128,22 +1132,25 @@ $('#fwrap').addEventListener('click',e=>{const f=S.form;if(!f)return;const t=e.t
   if('fCert' in t.dataset){const tmp={};S.certFor=tmp;const old=$('#certIn').onchange;$('#certIn').onchange=async ev=>{const fl=ev.target.files[0];ev.target.value='';$('#certIn').onchange=old;if(!fl)return;const img=fl.type.startsWith('image/')?await shrink(fl,1400):null;f.cert={kind:'Оруулсан гэрчилгээ',file:fl.name,img,date:new Date()};renderForm();};$('#certIn').click();}});
 $('#fwrap').addEventListener('change',e=>{if(['fDam','fSire'].includes(e.target.id)){readForm();renderForm();}});
 $('#fSave').onclick=()=>{const f=S.form;readForm();f.err={};const ed=f.mode==='edit';
+  if(window.HLP&&f.eid&&!/^\d{15}$/.test(f.eid))f.err.eid='RFID дугаар 15 оронтой байна.';
   if(!ed){if(!f.eid)f.err.eid='RFID ээмгийг уншуулна уу. Ээмэггүй бол эхлээд ээмэг зүүнэ.';if(!f.sp)f.err.sp='Төрөл зүйлээ сонгоно уу.';
     if(!f.tag&&f.sp)f.tag=nextTag(f.sp);if(f.tag&&ALL.some(a=>a.tag.toLowerCase()===f.tag.toLowerCase()))f.err.tag=`${f.tag} дугаар өөр малд бүртгэлтэй байна.`;
+    if(f.eid&&ALL.some(a=>a.eid===f.eid)){const o=ALL.find(a=>a.eid===f.eid);f.err.eid=`Энэ RFID ${o.tag}-д бүртгэлтэй байна.`;}
     const bd=new Date(f.bdate);if(!f.bdate||isNaN(bd))f.err.bd='Төрсөн огноог оруулна уу.';else if(bd>NOW)f.err.bd='Ирээдүйн огноо байж болохгүй.';
     if(f.origin==='born'){if(!f.dam)f.err.dam='Эхийг сонгоно уу. Мэдэхгүй бол «Худалдаж авсан»-ыг сонгоно.';else if(!isNaN(bd)&&ageY(f.dam,bd)<1.8)f.err.dam=`${f.dam.tag} төл гаргах насанд хүрээгүй байна.`;}
     else if(!f.seller)f.err.seller='Хаанаас авсныг бичнэ үү.';}
   if(!f.sex)f.err.sex='Хүйсээ сонгоно уу.';if(!f.color)f.err.color='Зүсээ сонгоно уу.';
   if(Object.keys(f.err).length){renderForm();$('#fMsg').textContent=`${Object.keys(f.err).length} талбарыг засна уу.`;$('#fMsg').className='msg err';const el=$('.ferr');el&&el.scrollIntoView({block:'center',behavior:RM.matches?'auto':'smooth'});return;}
   $('#fSave').disabled=true;$('#fSave').innerHTML='<span class="spin"></span> Хадгалж байна…';
-  setTimeout(()=>{$('#fSave').disabled=false;let a;
-    if(ed){a=f.a;a.breed=f.breed;a.color=f.color;a.mark=f.mark;a.sex=f.sex==='F'?'F':'M';a.cast=f.sex==='C';if(f.photos.some((p,i)=>p!==a.photos[i]))a.model=null;a.photos=f.photos.slice();a.cert=f.cert;}
+  (window.HLP?HLP.saveForm(f):new Promise(r=>setTimeout(()=>r(null),500))).then(rec=>{$('#fSave').disabled=false;let a;
+    if(ed){a=f.a;if(f.eid&&f.eid!==a.eid){EIDS.delete(a.eid);a.eid=f.eid;EIDS.add(f.eid);}a.breed=f.breed;a.color=f.color;a.mark=f.mark;a.sex=f.sex==='F'?'F':'M';a.cast=f.sex==='C';if(f.photos.some((p,i)=>p!==a.photos[i]))a.model=null;a.photos=f.photos.slice();a.cert=f.cert;}
     else{const s=SP[f.sp],bd=new Date(f.bdate+'T09:00');a={ord:ORD++,sp:f.sp,sex:f.sex==='F'?'F':'M',cast:f.sex==='C',bd,by:bd.getFullYear(),wf:1,color:f.color,seq:+f.tag.replace(/\D/g,'')||1,tag:f.tag,eid:f.eid,breed:f.breed,kids:[],ev:[],photos:f.photos.slice(),active:true,reg:new Date(),mark:f.mark,cert:f.cert,
       dam:f.origin==='born'?f.dam:null,sire:f.origin==='born'?f.sire:null,origin:f.origin==='born'?'Манайд төрсөн':`Худалдаж авсан, ${f.seller}`};
-      a.sid='HL-'+a.by+'-'+pad(a.ord,5);a._w=[];if(a.dam){a.dam.kids.push(a);a.comp='Хүндрэлгүй';}if(a.sire)a.sire.kids.push(a);EIDS.add(a.eid);ALL.push(a);IDX.set(a.ord,a);}
+      a.sid='HL-'+a.by+'-'+pad(a.ord,5);a._w=[];if(a.dam){a.dam.kids.push(a);a.comp='Хүндрэлгүй';}if(a.sire)a.sire.kids.push(a);EIDS.add(a.eid);ALL.push(a);IDX.set(a.ord,a);if(rec)a.hlId=rec.id;}
     if(a.photos.filter(Boolean).length===4&&!ed)a.building=false;
     toast(ed?`${a.tag} хадгалагдлаа`:`${a.tag} бүртгэгдлээ`);S.form=null;
-    S.dirty=true;if(ed){nav('back',()=>{S.stack.pop();go(S.stack[S.stack.length-1],false);});}else{nav('fwd',()=>{S.stack=[{p:'list'}];go({p:'det',id:a.ord});});}},500);};
+    S.dirty=true;if(ed){nav('back',()=>{S.stack.pop();go(S.stack[S.stack.length-1],false);});}else{nav('fwd',()=>{S.stack=[{p:'list'}];go({p:'det',id:a.ord});});}})
+    .catch(err=>{$('#fSave').disabled=false;$('#fSave').textContent=ed?'Хадгалах':'Бүртгэх';$('#fMsg').textContent=err.message||'Хадгалж чадсангүй';$('#fMsg').className='msg err';});};
 
 /* ---------- exit from herd ---------- */
 const EXR=[['Зарсан','Худалдсан, шилжүүлсэн'],['Нядалсан','Өөрийн хэрэгцээнд'],['Хорогдсон','Үхсэн: өвчин, зуд, чоно'],['Алдсан','Төөрсөн, хулгайд алдсан']];
@@ -1160,12 +1167,14 @@ function readExit(){const x=S.ex;const v=id=>{const e=$('#'+id);return e?e.value
   const d=v('exD'),b=v('exB'),p=v('exP'),n=v('exN');if(d!=null)x.date=d;if(b!=null)x.buyer=b;if(p!=null)x.price=p;if(n!=null)x.note=n;}
 $('#exBody').addEventListener('click',e=>{const b=e.target.closest('[data-r]');if(!b)return;readExit();S.ex.r=b.dataset.r;$('#exErr').hidden=true;renderExit();const nb=$(`#exR [data-r="${S.ex.r}"]`);nb&&nb.focus();});
 $('#exOk').onclick=()=>{if(!S.ex)return;readExit();const x=S.ex,a=x.a,d=new Date(x.date+'T12:00');let err='';
-  if(!x.r)err='Шалтгаанаа сонгоно уу.';else if(!x.date||isNaN(d))err='Огноог оруулна уу.';else if(d>new Date())err='Ирээдүйн огноо байж болохгүй.';
+  if(!x.r)err='Шалтгаанаа сонгоно уу.';else if(!x.date||isNaN(d))err='Огноог оруулна уу.';else if(x.date>isoD(new Date()))err='Ирээдүйн огноо байж болохгүй.';
   else if(d<a.bd)err='Төрсөн огнооноос өмнө байж болохгүй.';else if(x.price&&!/^\d[\d\s]*$/.test(x.price))err='Үнийг тоогоор оруулна уу.';
   if(err){const e=$('#exErr');e.textContent=err;e.hidden=false;return;}
+  $('#exOk').disabled=true;(window.HLP?HLP.exit(a,{exitAt:Math.min(+d,Date.now()),exitReason:x.r,exitNote:x.note||null,exitBuyer:x.r==='Зарсан'?x.buyer||null:null,exitPrice:x.r==='Зарсан'&&x.price?+x.price.replace(/\s/g,''):null}):Promise.resolve()).then(()=>{$('#exOk').disabled=false;
   a.exit=d;a.exitR=x.r;a.exitNote=x.note;a.exitBuyer=x.r==='Зарсан'?x.buyer:'';a.exitPrice=x.r==='Зарсан'&&x.price?+x.price.replace(/\s/g,''):null;a.exitUser=true;
-  closeModal('mExit');S.ex=null;S.dirty=true;renderDet();toast(`${a.tag} сүргээс хасагдлаа: ${x.r.toLowerCase()}`);};
-function restoreAnimal(a){if(!a||!a.exitUser)return;['exit','exitR','exitNote','exitBuyer','exitPrice','exitUser'].forEach(k=>delete a[k]);a.active=true;S.dirty=true;renderDet();toast(`${a.tag} сүрэгт буцаагдлаа`);}
+  closeModal('mExit');S.ex=null;S.dirty=true;renderDet();toast(`${a.tag} сүргээс хасагдлаа: ${x.r.toLowerCase()}`);})
+  .catch(er=>{$('#exOk').disabled=false;const e=$('#exErr');e.textContent=er.message||'Хадгалж чадсангүй';e.hidden=false;});};
+function restoreAnimal(a){if(!a||!a.exitUser)return;(window.HLP?HLP.restore(a):Promise.resolve()).then(()=>{['exit','exitR','exitNote','exitBuyer','exitPrice','exitUser'].forEach(k=>delete a[k]);a.active=true;S.dirty=true;renderDet();toast(`${a.tag} сүрэгт буцаагдлаа`);}).catch(er=>toast(er.message||'Хадгалж чадсангүй'));}
 $('#dExit').onclick=()=>openExit(cur());$('#dRestore').onclick=()=>restoreAnimal(cur());
 
 /* ---------- init ---------- */
@@ -1201,7 +1210,7 @@ function rcRun(){ if(RC.running) return; const A=actives(), tot=A.length; RC.run
 document.getElementById('rcount').addEventListener('click',e=>{ const t=e.target.closest('button'); if(!t) return;
   if(t.id==='rcRun'){ rcRun(); return; }
   if(t.dataset.a){ const a=ALL.find(x=>x.ord===+t.dataset.a); if(a) openAnimal(a); return; }
-  if(t.dataset.eid){ const eid=t.dataset.eid; RC.unk=RC.unk.filter(x=>x!==eid); rcRender(); newForm(null); S.form.eid=eid; return; }
+  if(t.dataset.eid){ const eid=t.dataset.eid; RC.unk=RC.unk.filter(x=>x!==eid); rcRender(); newForm(null); S.form.eid=eid; renderForm(); return; }
   if(t.dataset.rc==='okmiss'){ RC.miss=[]; rcRender(); }
   if(t.dataset.rc==='okunk'){ RC.unk=[]; rcRender(); } });
 document.querySelector('.rsim').addEventListener('click',e=>{ const tg=e.target.closest('[data-rst]'); if(tg){ const r=tg.parentElement, on=r.classList.toggle('open'); tg.setAttribute('aria-expanded',String(on)); tg.querySelector('span').textContent=on?'—':'+'; return; } const b=e.target.closest('[data-rs]'); if(!b) return;
@@ -1209,5 +1218,6 @@ document.querySelector('.rsim').addEventListener('click',e=>{ const tg=e.target.
   RC.next=b.dataset.rs; rcRun(); });
 rcRender();
 </script>
+<script src="/mod/registry-platform.js"></script>
 </body>
 </html>

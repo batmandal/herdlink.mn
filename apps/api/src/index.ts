@@ -2,14 +2,14 @@ import { Hono, type Context } from 'hono';
 import { getCookie, setCookie, deleteCookie } from 'hono/cookie';
 import { HTTPException } from 'hono/http-exception';
 import { drizzle } from 'drizzle-orm/d1';
-import { and, desc, eq, gt, gte, isNull, like, or, sql } from 'drizzle-orm';
+import { and, desc, eq, gt, gte, inArray, isNull, like, or, sql } from 'drizzle-orm';
 import type { BatchItem } from 'drizzle-orm/batch';
 import type { z } from 'zod';
 import {
-  registerInput, loginInput, animalInput, memberInput, thresholdsInput, alertPatch, commandInput, ingestInput,
+  registerInput, loginInput, animalInput, animalPatch, parseEid, memberInput, thresholdsInput, alertPatch, commandInput, ingestInput,
   DEFAULT_MODULES, METRICS, MODULES, isMetric,
   type Alert, type Animal, type Me, type Member, type ModuleId, type Overview, type Role, type Thresholds,
-  type RegistryAnimal, type GpsCollar, type Camera, type CameraEvent,
+  type RegistryAnimal, type RfidRead, type GpsCollar, type Camera, type CameraEvent,
 } from '@herdlink/shared';
 import * as t from './db/schema';
 import { hashPassword, verifyPassword, DUMMY_HASH, newToken, sha256, SESSION_COOKIE, SESSION_TTL_MS } from './auth';
@@ -136,7 +136,7 @@ app.get('/farms/:farmId/overview', async (c) => {
     hub(c, farmId).overview(farmId),
     d.select().from(t.farms).where(eq(t.farms.id, farmId)),
     d.select().from(t.alerts).where(and(eq(t.alerts.farmId, farmId), isNull(t.alerts.resolvedAt))),
-    d.select({ n: sql<number>`count(*)` }).from(t.animals).where(eq(t.animals.farmId, farmId)),
+    d.select({ n: sql<number>`count(*)` }).from(t.animals).where(and(eq(t.animals.farmId, farmId), isNull(t.animals.exitAt))),
     d.select({ id: t.farmModules.moduleId }).from(t.farmModules).where(and(eq(t.farmModules.farmId, farmId), eq(t.farmModules.active, true))),
     members(c, farmId),
   ]);
@@ -190,7 +190,7 @@ const toAnimal = (a: Pick<typeof t.animals.$inferSelect, 'id' | 'tag' | 'species
 app.get('/farms/:farmId/animals', async (c) => {
   const q = (c.req.query('q') ?? '').trim();
   const where = q
-    ? and(eq(t.animals.farmId, c.var.farmId), or(like(t.animals.tag, `%${q}%`), like(t.animals.name, `%${q}%`)))
+    ? and(eq(t.animals.farmId, c.var.farmId), or(like(t.animals.tag, `%${q}%`), like(t.animals.name, `%${q}%`), like(t.animals.eid, `%${q.replace(/\D/g, '') || '-'}%`)))
     : eq(t.animals.farmId, c.var.farmId);
   const rows = await db(c).select().from(t.animals).where(where).orderBy(desc(t.animals.createdAt)).limit(200);
   return c.json(rows.map(toAnimal));
@@ -208,10 +208,32 @@ app.post('/farms/:farmId/modules', async (c) => {
   return c.json({ ok: true });
 });
 
+const toRegistry = (a: typeof t.animals.$inferSelect): RegistryAnimal => ({
+  ...toAnimal(a), breed: a.breed, color: a.color, eid: a.eid, birthDate: a.birthDate, damId: a.damId, sireId: a.sireId,
+  castrated: a.castrated, origin: a.origin, exitAt: a.exitAt, exitReason: a.exitReason, exitNote: a.exitNote, exitBuyer: a.exitBuyer, exitPrice: a.exitPrice,
+});
+const uniqueMsg = (e: unknown) => /eid/i.test(String((e as { cause?: unknown })?.cause ?? e))
+  ? 'Энэ RFID ээмэг өөр малд бүртгэлтэй байна' : 'Энэ ээмгийн дугаар бүртгэлтэй байна';
+/** dam and sire must be animals of the same farm (and not the animal itself) */
+async function checkParents(c: C, damId?: string | null, sireId?: string | null, self?: string) {
+  const ids = [damId, sireId].filter((x): x is string => !!x);
+  if (!ids.length) return;
+  if (self && ids.includes(self)) fail(400, 'Мал өөрийнхөө эх, эцэг байж болохгүй');
+  const found = await db(c).select({ id: t.animals.id }).from(t.animals).where(and(eq(t.animals.farmId, c.var.farmId), inArray(t.animals.id, ids)));
+  if (found.length !== new Set(ids).size) fail(400, 'Эх эсвэл эцэг олдсонгүй');
+}
+
+/* ear tags seen by the farm's fixed readers since a time (the registry's count polls this) */
+app.get('/farms/:farmId/rfid', async (c) => {
+  const since = Math.max(Number(c.req.query('since')) || 0, Date.now() - 7 * 24 * 3600_000);
+  const rows = await db(c).select().from(t.rfidReads).where(and(eq(t.rfidReads.farmId, c.var.farmId), gt(t.rfidReads.ts, since))).orderBy(t.rfidReads.ts).limit(5000);
+  return c.json(rows.map((r): RfidRead => ({ eid: r.eid, ts: r.ts, source: r.source })));
+});
+
 /* everything the registry module needs, without the 200-row limit of the list above */
 app.get('/farms/:farmId/registry', async (c) => {
   const rows = await db(c).select().from(t.animals).where(eq(t.animals.farmId, c.var.farmId)).orderBy(t.animals.tag).limit(5000);
-  return c.json(rows.map((a): RegistryAnimal => ({ ...toAnimal(a), breed: a.breed, color: a.color, eid: a.eid, birthDate: a.birthDate, damId: a.damId, sireId: a.sireId })));
+  return c.json(rows.map(toRegistry));
 });
 
 /* GPS collars with the last 24 h of position fixes */
@@ -242,19 +264,30 @@ app.get('/farms/:farmId/cameras', async (c) => {
 
 app.post('/farms/:farmId/animals', async (c) => {
   const inp = await body(c, animalInput);
+  await checkParents(c, inp.damId, inp.sireId);
   const row = { id: crypto.randomUUID(), farmId: c.var.farmId, tag: inp.tag, species: inp.species, sex: inp.sex,
-    birthYear: inp.birthYear ?? null, name: inp.name || null, note: inp.note || null, createdAt: Date.now() };
+    birthYear: inp.birthYear ?? (inp.birthDate ? new Date(inp.birthDate).getFullYear() : null), name: inp.name || null, note: inp.note || null,
+    eid: inp.eid ?? null, breed: inp.breed || null, color: inp.color || null, birthDate: inp.birthDate ?? null,
+    damId: inp.damId ?? null, sireId: inp.sireId ?? null, castrated: inp.castrated ?? false, origin: inp.origin || null, createdAt: Date.now() };
   try { await db(c).insert(t.animals).values(row); }
-  catch (e) { if (isUnique(e)) fail(409, 'Энэ ээмгийн дугаар бүртгэлтэй байна'); throw e; }
-  return c.json(toAnimal(row), 201);
+  catch (e) { if (isUnique(e)) fail(409, uniqueMsg(e)); throw e; }
+  const [saved] = await db(c).select().from(t.animals).where(eq(t.animals.id, row.id));
+  return c.json(toRegistry(saved!), 201);
 });
 
 app.patch('/farms/:farmId/animals/:id', async (c) => {
-  const inp = await body(c, animalInput.partial());
-  const r = await db(c).update(t.animals).set({ ...inp, name: inp.name || null, note: inp.note || null })
-    .where(and(eq(t.animals.id, c.req.param('id')), eq(t.animals.farmId, c.var.farmId))).returning();
+  const inp = await body(c, animalPatch);
+  // only the fields that were sent change; '' clears a text field
+  const set = Object.fromEntries(Object.entries(inp).filter(([, v]) => v !== undefined).map(([k, v]) => [k, v === '' ? null : v]));
+  if (!Object.keys(set).length) fail(400, 'Өөрчлөх зүйл алга');
+  await checkParents(c, inp.damId, inp.sireId, c.req.param('id'));
+  if ('exitAt' in set && set.exitAt === null) Object.assign(set, { exitReason: null, exitNote: null, exitBuyer: null, exitPrice: null });
+  let r;
+  try {
+    r = await db(c).update(t.animals).set(set).where(and(eq(t.animals.id, c.req.param('id')), eq(t.animals.farmId, c.var.farmId))).returning();
+  } catch (e) { if (isUnique(e)) fail(409, uniqueMsg(e)); throw e; }
   if (!r[0]) fail(404, 'Мал олдсонгүй');
-  return c.json(toAnimal(r[0]!));
+  return c.json(toRegistry(r[0]!));
 });
 
 app.delete('/farms/:farmId/animals/:id', async (c) => {
@@ -367,6 +400,13 @@ async function ingestModules(c: C, farmId: string, inp: z.output<typeof ingestIn
   for (const k of inp.cameras ?? [])
     stmts.push(d.insert(t.cameras).values({ farmId, id: k.id, name: k.name, scene: k.scene ?? 'pen', online: k.online ?? true })
       .onConflictDoUpdate({ target: [t.cameras.farmId, t.cameras.id], set: { name: k.name, online: k.online ?? true, ...(k.scene && { scene: k.scene }) } }));
+  const reads = (inp.rfid ?? []).map((r) => ({ eid: parseEid(r.eid), ts: r.ts, source: r.reader ?? 'gateway' })).filter((r) => r.eid && ok(r.ts));
+  if (reads.length) {
+    turnOn.push('registry');
+    fixStmts.push(c.env.DB.prepare(`INSERT OR IGNORE INTO rfid_reads (farm_id, eid, ts, source) SELECT ?1, value->>0, value->>1, value->>2 FROM json_each(?2)`)
+      .bind(farmId, JSON.stringify(reads.map((r) => [r.eid, r.ts, r.source]))));
+    fixStmts.push(c.env.DB.prepare('DELETE FROM rfid_reads WHERE farm_id = ?1 AND ts < ?2').bind(farmId, now - KEEP_FIXES_MS));
+  }
   const det = (inp.detections ?? []).filter((e) => ok(e.ts));
   if (det.length) stmts.push(d.insert(t.cameraEvents).values(det.map((e) => ({ id: crypto.randomUUID(), farmId, cameraId: e.camera, ts: e.ts, level: e.level, text: e.text, confidence: e.confidence }))));
   const active = new Set((await d.select({ m: t.farmModules.moduleId }).from(t.farmModules).where(and(eq(t.farmModules.farmId, farmId), eq(t.farmModules.active, true)))).map((r) => r.m));
@@ -385,7 +425,7 @@ app.post('/ingest', async (c) => {
   if (!dev) fail(401, 'Токен буруу');
   const inp = await body(c, ingestInput);
   const farmId = dev!.farmId;
-  if (inp.gps?.length || inp.cameras?.length || inp.detections?.length) await ingestModules(c, farmId, inp);
+  if (inp.gps?.length || inp.cameras?.length || inp.detections?.length || inp.rfid?.length) await ingestModules(c, farmId, inp);
   return c.json(await hub(c, farmId).ingest(farmId, inp));
 });
 

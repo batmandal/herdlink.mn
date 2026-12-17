@@ -109,6 +109,8 @@ export const ingestInput = z.object({
   cameras: z.array(z.object({
     id: z.number().int().min(1).max(99), name: z.string().trim().min(1).max(60), scene: z.string().max(20).optional(), online: z.boolean().optional(),
   })).max(32).optional(),
+  /** ear tags read by a fixed reader (pen entrance, crush) */
+  rfid: z.array(z.object({ eid: z.string().max(40), ts: z.number().int(), reader: z.string().max(40).optional() })).max(2000).optional(),
   detections: z.array(z.object({
     camera: z.number().int().min(1).max(99), ts: z.number().int(), level: z.enum(['info', 'warn', 'alarm']),
     text: z.string().trim().min(1).max(120), confidence: z.number().int().min(0).max(100),
@@ -118,6 +120,27 @@ export type IngestInput = z.infer<typeof ingestInput>;
 
 /* ---------- registry ---------- */
 export const SPECIES = ['хонь', 'ямаа', 'үхэр', 'адуу', 'тэмээ'] as const;
+/* ---------- RFID ear tags (ISO 11784/11785 FDX-B / HDX: 3-digit country or maker code + 12-digit national id) ---------- */
+/** Pull a 15-digit animal EID out of whatever a reader sends:
+ *  "982000123456789", "982 000123456789", "982_000123456789", "LA 982 000123456789", "0982000123456789\r\n", "A00000982000123456789"… */
+export function parseEid(raw: string): string | null {
+  const groups = raw.match(/\d[\d _-]*\d/g);
+  if (!groups) return null;
+  for (const g of groups) {
+    const d = g.replace(/[ _-]/g, '');
+    if (d.length === 15) return d;
+    if (d.length > 15 && /^0+$/.test(d.slice(0, d.length - 15))) return d.slice(-15); // zero-padded
+  }
+  return null;
+}
+export const eidSchema = z.string().trim().transform((v, ctx) => {
+  const e = parseEid(v);
+  if (!e) { ctx.addIssue({ code: 'custom', message: 'RFID дугаар 15 оронтой байна' }); return z.NEVER; }
+  return e;
+});
+
+export const EXIT_REASONS = ['Зарсан', 'Нядалсан', 'Хорогдсон', 'Алдсан'] as const;
+const opt = <T extends z.ZodTypeAny>(t: T) => t.nullable().optional();
 export const animalInput = z.object({
   tag: z.string().trim().min(1, 'Ээмгийн дугаар оруулна уу').max(40),
   species: z.enum(SPECIES),
@@ -125,6 +148,22 @@ export const animalInput = z.object({
   birthYear: z.number().int().min(1990).max(2100).nullable().optional(),
   name: z.string().trim().max(60).nullable().optional(),
   note: z.string().trim().max(400).nullable().optional(),
+  eid: opt(eidSchema),
+  breed: opt(z.string().trim().max(60)),
+  color: opt(z.string().trim().max(60)),
+  birthDate: opt(z.number().int()),
+  damId: opt(z.string().max(40)),
+  sireId: opt(z.string().max(40)),
+  castrated: z.boolean().optional(),
+  origin: opt(z.string().trim().max(120)),
+});
+/** edit, or take out of / back into the herd */
+export const animalPatch = animalInput.partial().extend({
+  exitAt: opt(z.number().int()),
+  exitReason: opt(z.enum(EXIT_REASONS)),
+  exitNote: opt(z.string().trim().max(400)),
+  exitBuyer: opt(z.string().trim().max(120)),
+  exitPrice: opt(z.number().int().min(0).max(1_000_000_000)),
 });
 export type AnimalInput = z.input<typeof animalInput>;
 
@@ -150,7 +189,12 @@ export type Overview = {
 };
 export type Animal = { id: string; tag: string; species: string; sex: string; birthYear: number | null; name: string | null; note: string | null; createdAt: number };
 /** full registry record, for the registry module */
-export type RegistryAnimal = Animal & { breed: string | null; color: string | null; eid: string | null; birthDate: number | null; damId: string | null; sireId: string | null };
+export type RegistryAnimal = Animal & {
+  breed: string | null; color: string | null; eid: string | null; birthDate: number | null; damId: string | null; sireId: string | null;
+  castrated: boolean; origin: string | null;
+  exitAt: number | null; exitReason: string | null; exitNote: string | null; exitBuyer: string | null; exitPrice: number | null;
+};
+export type RfidRead = { eid: string; ts: number; source: string };
 export type GpsCollar = { id: string; serial: string; herd: string; battery: number; animalTag: string | null; fixes: [ts: number, lat: number, lng: number][] };
 export type Camera = { id: number; name: string; scene: string; online: boolean };
 export type CameraEvent = { id: string; cameraId: number; ts: number; level: 'info' | 'warn' | 'alarm'; text: string; confidence: number };

@@ -22,6 +22,13 @@
       "when": 1797474836664,
       "tag": "0002_collar_serial",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "6",
+      "when": 1797475794462,
+      "tag": "0003_registry_rfid",
+      "breakpoints": true
     }
   ]
 }

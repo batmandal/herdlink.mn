@@ -33,8 +33,11 @@ window.HL_BOOT_P = (async () => {
 /* farm data each module page reads as window.HL_DATA (the page falls back to its sample data without it) */
 const SPECIES_KEY: Record<string, string> = { хонь: 'sheep', ямаа: 'goat', үхэр: 'cattle', адуу: 'horse', тэмээ: 'camel' };
 const MOD_DATA: Record<string, (farmId: string) => Promise<unknown>> = {
+  // always fresh: the page edits the registry
   registry: async (f) => ({
-    animals: (await farmQ<RegistryAnimal[]>(f, 'registry', '/registry')).map((a) => ({ ...a, sp: SPECIES_KEY[a.species] ?? 'sheep' })),
+    farmId: f,
+    animals: (await queryClient.fetchQuery({ queryKey: [f, 'registry'], queryFn: () => api<RegistryAnimal[]>(`/farms/${f}/registry`), staleTime: 0 }))
+      .map((a) => ({ ...a, sp: SPECIES_KEY[a.species] ?? 'sheep' })),
   }),
   gps: async (f) => {
     const [collars, herd] = await Promise.all([farmQ<GpsCollar[]>(f, 'gps', '/gps'), farmQ<RegistryAnimal[]>(f, 'registry', '/registry')]);
@@ -45,6 +48,11 @@ const MOD_DATA: Record<string, (farmId: string) => Promise<unknown>> = {
   camera: (f) => farmQ<{ cameras: Camera[]; events: CameraEvent[] }>(f, 'cameras', '/cameras'),
 };
 window.HL_MODDATA = {};
+/* the registry page saved something: drop cached farm data that depends on it */
+addEventListener('message', (e) => {
+  if ((e.data as { hl?: string } | null)?.hl !== 'registry-changed') return;
+  void window.HL_BOOT_P.then((b) => { if (b) void queryClient.invalidateQueries({ queryKey: [b.farm.id] }); });
+});
 const pages = new Map<string, Promise<string>>();
 window.HL_MOD = async (id) => {
   if (!pages.has(id)) pages.set(id, fetch(`/mod/${id}.html`).then((r) => { if (!r.ok) throw new Error(String(r.status)); return r.text(); }));
