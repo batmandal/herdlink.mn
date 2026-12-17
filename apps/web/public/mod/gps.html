@@ -1,0 +1,1424 @@
+<!DOCTYPE html>
+<html lang="mn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>HerdLink — Сүргийн байршил</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Geologica:wght@500;600;700&family=Onest:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500&display=swap" rel="stylesheet">
+<style>
+/* required styles */
+
+.leaflet-pane,
+.leaflet-tile,
+.leaflet-marker-icon,
+.leaflet-marker-shadow,
+.leaflet-tile-container,
+.leaflet-pane > svg,
+.leaflet-pane > canvas,
+.leaflet-zoom-box,
+.leaflet-image-layer,
+.leaflet-layer {
+	position: absolute;
+	left: 0;
+	top: 0;
+	}
+.leaflet-container {
+	overflow: hidden;
+	}
+.leaflet-tile,
+.leaflet-marker-icon,
+.leaflet-marker-shadow {
+	-webkit-user-select: none;
+	   -moz-user-select: none;
+	        user-select: none;
+	  -webkit-user-drag: none;
+	}
+/* Prevents IE11 from highlighting tiles in blue */
+.leaflet-tile::selection {
+	background: transparent;
+}
+/* Safari renders non-retina tile on retina better with this, but Chrome is worse */
+.leaflet-safari .leaflet-tile {
+	image-rendering: -webkit-optimize-contrast;
+	}
+/* hack that prevents hw layers "stretching" when loading new tiles */
+.leaflet-safari .leaflet-tile-container {
+	width: 1600px;
+	height: 1600px;
+	-webkit-transform-origin: 0 0;
+	}
+.leaflet-marker-icon,
+.leaflet-marker-shadow {
+	display: block;
+	}
+/* .leaflet-container svg: reset svg max-width decleration shipped in Joomla! (joomla.org) 3.x */
+/* .leaflet-container img: map is broken in FF if you have max-width: 100% on tiles */
+.leaflet-container .leaflet-overlay-pane svg {
+	max-width: none !important;
+	max-height: none !important;
+	}
+.leaflet-container .leaflet-marker-pane img,
+.leaflet-container .leaflet-shadow-pane img,
+.leaflet-container .leaflet-tile-pane img,
+.leaflet-container img.leaflet-image-layer,
+.leaflet-container .leaflet-tile {
+	max-width: none !important;
+	max-height: none !important;
+	width: auto;
+	padding: 0;
+	}
+
+.leaflet-container img.leaflet-tile {
+	/* See: https://bugs.chromium.org/p/chromium/issues/detail?id=600120 */
+	mix-blend-mode: plus-lighter;
+}
+
+.leaflet-container.leaflet-touch-zoom {
+	-ms-touch-action: pan-x pan-y;
+	touch-action: pan-x pan-y;
+	}
+.leaflet-container.leaflet-touch-drag {
+	-ms-touch-action: pinch-zoom;
+	/* Fallback for FF which doesn't support pinch-zoom */
+	touch-action: none;
+	touch-action: pinch-zoom;
+}
+.leaflet-container.leaflet-touch-drag.leaflet-touch-zoom {
+	-ms-touch-action: none;
+	touch-action: none;
+}
+.leaflet-container {
+	-webkit-tap-highlight-color: transparent;
+}
+.leaflet-container a {
+	-webkit-tap-highlight-color: rgba(51, 181, 229, 0.4);
+}
+.leaflet-tile {
+	filter: inherit;
+	visibility: hidden;
+	}
+.leaflet-tile-loaded {
+	visibility: inherit;
+	}
+.leaflet-zoom-box {
+	width: 0;
+	height: 0;
+	-moz-box-sizing: border-box;
+	     box-sizing: border-box;
+	z-index: 800;
+	}
+/* workaround for https://bugzilla.mozilla.org/show_bug.cgi?id=888319 */
+.leaflet-overlay-pane svg {
+	-moz-user-select: none;
+	}
+
+.leaflet-pane         { z-index: 400; }
+
+.leaflet-tile-pane    { z-index: 200; }
+.leaflet-overlay-pane { z-index: 400; }
+.leaflet-shadow-pane  { z-index: 500; }
+.leaflet-marker-pane  { z-index: 600; }
+.leaflet-tooltip-pane   { z-index: 650; }
+.leaflet-popup-pane   { z-index: 700; }
+
+.leaflet-map-pane canvas { z-index: 100; }
+.leaflet-map-pane svg    { z-index: 200; }
+
+.leaflet-vml-shape {
+	width: 1px;
+	height: 1px;
+	}
+.lvml {
+	display: inline-block;
+	position: absolute;
+	}
+
+
+/* control positioning */
+
+.leaflet-control {
+	position: relative;
+	z-index: 800;
+	pointer-events: visiblePainted; /* IE 9-10 doesn't have auto */
+	pointer-events: auto;
+	}
+.leaflet-top,
+.leaflet-bottom {
+	position: absolute;
+	z-index: 1000;
+	pointer-events: none;
+	}
+.leaflet-top {
+	top: 0;
+	}
+.leaflet-right {
+	right: 0;
+	}
+.leaflet-bottom {
+	bottom: 0;
+	}
+.leaflet-left {
+	left: 0;
+	}
+.leaflet-control {
+	float: left;
+	clear: both;
+	}
+.leaflet-right .leaflet-control {
+	float: right;
+	}
+.leaflet-top .leaflet-control {
+	margin-top: 10px;
+	}
+.leaflet-bottom .leaflet-control {
+	margin-bottom: 10px;
+	}
+.leaflet-left .leaflet-control {
+	margin-left: 10px;
+	}
+.leaflet-right .leaflet-control {
+	margin-right: 10px;
+	}
+
+
+/* zoom and fade animations */
+
+.leaflet-fade-anim .leaflet-popup {
+	opacity: 0;
+	-webkit-transition: opacity 0.2s linear;
+	   -moz-transition: opacity 0.2s linear;
+	        transition: opacity 0.2s linear;
+	}
+.leaflet-fade-anim .leaflet-map-pane .leaflet-popup {
+	opacity: 1;
+	}
+.leaflet-zoom-animated {
+	-webkit-transform-origin: 0 0;
+	    -ms-transform-origin: 0 0;
+	        transform-origin: 0 0;
+	}
+svg.leaflet-zoom-animated {
+	will-change: transform;
+}
+
+.leaflet-zoom-anim .leaflet-zoom-animated {
+	-webkit-transition: -webkit-transform 0.25s cubic-bezier(0,0,0.25,1);
+	   -moz-transition:    -moz-transform 0.25s cubic-bezier(0,0,0.25,1);
+	        transition:         transform 0.25s cubic-bezier(0,0,0.25,1);
+	}
+.leaflet-zoom-anim .leaflet-tile,
+.leaflet-pan-anim .leaflet-tile {
+	-webkit-transition: none;
+	   -moz-transition: none;
+	        transition: none;
+	}
+
+.leaflet-zoom-anim .leaflet-zoom-hide {
+	visibility: hidden;
+	}
+
+
+/* cursors */
+
+.leaflet-interactive {
+	cursor: pointer;
+	}
+.leaflet-grab {
+	cursor: -webkit-grab;
+	cursor:    -moz-grab;
+	cursor:         grab;
+	}
+.leaflet-crosshair,
+.leaflet-crosshair .leaflet-interactive {
+	cursor: crosshair;
+	}
+.leaflet-popup-pane,
+.leaflet-control {
+	cursor: auto;
+	}
+.leaflet-dragging .leaflet-grab,
+.leaflet-dragging .leaflet-grab .leaflet-interactive,
+.leaflet-dragging .leaflet-marker-draggable {
+	cursor: move;
+	cursor: -webkit-grabbing;
+	cursor:    -moz-grabbing;
+	cursor:         grabbing;
+	}
+
+/* marker & overlays interactivity */
+.leaflet-marker-icon,
+.leaflet-marker-shadow,
+.leaflet-image-layer,
+.leaflet-pane > svg path,
+.leaflet-tile-container {
+	pointer-events: none;
+	}
+
+.leaflet-marker-icon.leaflet-interactive,
+.leaflet-image-layer.leaflet-interactive,
+.leaflet-pane > svg path.leaflet-interactive,
+svg.leaflet-image-layer.leaflet-interactive path {
+	pointer-events: visiblePainted; /* IE 9-10 doesn't have auto */
+	pointer-events: auto;
+	}
+
+/* visual tweaks */
+
+.leaflet-container {
+	background: #ddd;
+	outline-offset: 1px;
+	}
+.leaflet-container a {
+	color: #0078A8;
+	}
+.leaflet-zoom-box {
+	border: 2px dotted #38f;
+	background: rgba(255,255,255,0.5);
+	}
+
+
+/* general typography */
+.leaflet-container {
+	font-family: "Helvetica Neue", Arial, Helvetica, sans-serif;
+	font-size: 12px;
+	font-size: 0.75rem;
+	line-height: 1.5;
+	}
+
+
+/* general toolbar styles */
+
+.leaflet-bar {
+	box-shadow: 0 1px 5px rgba(0,0,0,0.65);
+	border-radius: 4px;
+	}
+.leaflet-bar a {
+	background-color: #fff;
+	border-bottom: 1px solid #ccc;
+	width: 26px;
+	height: 26px;
+	line-height: 26px;
+	display: block;
+	text-align: center;
+	text-decoration: none;
+	color: black;
+	}
+.leaflet-bar a,
+.leaflet-control-layers-toggle {
+	background-position: 50% 50%;
+	background-repeat: no-repeat;
+	display: block;
+	}
+.leaflet-bar a:hover,
+.leaflet-bar a:focus {
+	background-color: #f4f4f4;
+	}
+.leaflet-bar a:first-child {
+	border-top-left-radius: 4px;
+	border-top-right-radius: 4px;
+	}
+.leaflet-bar a:last-child {
+	border-bottom-left-radius: 4px;
+	border-bottom-right-radius: 4px;
+	border-bottom: none;
+	}
+.leaflet-bar a.leaflet-disabled {
+	cursor: default;
+	background-color: #f4f4f4;
+	color: #bbb;
+	}
+
+.leaflet-touch .leaflet-bar a {
+	width: 30px;
+	height: 30px;
+	line-height: 30px;
+	}
+.leaflet-touch .leaflet-bar a:first-child {
+	border-top-left-radius: 2px;
+	border-top-right-radius: 2px;
+	}
+.leaflet-touch .leaflet-bar a:last-child {
+	border-bottom-left-radius: 2px;
+	border-bottom-right-radius: 2px;
+	}
+
+/* zoom control */
+
+.leaflet-control-zoom-in,
+.leaflet-control-zoom-out {
+	font: bold 18px 'Lucida Console', Monaco, monospace;
+	text-indent: 1px;
+	}
+
+.leaflet-touch .leaflet-control-zoom-in, .leaflet-touch .leaflet-control-zoom-out  {
+	font-size: 22px;
+	}
+
+
+/* layers control */
+
+.leaflet-control-layers {
+	box-shadow: 0 1px 5px rgba(0,0,0,0.4);
+	background: #fff;
+	border-radius: 5px;
+	}
+.leaflet-control-layers-toggle {
+	width: 36px;
+	height: 36px;
+	}
+.leaflet-retina .leaflet-control-layers-toggle {
+	background-size: 26px 26px;
+	}
+.leaflet-touch .leaflet-control-layers-toggle {
+	width: 44px;
+	height: 44px;
+	}
+.leaflet-control-layers .leaflet-control-layers-list,
+.leaflet-control-layers-expanded .leaflet-control-layers-toggle {
+	display: none;
+	}
+.leaflet-control-layers-expanded .leaflet-control-layers-list {
+	display: block;
+	position: relative;
+	}
+.leaflet-control-layers-expanded {
+	padding: 6px 10px 6px 6px;
+	color: #333;
+	background: #fff;
+	}
+.leaflet-control-layers-scrollbar {
+	overflow-y: scroll;
+	overflow-x: hidden;
+	padding-right: 5px;
+	}
+.leaflet-control-layers-selector {
+	margin-top: 2px;
+	position: relative;
+	top: 1px;
+	}
+.leaflet-control-layers label {
+	display: block;
+	font-size: 13px;
+	font-size: 1.08333em;
+	}
+.leaflet-control-layers-separator {
+	height: 0;
+	border-top: 1px solid #ddd;
+	margin: 5px -10px 5px -6px;
+	}
+
+/* Default icon URLs */
+.leaflet-default-icon-path { /* used only in path-guessing heuristic, see L.Icon.Default */
+	}
+
+
+/* attribution and scale controls */
+
+.leaflet-container .leaflet-control-attribution {
+	background: #fff;
+	background: rgba(255, 255, 255, 0.8);
+	margin: 0;
+	}
+.leaflet-control-attribution,
+.leaflet-control-scale-line {
+	padding: 0 5px;
+	color: #333;
+	line-height: 1.4;
+	}
+.leaflet-control-attribution a {
+	text-decoration: none;
+	}
+.leaflet-control-attribution a:hover,
+.leaflet-control-attribution a:focus {
+	text-decoration: underline;
+	}
+.leaflet-attribution-flag {
+	display: inline !important;
+	vertical-align: baseline !important;
+	width: 1em;
+	height: 0.6669em;
+	}
+.leaflet-left .leaflet-control-scale {
+	margin-left: 5px;
+	}
+.leaflet-bottom .leaflet-control-scale {
+	margin-bottom: 5px;
+	}
+.leaflet-control-scale-line {
+	border: 2px solid #777;
+	border-top: none;
+	line-height: 1.1;
+	padding: 2px 5px 1px;
+	white-space: nowrap;
+	-moz-box-sizing: border-box;
+	     box-sizing: border-box;
+	background: rgba(255, 255, 255, 0.8);
+	text-shadow: 1px 1px #fff;
+	}
+.leaflet-control-scale-line:not(:first-child) {
+	border-top: 2px solid #777;
+	border-bottom: none;
+	margin-top: -2px;
+	}
+.leaflet-control-scale-line:not(:first-child):not(:last-child) {
+	border-bottom: 2px solid #777;
+	}
+
+.leaflet-touch .leaflet-control-attribution,
+.leaflet-touch .leaflet-control-layers,
+.leaflet-touch .leaflet-bar {
+	box-shadow: none;
+	}
+.leaflet-touch .leaflet-control-layers,
+.leaflet-touch .leaflet-bar {
+	border: 2px solid rgba(0,0,0,0.2);
+	background-clip: padding-box;
+	}
+
+
+/* popup */
+
+.leaflet-popup {
+	position: absolute;
+	text-align: center;
+	margin-bottom: 20px;
+	}
+.leaflet-popup-content-wrapper {
+	padding: 1px;
+	text-align: left;
+	border-radius: 12px;
+	}
+.leaflet-popup-content {
+	margin: 13px 24px 13px 20px;
+	line-height: 1.3;
+	font-size: 13px;
+	font-size: 1.08333em;
+	min-height: 1px;
+	}
+.leaflet-popup-content p {
+	margin: 17px 0;
+	margin: 1.3em 0;
+	}
+.leaflet-popup-tip-container {
+	width: 40px;
+	height: 20px;
+	position: absolute;
+	left: 50%;
+	margin-top: -1px;
+	margin-left: -20px;
+	overflow: hidden;
+	pointer-events: none;
+	}
+.leaflet-popup-tip {
+	width: 17px;
+	height: 17px;
+	padding: 1px;
+
+	margin: -10px auto 0;
+	pointer-events: auto;
+
+	-webkit-transform: rotate(45deg);
+	   -moz-transform: rotate(45deg);
+	    -ms-transform: rotate(45deg);
+	        transform: rotate(45deg);
+	}
+.leaflet-popup-content-wrapper,
+.leaflet-popup-tip {
+	background: white;
+	color: #333;
+	box-shadow: 0 3px 14px rgba(0,0,0,0.4);
+	}
+.leaflet-container a.leaflet-popup-close-button {
+	position: absolute;
+	top: 0;
+	right: 0;
+	border: none;
+	text-align: center;
+	width: 24px;
+	height: 24px;
+	font: 16px/24px Tahoma, Verdana, sans-serif;
+	color: #757575;
+	text-decoration: none;
+	background: transparent;
+	}
+.leaflet-container a.leaflet-popup-close-button:hover,
+.leaflet-container a.leaflet-popup-close-button:focus {
+	color: #585858;
+	}
+.leaflet-popup-scrolled {
+	overflow: auto;
+	}
+
+.leaflet-oldie .leaflet-popup-content-wrapper {
+	-ms-zoom: 1;
+	}
+.leaflet-oldie .leaflet-popup-tip {
+	width: 24px;
+	margin: 0 auto;
+
+	-ms-filter: "progid:DXImageTransform.Microsoft.Matrix(M11=0.70710678, M12=0.70710678, M21=-0.70710678, M22=0.70710678)";
+	filter: progid:DXImageTransform.Microsoft.Matrix(M11=0.70710678, M12=0.70710678, M21=-0.70710678, M22=0.70710678);
+	}
+
+.leaflet-oldie .leaflet-control-zoom,
+.leaflet-oldie .leaflet-control-layers,
+.leaflet-oldie .leaflet-popup-content-wrapper,
+.leaflet-oldie .leaflet-popup-tip {
+	border: 1px solid #999;
+	}
+
+
+/* div icon */
+
+.leaflet-div-icon {
+	background: #fff;
+	border: 1px solid #666;
+	}
+
+
+/* Tooltip */
+/* Base styles for the element that has a tooltip */
+.leaflet-tooltip {
+	position: absolute;
+	padding: 6px;
+	background-color: #fff;
+	border: 1px solid #fff;
+	border-radius: 3px;
+	color: #222;
+	white-space: nowrap;
+	-webkit-user-select: none;
+	-moz-user-select: none;
+	-ms-user-select: none;
+	user-select: none;
+	pointer-events: none;
+	box-shadow: 0 1px 3px rgba(0,0,0,0.4);
+	}
+.leaflet-tooltip.leaflet-interactive {
+	cursor: pointer;
+	pointer-events: auto;
+	}
+.leaflet-tooltip-top:before,
+.leaflet-tooltip-bottom:before,
+.leaflet-tooltip-left:before,
+.leaflet-tooltip-right:before {
+	position: absolute;
+	pointer-events: none;
+	border: 6px solid transparent;
+	background: transparent;
+	content: "";
+	}
+
+/* Directions */
+
+.leaflet-tooltip-bottom {
+	margin-top: 6px;
+}
+.leaflet-tooltip-top {
+	margin-top: -6px;
+}
+.leaflet-tooltip-bottom:before,
+.leaflet-tooltip-top:before {
+	left: 50%;
+	margin-left: -6px;
+	}
+.leaflet-tooltip-top:before {
+	bottom: 0;
+	margin-bottom: -12px;
+	border-top-color: #fff;
+	}
+.leaflet-tooltip-bottom:before {
+	top: 0;
+	margin-top: -12px;
+	margin-left: -6px;
+	border-bottom-color: #fff;
+	}
+.leaflet-tooltip-left {
+	margin-left: -6px;
+}
+.leaflet-tooltip-right {
+	margin-left: 6px;
+}
+.leaflet-tooltip-left:before,
+.leaflet-tooltip-right:before {
+	top: 50%;
+	margin-top: -6px;
+	}
+.leaflet-tooltip-left:before {
+	right: 0;
+	margin-right: -12px;
+	border-left-color: #fff;
+	}
+.leaflet-tooltip-right:before {
+	left: 0;
+	margin-left: -12px;
+	border-right-color: #fff;
+	}
+
+/* Printing */
+
+@media print {
+	/* Prevent printers from removing background-images of controls. */
+	.leaflet-control {
+		-webkit-print-color-adjust: exact;
+		print-color-adjust: exact;
+		}
+	}
+
+
+/* settings tab */
+.set{padding:8px 16px 16px;display:grid;gap:14px}
+.sbox{border:1px solid var(--line);border-radius:14px;padding:14px;background:var(--surface)}
+.sbox h3{margin:0 0 4px;font:600 15px var(--f-h)} .sbox>p{margin:0 0 10px;font-size:13px;color:var(--ink3)}
+.set .fl{display:block;font-size:13px;font-weight:600;color:var(--ink2);margin:10px 0 5px} .set .fl span{font-weight:400;color:var(--ink3)}
+.set .inp{width:100%;box-sizing:border-box;border:1px solid var(--line2);background:var(--surface);color:var(--ink);border-radius:10px;padding:10px 12px;font:inherit;font-size:14px}
+.set .inp:focus{outline:2px solid var(--pri);outline-offset:-1px}
+.set .inp[aria-invalid="true"]{border-color:var(--danger)}
+.set .irow{display:flex;gap:8px} .set .irow .inp{flex:1;min-width:0} .set .irow .btn{white-space:nowrap;padding:10px 12px;font-size:14px}
+.set .ferr{margin-top:6px;font-size:12.5px;color:var(--danger)}
+.set .btn.wide{width:100%;margin-top:14px} .set .btn[disabled]{opacity:.6;cursor:progress}
+.segc{display:flex;gap:6px} .segc button{flex:1;border:1px solid var(--line2);background:var(--surface);color:var(--ink2);border-radius:10px;padding:9px 0;font:inherit;font-size:14px;font-weight:600;cursor:pointer}
+.segc button[aria-pressed="true"]{background:var(--pri);border-color:var(--pri);color:var(--on-pri)}
+</style>
+<style>
+:root{
+  --bg:#E9EDEB;--surface:#FFFFFF;--surface2:#F4F6F5;--surface3:#EBEFED;--ink:#14201B;--ink2:#3E4C46;--ink3:#5B6A64;--line:#DCE2DF;--line2:#C3CDC8;
+  --pri:#1E6A55;--on-pri:#FFFFFF;--pri-soft:#E2EFEA;
+  --ok:#2F8A5B;--warn-ink:#8A5600;--warn-bg:#FFF2D6;--warn:#E09A12;--danger-ink:#A8262B;--danger-bg:#FCE8E8;--danger:#D8342A;--off:#8C9893;
+  --shadow:0 1px 2px rgba(20,32,27,.08),0 8px 24px rgba(20,32,27,.12);
+  --f-ui:"Onest",system-ui,-apple-system,"Segoe UI",sans-serif;--f-h:"Geologica","Onest",system-ui,sans-serif;--f-m:"IBM Plex Mono",ui-monospace,Menlo,monospace;
+  --e-out:cubic-bezier(.2,.8,.2,1);
+  color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#0C1210;--surface:#151D1A;--surface2:#1B2521;--surface3:#212D28;--ink:#E8EEEB;--ink2:#B6C3BD;--ink3:#90A099;--line:#26332E;--line2:#36453F;
+  --pri:#5DB397;--on-pri:#06130F;--pri-soft:#1D3229;--ok:#5DC28A;--warn-ink:#F2C062;--warn-bg:rgba(242,192,98,.14);--warn:#F2B544;--danger-ink:#FF9A9D;--danger-bg:rgba(255,90,95,.16);--danger:#FF5A55;--off:#7D8A85;
+  --shadow:0 1px 2px rgba(0,0,0,.3),0 10px 30px rgba(0,0,0,.4);color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0C1210;--surface:#151D1A;--surface2:#1B2521;--surface3:#212D28;--ink:#E8EEEB;--ink2:#B6C3BD;--ink3:#90A099;--line:#26332E;--line2:#36453F;
+  --pri:#5DB397;--on-pri:#06130F;--pri-soft:#1D3229;--ok:#5DC28A;--warn-ink:#F2C062;--warn-bg:rgba(242,192,98,.14);--warn:#F2B544;--danger-ink:#FF9A9D;--danger-bg:rgba(255,90,95,.16);--danger:#FF5A55;--off:#7D8A85;
+  --shadow:0 1px 2px rgba(0,0,0,.3),0 10px 30px rgba(0,0,0,.4);color-scheme:dark}
+html{scroll-padding-top:env(safe-area-inset-top,0px);height:100%}
+body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:400 15px/1.45 var(--f-ui);-webkit-font-smoothing:antialiased;overflow:hidden}
+*,*::before,*::after{box-sizing:border-box}
+button,input{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--pri);outline-offset:2px}
+[hidden]{display:none !important}
+.mono{font-family:var(--f-m);font-variant-numeric:tabular-nums}
+
+/* device frame */
+#vp{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;overflow:hidden}
+#app{position:relative;flex:none;width:1180px;height:820px;display:flex;flex-direction:column;overflow:hidden;background:var(--bg);border-radius:20px;border:1px solid var(--line2);box-shadow:0 30px 80px rgba(0,0,0,.18);transform-origin:center}
+#app.phone{width:390px;height:844px;border-radius:38px}
+#app.full{border-radius:0;border:0;box-shadow:none}
+
+/* top bar */
+.top{flex:none;display:flex;align-items:center;gap:12px;height:56px;padding:0 16px;background:var(--surface);border-bottom:1px solid var(--line);position:relative;z-index:1100}
+.brand{font:600 16px var(--f-h);letter-spacing:-.01em}
+.place{color:var(--ink3);font-size:14px;white-space:nowrap}
+.tabs{display:flex;gap:2px;margin-left:10px}
+.tabs a{font-size:14px;font-weight:500;color:var(--ink2);text-decoration:none;padding:8px 12px;border-radius:9px;white-space:nowrap}
+.tabs a[aria-current="page"]{background:var(--pri-soft);color:var(--pri);font-weight:600}
+.sp{flex:1}
+.sync{font-size:13px;color:var(--ink3);display:flex;align-items:center;gap:6px;white-space:nowrap}
+.sync i{width:8px;height:8px;border-radius:50%;background:var(--ok);box-shadow:0 0 0 3px color-mix(in srgb,var(--ok) 25%,transparent)}
+.seg{display:flex;background:var(--surface3);border-radius:10px;padding:3px}
+.seg button{border:0;background:transparent;font-size:13px;font-weight:500;color:var(--ink2);padding:6px 10px;border-radius:8px;cursor:pointer}
+.seg button[aria-pressed="true"]{background:var(--surface);color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.12)}
+.tbtn{border:1px solid var(--line2);background:var(--surface);border-radius:10px;padding:7px 11px;font-size:13px;font-weight:600;cursor:pointer}
+
+/* body */
+.body{flex:1;display:flex;min-height:0;position:relative}
+.mapwrap{flex:1;position:relative;min-width:0}
+#map{position:absolute;inset:0;background:#B8AE8C}
+.leaflet-container{font-family:var(--f-ui)}
+.leaflet-control-attribution{font-size:10px}
+
+/* panel */
+.panel{flex:none;width:350px;background:var(--surface);border-left:1px solid var(--line);display:flex;flex-direction:column;min-height:0;z-index:1000}
+.ptabs{display:flex;gap:4px;padding:12px 14px 0;border-bottom:1px solid var(--line)}
+.ptabs button{white-space:nowrap;border:0;background:transparent;padding:9px 8px 11px;font-size:14px;font-weight:600;color:var(--ink3);cursor:pointer;border-bottom:2.5px solid transparent;display:flex;gap:6px;align-items:center}
+.ptabs button[aria-selected="true"]{color:var(--ink);border-bottom-color:var(--pri)}
+.ptabs .n{font-size:12px;font-weight:600;background:var(--surface3);border-radius:999px;padding:1px 7px;color:var(--ink2)}
+.ptabs .n.alarm{background:var(--danger);color:#fff}
+.pbody{flex:1;overflow:auto;padding:6px 0 14px}
+.handle{display:none}
+
+.row{display:flex;align-items:center;gap:12px;width:100%;border:0;background:transparent;text-align:left;padding:11px 16px;cursor:pointer;border-bottom:1px solid var(--line)}
+.row:hover{background:var(--surface2)}
+.row .tx{flex:1;min-width:0}
+.row b{display:block;font-weight:600;font-size:15px}
+.row small{display:block;font-size:13px;color:var(--ink3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row .rt{text-align:right;font-size:13px;color:var(--ink3);white-space:nowrap}
+.row.alarm small.st{color:var(--danger-ink);font-weight:600}
+.row.warn small.st{color:var(--warn-ink);font-weight:600}
+.row.off small.st{color:var(--ink2);font-weight:600}
+.bat{display:inline-flex;align-items:center;gap:5px;margin-top:3px}
+.bat i{display:inline-block;width:22px;height:10px;border:1.5px solid var(--ink3);border-radius:2px;position:relative}
+.bat i::after{content:"";position:absolute;left:1px;top:1px;bottom:1px;width:calc(var(--b) * 0.17px);background:var(--ink3);border-radius:1px}
+.bat.low i{border-color:var(--warn)} .bat.low i::after{background:var(--warn)} .bat.low{color:var(--warn-ink);font-weight:600}
+.filters{display:flex;gap:6px;padding:10px 16px 6px}
+.chip{border:1px solid var(--line2);background:var(--surface);border-radius:999px;padding:5px 11px;font-size:13px;font-weight:500;cursor:pointer}
+.chip[aria-pressed="true"]{background:var(--ink);color:var(--surface);border-color:var(--ink)}
+.ev{display:flex;gap:12px;padding:11px 16px;border-bottom:1px solid var(--line);cursor:pointer;width:100%;border-left:0;border-right:0;border-top:0;background:transparent;text-align:left}
+.ev:hover{background:var(--surface2)}
+.ev time{font:500 13px var(--f-m);color:var(--ink3);min-width:42px;padding-top:2px}
+.ev .d{width:9px;height:9px;border-radius:50%;margin-top:6px;flex:none;background:var(--line2)}
+.ev.alarm .d{background:var(--danger)} .ev.warn .d{background:var(--warn)} .ev.ok .d{background:var(--ok)}
+.ev p{margin:0;font-size:14px}
+.ev.alarm p{color:var(--danger-ink);font-weight:600}
+
+/* detail */
+.det{padding:12px 16px}
+.back{border:0;background:transparent;color:var(--pri);font-weight:600;font-size:14px;padding:4px 0;cursor:pointer}
+.det h2{margin:8px 0 2px;font:600 24px var(--f-h);letter-spacing:-.01em;display:flex;align-items:center;gap:10px}
+.det .sub{color:var(--ink3);font-size:14px}
+.stbox{margin:12px 0 4px;border-radius:12px;padding:10px 12px;background:var(--pri-soft);color:var(--pri);font-weight:600;font-size:15px}
+.stbox.alarm{background:var(--danger-bg);color:var(--danger-ink)} .stbox.warn{background:var(--warn-bg);color:var(--warn-ink)} .stbox.off{background:var(--surface3);color:var(--ink2)}
+.kv{display:flex;justify-content:space-between;gap:10px;padding:10px 0;border-bottom:1px solid var(--line);font-size:14px}
+.kv span{color:var(--ink3)} .kv b{font-weight:600;text-align:right}
+.act{margin-top:12px;font-size:13px;color:var(--ink3)}
+.bars{display:flex;align-items:flex-end;gap:2px;height:46px;margin-top:6px}
+.bars i{flex:1;background:color-mix(in srgb,var(--pri) 70%,transparent);border-radius:2px 2px 0 0;min-height:2px}
+.btns{display:grid;gap:8px;margin-top:14px}
+.btn{border:1px solid var(--line2);background:var(--surface);border-radius:12px;padding:11px 12px;font-size:15px;font-weight:600;cursor:pointer;text-align:center;text-decoration:none;color:var(--ink);display:block}
+.btn.pri{background:var(--pri);color:var(--on-pri);border-color:var(--pri)}
+.btn[aria-pressed="true"]{background:var(--pri-soft);border-color:var(--pri);color:var(--pri)}
+
+/* map overlays */
+.ov{position:absolute;z-index:1000}
+.status{left:14px;top:14px;width:330px;background:var(--surface);border-radius:14px;box-shadow:var(--shadow);overflow:hidden}
+.s-ok{display:flex;gap:10px;align-items:center;padding:12px 14px}
+.s-ok b{font-size:16px;font-weight:600} .s-ok small{display:block;font-size:13px;color:var(--ink3)}
+.s-ok svg{flex:none;color:var(--ok)}
+.al{display:flex;gap:10px;align-items:center;width:100%;border:0;text-align:left;padding:11px 14px;cursor:pointer;background:var(--danger-bg);color:var(--ink);border-top:1px solid rgba(0,0,0,.05)}
+.al:first-child{border-top:0}
+.al .ic{width:30px;height:30px;border-radius:50%;background:var(--danger);color:#fff;display:grid;place-items:center;font-weight:700;flex:none}
+.al.warn{background:var(--warn-bg)} .al.warn .ic{background:var(--warn);color:#3A2A06}
+.al.off{background:var(--surface2)} .al.off .ic{background:var(--off)}
+.al b{display:block;font-size:15px;color:var(--danger-ink)} .al.warn b{color:var(--warn-ink)} .al.off b{color:var(--ink2)}
+.al small{display:block;font-size:13px;color:var(--ink3)}
+.al .go{margin-left:auto;font-size:13px;font-weight:600;white-space:nowrap}
+.al.alarm .ic{animation:icp 1.2s ease-in-out infinite}
+@keyframes icp{50%{box-shadow:0 0 0 8px rgba(216,52,42,.2)}}
+.counts{display:flex;gap:6px;padding:0 14px 12px;flex-wrap:wrap}
+.counts span{font-size:12.5px;font-weight:600;border-radius:999px;padding:3px 9px;background:var(--surface3);color:var(--ink2)}
+
+.mapctl{right:14px;top:14px;display:flex;flex-direction:column;gap:8px}
+.mbtn{width:44px;height:44px;border-radius:12px;border:0;background:var(--surface);box-shadow:var(--shadow);display:grid;place-items:center;cursor:pointer;color:var(--ink)}
+.mbtn[aria-pressed="true"]{background:var(--pri);color:var(--on-pri)}
+/* user map notes */
+#map.noting,#map.noting .leaflet-interactive{cursor:crosshair}
+.unote{position:relative;transform:translate(-50%,-100%);display:flex;flex-direction:column;align-items:center;cursor:pointer;width:max-content}
+.unote .pn{width:26px;height:26px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);background:#E8A93A;border:2.5px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.45);display:grid;place-items:center}
+.unote .pn svg{transform:rotate(45deg)}
+.unote .tx{margin-top:4px;max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;background:var(--surface);color:var(--ink);font:600 12px var(--f-ui);padding:2px 8px;border-radius:999px;box-shadow:0 1px 4px rgba(0,0,0,.35)}
+.unote.new .pn{animation:unp .5s cubic-bezier(.34,1.5,.5,1)}
+@keyframes unp{from{transform:rotate(-45deg) scale(.3)}}
+.nform{display:flex;flex-direction:column;gap:8px;width:230px;font:400 14px var(--f-ui);color:var(--ink)}
+.nform b{font-size:13px;color:var(--ink3);font-weight:600}
+.nform textarea{font:inherit;color:var(--ink);background:var(--surface2);border:1.5px solid var(--line2);border-radius:10px;padding:8px 10px;resize:vertical;min-height:64px}
+.nform textarea:focus{outline:none;border-color:var(--pri)}
+.nform small{color:var(--ink3);font-size:12px}
+.nform .bt{display:flex;gap:6px;justify-content:flex-end}
+.nform button{font:600 13px var(--f-ui);border-radius:9px;padding:7px 12px;cursor:pointer;border:1.5px solid var(--line2);background:var(--surface);color:var(--ink)}
+.nform button.ok{background:var(--pri);border-color:var(--pri);color:var(--on-pri)}
+.nform button.del{color:var(--danger-ink);margin-right:auto}
+.leaflet-popup.npop .leaflet-popup-content-wrapper,.leaflet-popup.npop .leaflet-popup-tip{background:var(--surface);color:var(--ink);box-shadow:var(--shadow)}
+.leaflet-popup.npop .leaflet-popup-content{margin:12px 14px}
+.layers{right:66px;top:14px;width:260px;background:var(--surface);border-radius:14px;box-shadow:var(--shadow);padding:12px}
+.layers h4{margin:0 0 8px;font-size:13px;color:var(--ink3);font-weight:600}
+.lgrid{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:12px}
+.lgrid button{border:1.5px solid var(--line2);background:var(--surface);border-radius:10px;padding:9px 6px;font-size:13px;font-weight:600;cursor:pointer}
+.lgrid button[aria-pressed="true"]{border-color:var(--pri);color:var(--pri);background:var(--pri-soft)}
+.lgrid button:disabled{opacity:.45;cursor:not-allowed}
+.tg{display:flex;align-items:center;justify-content:space-between;padding:7px 0;font-size:14px;cursor:pointer}
+.tg input{width:18px;height:18px;accent-color:var(--pri)}
+.legend{border-top:1px solid var(--line);margin-top:8px;padding-top:10px;display:grid;grid-template-columns:1fr 1fr;gap:6px 10px;font-size:12.5px;color:var(--ink2)}
+.legend span{display:flex;align-items:center;gap:6px}
+.note{font-size:12px;color:var(--ink3);margin-top:8px;line-height:1.4}
+
+.timeline{left:14px;right:14px;bottom:14px;background:var(--surface);border-radius:14px;box-shadow:var(--shadow);display:flex;align-items:center;gap:12px;padding:8px 12px}
+.play{width:38px;height:38px;border-radius:50%;border:0;background:var(--surface3);display:grid;place-items:center;cursor:pointer;flex:none}
+.trk{flex:1;position:relative;height:38px}
+.trk input{position:absolute;inset:0;width:100%;margin:0;opacity:0;cursor:pointer;z-index:2}
+.trk .rail{position:absolute;left:0;right:0;top:17px;height:4px;border-radius:2px;background:var(--surface3)}
+.trk .fill{position:absolute;left:0;top:17px;height:4px;border-radius:2px;background:var(--pri)}
+.trk .knob{position:absolute;top:10px;width:18px;height:18px;margin-left:-9px;border-radius:50%;background:var(--surface);border:3px solid var(--pri);box-shadow:0 1px 3px rgba(0,0,0,.25)}
+.trk .tick{position:absolute;top:8px;width:3px;height:22px;margin-left:-1.5px;border-radius:2px;background:var(--line2)}
+.trk .tick.alarm{background:var(--danger)} .trk .tick.warn{background:var(--warn)}
+.trk .hrs{position:absolute;left:0;right:0;top:27px;display:flex;justify-content:space-between;font:500 10.5px var(--f-m);color:var(--ink3);pointer-events:none}
+.tlab{min-width:118px;text-align:right}
+.tlab b{display:block;font:600 16px var(--f-m)}
+.tlab small{font-size:12px;color:var(--ink3)}
+.tlab small.live{color:var(--ok);font-weight:600}
+.now{border:1px solid var(--line2);background:var(--surface);border-radius:10px;padding:8px 11px;font-size:13px;font-weight:600;cursor:pointer}
+.mapnote{left:14px;bottom:74px;font-size:12px;background:rgba(255,255,255,.88);color:#3E4C46;border-radius:8px;padding:5px 9px}
+
+/* markers */
+.mk{position:relative;width:22px;height:22px;filter:drop-shadow(0 1px 2px rgba(0,0,0,.55))}
+.mk>b,.mk>i{position:absolute;inset:0;display:block;clip-path:var(--shape)}
+.mk>b{background:#fff}
+.mk>i{inset:3px;background:var(--c)}
+.mk.sheep{--shape:circle(50%)}
+.mk.goat{--shape:polygon(50% 0,100% 100%,0 100%)} .mk.goat>i{inset:5px 4px 3px}
+.mk.cattle{--shape:inset(0 round 3px)}
+.mk.horse{--shape:polygon(50% 0,100% 50%,50% 100%,0 50%)} .mk.horse>i{inset:4px}
+.mk.ok{--c:#2F8A5B} .mk.warn{--c:#E09A12} .mk.alarm{--c:#D8342A} .mk.off{--c:#8C9893} .mk.camp{--c:#2F8A5B}
+.mk.off>i{background:repeating-linear-gradient(45deg,#8C9893 0 3px,#C3CBC7 3px 6px)}
+.leaflet-marker-pane .mk.alarm::before{content:"";position:absolute;left:50%;top:50%;width:22px;height:22px;margin:-11px 0 0 -11px;border-radius:50%;border:3px solid #D8342A;animation:ring 1.4s ease-out infinite}
+@keyframes ring{from{transform:scale(.8);opacity:.9}to{transform:scale(2.6);opacity:0}}
+.mk.sel{transform:scale(1.4)}
+.mk.sel::after{content:"";position:absolute;inset:-7px;border-radius:50%;border:2.5px solid #fff;box-shadow:0 0 0 2px #14201B}
+.mk .lb{position:absolute;left:50%;top:26px;transform:translateX(-50%);font:600 11px var(--f-m);background:rgba(20,32,27,.82);color:#fff;border-radius:5px;padding:1px 5px;white-space:nowrap;clip-path:none}
+.herd{display:flex;align-items:center;gap:7px;background:#fff;color:#14201B;border-radius:999px;padding:5px 11px 5px 6px;box-shadow:0 2px 8px rgba(0,0,0,.4);font:600 13px var(--f-ui);white-space:nowrap;border:2.5px solid #2F8A5B;transform:translate(-50%,-50%);width:max-content;cursor:pointer}
+.herd.warn{border-color:#E09A12} .herd.alarm{border-color:#D8342A;animation:hp 1.2s ease-in-out infinite} .herd.off{border-color:#8C9893}
+@keyframes hp{50%{box-shadow:0 0 0 7px rgba(216,52,42,.3)}}
+.herd .mk{width:18px;height:18px;filter:none}
+.herd small{font-weight:500;color:#5B6A64}
+.herd.lbl{padding:4px 11px;transform:translate(-50%,calc(-100% - 26px))}
+.place-mk{display:flex;flex-direction:column;align-items:center;transform:translate(-50%,-18px);width:max-content}
+.place-mk .pi{width:30px;height:30px;border-radius:8px;background:#14201B;color:#fff;display:grid;place-items:center;box-shadow:0 2px 6px rgba(0,0,0,.45);border:2px solid #fff}
+.place-mk .pl{margin-top:3px;font:600 12px var(--f-ui);color:#fff;text-shadow:0 1px 2px #000,0 0 6px rgba(0,0,0,.8);white-space:nowrap}
+.fence-lab{font:600 11.5px var(--f-ui);color:#fff;text-shadow:0 1px 2px #000,0 0 6px rgba(0,0,0,.85);white-space:nowrap;transform:translate(-50%,-50%);width:max-content}
+.fence-lab.alarm{color:#FFD2CF}
+
+/* test popover */
+.test{position:absolute;right:16px;top:60px;width:300px;background:var(--surface);border-radius:14px;box-shadow:0 16px 40px rgba(0,0,0,.25);padding:14px;z-index:1200}
+.test h4{margin:0 0 4px;font-size:15px}
+.test p{margin:0 0 10px;font-size:12.5px;color:var(--ink3)}
+.test .lbl{font-size:12.5px;color:var(--ink3);margin:10px 0 6px;font-weight:600}
+.test .seg{display:inline-flex}
+.test .sc{display:grid;gap:6px}
+.test .sc button{border:1px solid var(--line2);background:var(--surface);border-radius:10px;padding:9px 10px;font-size:14px;text-align:left;cursor:pointer}
+.test .sc button:hover{background:var(--surface2)}
+.toast{position:absolute;left:50%;bottom:90px;transform:translate(-50%,20px);opacity:0;background:var(--ink);color:var(--surface);padding:10px 14px;border-radius:10px;font-size:14px;z-index:1300;transition:.3s var(--e-out);pointer-events:none;white-space:nowrap}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+
+/* phone layout */
+#app.phone .tabs,#app.phone .place,#app.phone .sync{display:none}
+#app.phone .top{height:52px;padding:0 12px}
+#app.phone .panel{position:absolute;left:0;right:0;bottom:0;width:auto;height:46%;border-left:0;border-top:1px solid var(--line);border-radius:20px 20px 0 0;box-shadow:0 -8px 30px rgba(0,0,0,.18);transition:height .35s var(--e-out)}
+#app.phone .panel.peek{height:150px}
+#app.phone .panel.tall{height:78%}
+#app.phone .handle{display:block;width:100%;border:0;background:transparent;padding:8px 0 0;cursor:pointer}
+#app.phone .handle i{display:block;width:40px;height:5px;border-radius:3px;background:var(--line2);margin:0 auto}
+#app.phone .ptabs{padding-top:4px}
+#app.phone .status{left:10px;right:62px;top:10px;width:auto}
+#app.phone .al small,#app.phone .al:nth-child(n+3){display:none}
+#app.phone .counts{padding-bottom:8px}
+#app.phone .al b{font-size:14px}
+#app.phone .mapctl{right:10px;top:10px}
+#app.phone .layers{right:62px;left:10px;width:auto;top:10px}
+#app.phone .timeline{left:10px;right:10px;bottom:calc(46% + 10px);padding:6px 10px;gap:8px}
+#app.phone .mapwrap.peek .timeline{bottom:160px}
+#app.phone .mapwrap.tall .timeline{display:none}
+#app.phone .tlab{min-width:84px}
+#app.phone .now{display:none}
+#app.phone .trk .hrs{display:none}
+#app.phone .mapnote{bottom:auto;top:auto}
+#app.phone .test{left:10px;right:10px;width:auto}
+@media (prefers-reduced-motion:reduce){ .mk.alarm::before,.herd.alarm,.al.alarm .ic{animation:none} #app.phone .panel{transition:none} }
+</style>
+</head>
+<body>
+<div id="vp"><div id="app">
+  <header class="top">
+    <span class="brand">HerdLink</span>
+    <span class="place">Жинст, өвөлжөө</span>
+    <nav class="tabs" aria-label="Модулиуд">
+      <a href="#">Өнөөдөр</a><a href="#">Хаалга</a><a href="#" aria-current="page">Байршил</a><a href="#">Цахилгаан хашаа</a><a href="#">Мал бүртгэл</a>
+    </nav>
+    <span class="sp"></span>
+    <span class="sync"><i></i><span id="syncTx">Шууд</span></span>
+        <button class="tbtn" id="testBtn" aria-expanded="false">Туршилт</button>
+    <div class="test" id="test" hidden>
+      <h4>Туршилт</h4>
+      <p>Төхөөрөмжгүйгээр GPS хүзүүвчийн үзэгдлийг дуурайна.</p>
+      <div class="lbl">Хугацааны хурд</div>
+      <div class="seg" role="group" aria-label="Хурд"><button data-sp="1" aria-pressed="true">×1</button><button data-sp="30" aria-pressed="false">×30</button><button data-sp="120" aria-pressed="false">×120</button></div>
+      <div class="lbl">Үзэгдэл</div>
+      <div class="sc">
+        <button data-sc="out">Мал хашаанаас гарах</button>
+        <button data-sc="back">Буцааж оруулах</button>
+        <button data-sc="lost">Хүзүүвчийн холбоо тасрах</button>
+        <button data-sc="bat">Батарей сулрах</button>
+        <button data-sc="still">Мал хөдөлгөөнгүй болох</button>
+        <button data-sc="reset">Бүгдийг хэвийн болгох</button>
+      </div>
+    </div>
+  </header>
+  <div class="body">
+    <div class="mapwrap" id="mapwrap">
+      <div id="map" aria-label="Сүргийн байршлын газрын зураг"></div>
+      <section class="ov status" id="status" aria-live="polite"></section>
+      <div class="ov mapctl">
+        <button class="mbtn" id="layBtn" aria-label="Давхаргууд" aria-expanded="false"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M10 2 18 6.5 10 11 2 6.5z"/><path d="M2 10.5 10 15l8-4.5"/><path d="M2 14 10 18.5 18 14"/></svg></button>
+        <button class="mbtn" id="noteBtn" aria-label="Тэмдэглэгээ нэмэх" aria-pressed="false" title="Тэмдэглэгээ нэмэх"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18s-5.5-5-5.5-9.2a5.5 5.5 0 0 1 9.6-3.7"/><circle cx="9" cy="8.6" r="1.9"/><path d="M15.5 9.5v7M12 13h7"/></svg></button>
+        <button class="mbtn" id="fitBtn" aria-label="Бүх бэлчээрийг харах"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M3 7V3h4M13 3h4v4M17 13v4h-4M7 17H3v-4"/></svg></button>
+        <button class="mbtn" id="campBtn" aria-label="Өвөлжөө рүү"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M3 9.5 10 3l7 6.5V17H3z"/><path d="M8 17v-5h4v5"/></svg></button>
+        <button class="mbtn" id="zin" aria-label="Томруулах"><svg width="18" height="18" viewBox="0 0 18 18" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 3v12M3 9h12"/></svg></button>
+        <button class="mbtn" id="zout" aria-label="Жижигрүүлэх"><svg width="18" height="18" viewBox="0 0 18 18" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 9h12"/></svg></button>
+      </div>
+      <section class="ov layers" id="layers" hidden aria-label="Давхаргууд">
+        <h4>Газрын зураг</h4>
+        <div class="lgrid">
+          <button data-base="sat" aria-pressed="true">Хиймэл дагуул</button>
+          <button data-base="topo" aria-pressed="false">Газрын зураг</button>
+        </div>
+        <h4>Давхарга</h4>
+        <label class="tg">Сүүлийн 2 цагийн мөр <input type="checkbox" id="tTracks"></label>
+        <label class="tg">Бэлчээрлэлт, 24 цаг <input type="checkbox" id="tHeat"></label>
+        <label class="tg">Газрын нэр, хашаа <input type="checkbox" id="tPlaces" checked></label>
+        <div class="legend">
+          <span><span class="mk sheep ok" style="width:16px;height:16px"><b></b><i></i></span>Хонь</span>
+          <span><span class="mk cattle ok" style="width:16px;height:16px"><b></b><i></i></span>Үхэр</span>
+          <span><span class="mk horse ok" style="width:16px;height:16px"><b></b><i></i></span>Адуу</span>
+          <span><span class="mk sheep ok" style="width:16px;height:16px"><b></b><i></i></span>Хэвийн</span>
+          <span><span class="mk sheep warn" style="width:16px;height:16px"><b></b><i></i></span>Анхааруулга</span>
+          <span><span class="mk sheep alarm" style="width:16px;height:16px"><b></b><i></i></span>Хашаанаас гадна</span>
+          <span><span class="mk sheep off" style="width:16px;height:16px"><b></b><i></i></span>Холбоо тасарсан</span>
+        </div>
+        <p class="note" id="mapNote"></p>
+      </section>
+      <div class="ov timeline" id="timeline">
+        <button class="play" id="play" aria-label="Тоглуулах"><svg id="playIc" width="16" height="16" viewBox="0 0 16 16"><path d="M4 2.5v11l9-5.5z" fill="currentColor"/></svg></button>
+        <div class="trk" id="trk">
+          <div class="rail"></div><div class="fill" id="tfill"></div><div id="ticks"></div><div class="knob" id="knob"></div>
+          <div class="hrs" id="hrs"></div>
+          <input type="range" id="scrub" min="0" max="1440" step="1" value="1440" aria-label="Цагийн хуваарь">
+        </div>
+        <div class="tlab"><b id="tTime">--:--</b><small id="tSub" class="live">Шууд</small></div>
+        <button class="now" id="nowBtn">Одоо</button>
+      </div>
+    </div>
+    <aside class="panel" id="panel">
+      <button class="handle" id="handle" aria-label="Самбарыг томруулах"><i></i></button>
+      <div class="ptabs" role="tablist">
+        <button role="tab" data-tab="collars" aria-selected="false">Хүзүүвч <span class="n" id="nCol">0</span></button>
+        <button role="tab" data-tab="settings" aria-selected="false">Тохиргоо</button>
+      </div>
+      <div class="pbody" id="pbody"></div>
+    </aside>
+    <div class="toast" id="toast" role="status"></div>
+  </div>
+</div></div>
+
+<script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+/*
+ (c) 2014, Vladimir Agafonkin
+ simpleheat, a tiny JavaScript library for drawing heatmaps with Canvas
+ https://github.com/mourner/simpleheat
+*/
+!function(){"use strict";function t(i){return this instanceof t?(this._canvas=i="string"==typeof i?document.getElementById(i):i,this._ctx=i.getContext("2d"),this._width=i.width,this._height=i.height,this._max=1,void this.clear()):new t(i)}t.prototype={defaultRadius:25,defaultGradient:{.4:"blue",.6:"cyan",.7:"lime",.8:"yellow",1:"red"},data:function(t,i){return this._data=t,this},max:function(t){return this._max=t,this},add:function(t){return this._data.push(t),this},clear:function(){return this._data=[],this},radius:function(t,i){i=i||15;var a=this._circle=document.createElement("canvas"),s=a.getContext("2d"),e=this._r=t+i;return a.width=a.height=2*e,s.shadowOffsetX=s.shadowOffsetY=200,s.shadowBlur=i,s.shadowColor="black",s.beginPath(),s.arc(e-200,e-200,t,0,2*Math.PI,!0),s.closePath(),s.fill(),this},gradient:function(t){var i=document.createElement("canvas"),a=i.getContext("2d"),s=a.createLinearGradient(0,0,0,256);i.width=1,i.height=256;for(var e in t)s.addColorStop(e,t[e]);return a.fillStyle=s,a.fillRect(0,0,1,256),this._grad=a.getImageData(0,0,1,256).data,this},draw:function(t){this._circle||this.radius(this.defaultRadius),this._grad||this.gradient(this.defaultGradient);var i=this._ctx;i.clearRect(0,0,this._width,this._height);for(var a,s=0,e=this._data.length;e>s;s++)a=this._data[s],i.globalAlpha=Math.max(a[2]/this._max,t||.05),i.drawImage(this._circle,a[0]-this._r,a[1]-this._r);var n=i.getImageData(0,0,this._width,this._height);return this._colorize(n.data,this._grad),i.putImageData(n,0,0),this},_colorize:function(t,i){for(var a,s=3,e=t.length;e>s;s+=4)a=4*t[s],a&&(t[s-3]=i[a],t[s-2]=i[a+1],t[s-1]=i[a+2])}},window.simpleheat=t}(),/*
+ (c) 2014, Vladimir Agafonkin
+ Leaflet.heat, a tiny and fast heatmap plugin for Leaflet.
+ https://github.com/Leaflet/Leaflet.heat
+*/
+L.HeatLayer=(L.Layer?L.Layer:L.Class).extend({initialize:function(t,i){this._latlngs=t,L.setOptions(this,i)},setLatLngs:function(t){return this._latlngs=t,this.redraw()},addLatLng:function(t){return this._latlngs.push(t),this.redraw()},setOptions:function(t){return L.setOptions(this,t),this._heat&&this._updateOptions(),this.redraw()},redraw:function(){return!this._heat||this._frame||this._map._animating||(this._frame=L.Util.requestAnimFrame(this._redraw,this)),this},onAdd:function(t){this._map=t,this._canvas||this._initCanvas(),t._panes.overlayPane.appendChild(this._canvas),t.on("moveend",this._reset,this),t.options.zoomAnimation&&L.Browser.any3d&&t.on("zoomanim",this._animateZoom,this),this._reset()},onRemove:function(t){t.getPanes().overlayPane.removeChild(this._canvas),t.off("moveend",this._reset,this),t.options.zoomAnimation&&t.off("zoomanim",this._animateZoom,this)},addTo:function(t){return t.addLayer(this),this},_initCanvas:function(){var t=this._canvas=L.DomUtil.create("canvas","leaflet-heatmap-layer leaflet-layer"),i=L.DomUtil.testProp(["transformOrigin","WebkitTransformOrigin","msTransformOrigin"]);t.style[i]="50% 50%";var a=this._map.getSize();t.width=a.x,t.height=a.y;var s=this._map.options.zoomAnimation&&L.Browser.any3d;L.DomUtil.addClass(t,"leaflet-zoom-"+(s?"animated":"hide")),this._heat=simpleheat(t),this._updateOptions()},_updateOptions:function(){this._heat.radius(this.options.radius||this._heat.defaultRadius,this.options.blur),this.options.gradient&&this._heat.gradient(this.options.gradient),this.options.max&&this._heat.max(this.options.max)},_reset:function(){var t=this._map.containerPointToLayerPoint([0,0]);L.DomUtil.setPosition(this._canvas,t);var i=this._map.getSize();this._heat._width!==i.x&&(this._canvas.width=this._heat._width=i.x),this._heat._height!==i.y&&(this._canvas.height=this._heat._height=i.y),this._redraw()},_redraw:function(){var t,i,a,s,e,n,h,o,r,d=[],_=this._heat._r,l=this._map.getSize(),m=new L.Bounds(L.point([-_,-_]),l.add([_,_])),c=void 0===this.options.max?1:this.options.max,u=void 0===this.options.maxZoom?this._map.getMaxZoom():this.options.maxZoom,f=1/Math.pow(2,Math.max(0,Math.min(u-this._map.getZoom(),12))),g=_/2,p=[],v=this._map._getMapPanePos(),w=v.x%g,y=v.y%g;for(t=0,i=this._latlngs.length;i>t;t++)if(a=this._map.latLngToContainerPoint(this._latlngs[t]),m.contains(a)){e=Math.floor((a.x-w)/g)+2,n=Math.floor((a.y-y)/g)+2;var x=void 0!==this._latlngs[t].alt?this._latlngs[t].alt:void 0!==this._latlngs[t][2]?+this._latlngs[t][2]:1;r=x*f,p[n]=p[n]||[],s=p[n][e],s?(s[0]=(s[0]*s[2]+a.x*r)/(s[2]+r),s[1]=(s[1]*s[2]+a.y*r)/(s[2]+r),s[2]+=r):p[n][e]=[a.x,a.y,r]}for(t=0,i=p.length;i>t;t++)if(p[t])for(h=0,o=p[t].length;o>h;h++)s=p[t][h],s&&d.push([Math.round(s[0]),Math.round(s[1]),Math.min(s[2],c)]);this._heat.data(d).draw(this.options.minOpacity),this._frame=null},_animateZoom:function(t){var i=this._map.getZoomScale(t.zoom),a=this._map._getCenterOffset(t.center)._multiplyBy(-i).subtract(this._map._getMapPanePos());L.DomUtil.setTransform?L.DomUtil.setTransform(this._canvas,a,i):this._canvas.style[L.DomUtil.TRANSFORM]=L.DomUtil.getTranslateString(a)+" scale("+i+")"}}),L.heatLayer=function(t,i){return new L.HeatLayer(t,i)};
+</script>
+<script>
+(function(){
+"use strict";
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+const pad=n=>String(n).padStart(2,'0');
+const hm=t=>{ t=((Math.floor(t)%1440)+1440)%1440; return pad(Math.floor(t/60))+':'+pad(t%60); };
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const REDUCED=matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/* ---------- site geometry (metres; x east, y south) — same site as the electric-fence module ---------- */
+const LAT0=45.4300, LNG0=100.5800, MLAT=111320, MLNG=111320*Math.cos(LAT0*Math.PI/180);
+const LL=([x,y])=>[LAT0-y/MLAT, LNG0+x/MLNG];
+const XY=ll=>[(ll.lng-LNG0)*MLNG,(LAT0-ll.lat)*MLAT];
+const rivX=y=>40+Math.sin(y/170)*26+Math.sin(y/63+1)*9;
+const FN=[[95,80],[560,96],[1000,70],[1392,92]], FE=[[1392,92],[1365,380],[1372,700],[1350,1040]], FS=[[1350,1040],[860,1022],[520,1030],[205,1012]];
+const FW=[]; for(let y=1012;y>=80;y-=46) FW.push([rivX(y)+48,y]); FW.push([rivX(80)+48,80]); FW[0]=[205,1012]; FW[FW.length-1]=[95,80];
+const SEGS=[{id:'N',name:'Хойд хашаа',from:'Хойд хашаанаас',pts:FN},{id:'E',name:'Зүүн хашаа',from:'Зүүн хашаанаас',pts:FE},{id:'S',name:'Урд хашаа',from:'Урд хашаанаас',pts:FS},{id:'W',name:'Голын эрэг',from:'Голын эргээс',pts:FW,nat:true}];
+const POLY=[...FN,...FE.slice(1),...FS.slice(1),...FW.slice(1)];
+const CAMP=[[1160,875],[1295,875],[1295,980],[1160,980]], CAMPC=[1228,928];
+const GATE=[1080,1031], WELL=[690,560];
+const inPoly=(p,poly)=>{ let c=false; for(let i=0,j=poly.length-1;i<poly.length;j=i++){ const [xi,yi]=poly[i],[xj,yj]=poly[j]; if(((yi>p[1])!==(yj>p[1]))&&(p[0]<(xj-xi)*(p[1]-yi)/(yj-yi)+xi)) c=!c; } return c; };
+const segD=(p,a,b)=>{ const dx=b[0]-a[0],dy=b[1]-a[1]; const t=clamp(((p[0]-a[0])*dx+(p[1]-a[1])*dy)/(dx*dx+dy*dy),0,1); return Math.hypot(p[0]-a[0]-t*dx,p[1]-a[1]-t*dy); };
+const edgeInfo=p=>{ let best={d:1e9,seg:null}; SEGS.forEach(s=>{ for(let i=0;i<s.pts.length-1;i++){ const d=segD(p,s.pts[i],s.pts[i+1]); if(d<best.d) best={d,seg:s}; } }); return best; };
+const dist=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
+const fmM=m=>m>=1000?(m/1000).toFixed(1)+' км':Math.round(m)+' м';
+
+/* ---------- herds & collars ---------- */
+const HERDS=[
+  {id:'sheep',name:'Хонин сүрэг',sp:'sheep',sh:'Хонь',head:812,day:[520,360],night:CAMPC,spread:48,pre:'Х'},
+  {id:'cattle',name:'Үхрийн сүрэг',sp:'cattle',sh:'Үхэр',head:74,day:[380,780],night:[1090,840],spread:70,pre:'Ү'},
+  {id:'horse',name:'Хээрийн адуу',sp:'horse',sh:'Адуу',head:18,day:[1120,330],night:[1000,560],spread:80,pre:'ХА',free:true},
+  {id:'horse2',name:'Хулийн адуу',sp:'horse',sh:'Адуу',head:14,day:[760,210],night:[640,640],spread:80,pre:'ХУ',free:true},
+  {id:'horse3',name:'Зээрдийн адуу',sp:'horse',sh:'Адуу',head:10,day:[330,520],night:[860,860],spread:80,pre:'ЗА',free:true}];
+const nCol={sheep:8,cattle:4,horse:3,horse2:3,horse3:2};
+/* HerdLink platform: real collars and their position fixes arrive as window.HL_DATA; without it the sample herd below */
+const HLD=window.HL_DATA;
+if(HLD&&HLD.heads) HERDS.forEach(h=>{ const n=HLD.heads[h.sp]; if(n!=null) h.head=n; });
+const MID=(()=>{ const d=new Date(); d.setHours(0,0,0,0); return d.getTime(); })();
+const R=(()=>{ let s=2384; return ()=>{ s=(s*16807)%2147483647; return (s-1)/2147483646; }; })();
+const ANI=[];
+if(HLD&&HLD.collars&&HLD.collars.length){
+  HLD.collars.forEach(c=>{ const hi=Math.max(0,HERDS.findIndex(h=>h.id===c.herd)); if(!c.fixes.length) return;
+    ANI.push({id:c.animalTag||c.serial,h:HERDS[hi],hi,a0:0,r:1,w:1,bat:c.battery,
+      fx:c.fixes.map(([ts,lat,lng])=>({t:(ts-MID)/60000,p:XY({lat,lng})}))}); });
+} else
+HERDS.forEach((h,hi)=>{ for(let k=0;k<nCol[h.id];k++){ ANI.push({id:`${h.pre}-${pad(1000+((R()*8999)|0)).slice(-4)}`,h,hi,a0:R()*Math.PI*2,r:0.35+R()*0.75,w:0.6+R()*0.8,bat:55+((R()*44)|0)}); } });
+/* position of a real collar at sim minute t: between its two nearest fixes (held at the ends) */
+function fxIdx(a,t){ let lo=0,hi=a.fx.length-1; if(t<=a.fx[0].t) return -1; while(lo<hi){ const m=(lo+hi+1)>>1; if(a.fx[m].t<=t) lo=m; else hi=m-1; } return lo; }
+function fxAt(a,t){ const i=fxIdx(a,t), f=a.fx; if(i<0) return f[0].p; if(i>=f.length-1) return f[f.length-1].p;
+  const A=f[i],B=f[i+1],k=(t-A.t)/(B.t-A.t||1); return [A.p[0]+(B.p[0]-A.p[0])*k,A.p[1]+(B.p[1]-A.p[1])*k]; }
+const dayF=t=>{ const m=((t%1440)+1440)%1440; if(m<450||m>1170) return 0; if(m<600) return (m-450)/150; if(m>1020) return 1-(m-1020)/150; return 1; };
+const ease=x=>x<.5?2*x*x:1-Math.pow(-2*x+2,2)/2;
+function basePos(a,t){ if(a.fx) return fxAt(a,t); const h=a.h; const f=h.free?1:ease(dayF(t));
+  const dc=[h.day[0]+Math.cos(t/97+a.hi)*90,h.day[1]+Math.sin(t/131+a.hi*2)*70];
+  const night=h.free?[h.night[0]+Math.cos(t/150)*60,h.night[1]+Math.sin(t/170)*50]:h.night;
+  const cx=night[0]+(dc[0]-night[0])*(h.free?ease(dayF(t))*0.7+0.3:f), cy=night[1]+(dc[1]-night[1])*(h.free?ease(dayF(t))*0.7+0.3:f);
+  const sp=h.spread*(h.free?1:(0.25+0.75*f));
+  const ang=a.a0+t/(260*a.w);
+  return [cx+Math.cos(ang)*sp*a.r+Math.sin(t/23*a.w+a.a0)*6, cy+Math.sin(ang)*sp*a.r*0.8+Math.cos(t/29*a.w+a.a0)*6]; }
+
+/* ---------- scenario state (absolute sim minutes) ---------- */
+const OUTP=[700,-95];
+const ST={out:null,lost:null,bat:null,still:null};
+function posAt(a,t){
+  let p=basePos(a,t);
+  if(ST.still&&ST.still.id===a.id&&t>=ST.still.t) p=basePos(a,ST.still.t);
+  const o=ST.out; if(o&&o.id===a.id&&t>=o.t){ const k=ease(clamp((t-o.t)/22,0,1)); const s=basePos(a,o.t); p=[s[0]+(OUTP[0]-s[0])*k,s[1]+(OUTP[1]-s[1])*k];
+    if(o.back!=null&&t>=o.back){ const k2=ease(clamp((t-o.back)/14,0,1)); const b=basePos(a,t); p=[OUTP[0]+(b[0]-OUTP[0])*k2,OUTP[1]+(b[1]-OUTP[1])*k2]; } }
+  return p; }
+const REPORT=5; // collar reports every 5 min
+function reported(a,t){ if(a.fx){ const i=Math.max(0,fxIdx(a,t)); const f=a.fx[Math.min(i,a.fx.length-1)]; return {p:f.p,last:Math.max(0,t-f.t)}; }
+  if(ST.lost&&ST.lost.id===a.id&&t>=ST.lost.t) return {p:posAt(a,ST.lost.t),last:t-ST.lost.t}; return {p:posAt(a,t),last:((t%REPORT)+REPORT)%REPORT}; }
+function batOf(a){ return ST.bat&&ST.bat.id===a.id?8:a.bat; }
+function statusOf(a,t){
+  const r=reported(a,t), p=r.p, e=edgeInfo(p), inside=inPoly(p,POLY);
+  /* only two states: inside the fence or outside it */
+  if(!inside) return {l:'alarm',t:`Хашаанаас гадна, ${fmM(e.d)}`,p,e,last:r.last};
+  if(inPoly(p,CAMP)) return {l:'camp',t:'Хашаан дотор',p,e,last:r.last};
+  return {l:'ok',t:'Хашаан дотор',p,e,last:r.last}; }
+const RANK={alarm:0,off:1,warn:2,ok:3,camp:3};
+const worst=ls=>ls.sort((a,b)=>RANK[a]-RANK[b])[0]||'ok';
+
+/* ---------- time ---------- */
+const d0=new Date(); let simNow=d0.getHours()*60+d0.getMinutes()+d0.getSeconds()/60;
+let speed=1, live=true, viewT=simNow, playing=false;
+
+/* ---------- events ---------- */
+let EVENTS=[];
+function baseEvents(){ const L=[]; const day=Math.floor(simNow/1440)*1440;
+  [[-1440,0],[0,1]].forEach(([off])=>{ const D=day+off;
+    L.push({t:D+478,l:'ok',x:'Хонин сүрэг бэлчээрт гарлаа',h:'sheep'},{t:D+492,l:'ok',x:'Үхрийн сүрэг бэлчээрт гарлаа',h:'cattle'},
+      {t:D+515,l:'ok',x:'Үхрийн сүрэг бэлчээрт гарлаа',h:'cattle'},{t:D+790,l:'ok',x:'Үхрийн сүрэг худаг дээр ирлээ',h:'cattle'},
+      {t:D+1128,l:'ok',x:'Хонин сүрэг өвөлжөөнд орлоо',h:'sheep'},{t:D+1141,l:'ok',x:'Үхрийн сүрэг өвөлжөөнд орлоо',h:'cattle'}); });
+  return L; }
+function allEvents(){ return [...baseEvents(),...EVENTS].filter(e=>e.t<=simNow&&e.t>simNow-1440).sort((a,b)=>b.t-a.t); }
+
+/* ---------- map ---------- */
+const map=L.map('map',{zoomControl:false,attributionControl:true,preferCanvas:false,zoomSnap:0.5,minZoom:12,maxZoom:19}).setView(LL([720,560]),15);
+const sat=L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:19,maxNativeZoom:18,attribution:'Esri, Maxar, Earthstar Geographics'});
+const topo=L.tileLayer('https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png',{maxZoom:19,maxNativeZoom:17,subdomains:'abc',attribution:'© OpenStreetMap, SRTM | OpenTopoMap'});
+
+/* procedural steppe imagery — used when the real tiles cannot load (published preview blocks remote images) */
+function hash(x,y){ let h=x*374761393+y*668265263; h=(h^(h>>>13))*1274126177; return ((h^(h>>>16))>>>0)/4294967295; }
+function vnoise(x,y){ const xi=Math.floor(x),yi=Math.floor(y),xf=x-xi,yf=y-yi; const u=xf*xf*(3-2*xf),v=yf*yf*(3-2*yf);
+  const a=hash(xi,yi),b=hash(xi+1,yi),c=hash(xi,yi+1),d=hash(xi+1,yi+1); return a+(b-a)*u+(c-a)*v+(a-b-c+d)*u*v; }
+function fbm(x,y,o){ let s=0,a=0.5,f=1; for(let i=0;i<o;i++){ s+=a*vnoise(x*f,y*f); a*=0.5; f*=2.03; } return s; }
+const TRACKS=[[GATE,[1080,1200],[1060,1600]],[GATE,[960,900],[820,720],WELL],[[1228,875],[1180,700],[1150,420],[1120,92],[1110,-300]]];
+const terrain=L.GridLayer.extend({ createTile(coords){ const c=document.createElement('canvas'); c.width=c.height=256; const g=c.getContext('2d');
+  const N=128, img=g.createImageData(N,N), z=coords.z, sc=256*Math.pow(2,z);
+  for(let j=0;j<N;j++){ const py=(coords.y*256+(j+0.5)*2)/sc; const lat=Math.atan(Math.sinh(Math.PI*(1-2*py)))*180/Math.PI; const ym=(LAT0-lat)*MLAT;
+    for(let i=0;i<N;i++){ const px=(coords.x*256+(i+0.5)*2)/sc; const lng=px*360-180; const xm=(lng-LNG0)*MLNG;
+      const hgt=fbm(xm/900+3.1,ym/900+7.7,5), hx=fbm((xm+18)/900+3.1,ym/900+7.7,5)-hgt, hy=fbm(xm/900+3.1,(ym+18)/900+7.7,5)-hgt;
+      let shade=clamp(1+(-hx*1.0+hy*0.7)*26,0.72,1.22);
+      const veg=fbm(xm/140+11,ym/140+5,4), grain=hash((xm*1.7)|0,(ym*1.7)|0), tuft=z>=16?fbm(xm/22+5,ym/22+9,3):0.5;
+      shade*=0.9+tuft*0.2;
+      const rd=Math.abs(xm-rivX(ym)); let r,gg,b;
+      // dry steppe palette (October): tan-olive, darker on ridges, greener patches
+      r=176-hgt*40+veg*-22; gg=164-hgt*34+veg*6; b=118-hgt*30-veg*10;
+      if(hgt>0.62){ const k=(hgt-0.62)*2.4; r-=k*40; gg-=k*44; b-=k*36; }
+      if(rd<70){ const k=1-rd/70; r-=k*48; gg-=k*22; b-=k*40; }
+      if(rd<13){ r=78; gg=104; b=112; shade=1; }
+      let td=1e9; TRACKS.forEach(tr=>{ for(let q=0;q<tr.length-1;q++) td=Math.min(td,segD([xm,ym],tr[q],tr[q+1])); });
+      if(td<3.2){ r=r*0.35+206*0.65; gg=gg*0.35+190*0.65; b=b*0.35+156*0.65; }
+      const n=(grain-0.5)*16; const o=(j*N+i)*4;
+      img.data[o]=clamp(r*shade+n,0,255); img.data[o+1]=clamp(gg*shade+n,0,255); img.data[o+2]=clamp(b*shade+n,0,255); img.data[o+3]=255; } }
+  const tmp=document.createElement('canvas'); tmp.width=tmp.height=N; tmp.getContext('2d').putImageData(img,0,0);
+  g.imageSmoothingEnabled=true; g.drawImage(tmp,0,0,256,256);
+  // fine grain at the drawn resolution
+  for(let k=0;k<900;k++){ g.fillStyle=Math.random()<.5?'rgba(255,255,255,.06)':'rgba(0,0,0,.07)'; g.fillRect(Math.random()*256,Math.random()*256,1.5,1.5); }
+  return c; } });
+const demo=new terrain({maxZoom:19,attribution:'Демо газар (жинхэнэ зураг ачаалагдаагүй)'});
+let base='sat', demoMode=false, tileOk=0, tileErr=0;
+sat.addTo(map);
+function onTileErr(){ tileErr++; if(!demoMode && tileOk===0 && tileErr>=3) useDemo(); }
+sat.on('tileerror',onTileErr); topo.on('tileerror',onTileErr);
+sat.on('tileload',()=>tileOk++); topo.on('tileload',()=>tileOk++);
+setTimeout(()=>{ if(!demoMode&&tileOk===0) useDemo(); },6000);
+function useDemo(){ demoMode=true; map.removeLayer(sat); map.removeLayer(topo); demo.addTo(map); demo.bringToBack();
+  $$('.lgrid button').forEach(b=>b.disabled=true);
+  $('#mapNote').textContent='Энэ хуудсанд бодит хиймэл дагуулын зураг ачаалагдахгүй тул демо газар харуулж байна. Файлыг хөтөч дээр шууд нээвэл Esri-ийн бодит зураг гарна.'; }
+$$('.lgrid button').forEach(b=>b.addEventListener('click',()=>{ if(demoMode) return; base=b.dataset.base;
+  $$('.lgrid button').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));
+  if(base==='sat'){ map.removeLayer(topo); sat.addTo(map); } else { map.removeLayer(sat); topo.addTo(map); } }));
+
+/* static overlays: pasture, fences, river, places */
+const placesG=L.layerGroup().addTo(map);
+L.polygon(POLY.map(LL),{stroke:false,fillColor:'#7CD08E',fillOpacity:0.1,interactive:false}).addTo(map);
+const fenceLines={};
+SEGS.forEach(s=>{ const ll=s.pts.map(LL);
+  if(s.nat){ L.polyline(ll,{color:'#0E2A3A',weight:6,opacity:0.35,interactive:false}).addTo(map); L.polyline(ll,{color:'#9AD3F0',weight:3,dashArray:'8 7',interactive:false}).addTo(map); }
+  else { L.polyline(ll,{color:'#141414',weight:7,opacity:0.55,interactive:false}).addTo(map); fenceLines[s.id]=L.polyline(ll,{color:'#F2C230',weight:3.5,interactive:false}).addTo(map); }
+  const mid=s.pts[Math.floor(s.pts.length/2)]; const inward=[mid[0]+(720-mid[0])*0.07,mid[1]+(560-mid[1])*0.07];
+  L.marker(LL(inward),{interactive:false,icon:L.divIcon({className:'',html:`<div class="fence-lab">${s.name}</div>`,iconSize:[0,0]})}).addTo(placesG); });
+L.polygon(CAMP.map(LL),{color:'#fff',weight:2,fillColor:'#fff',fillOpacity:0.12,interactive:false}).addTo(placesG);
+const ICONS={camp:'<svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="#fff" stroke-width="2" stroke-linejoin="round"><path d="M3 9.5 10 3l7 6.5V17H3z"/></svg>',
+  well:'<svg width="16" height="16" viewBox="0 0 20 20" fill="#fff"><path d="M10 2.5C7 7 5 9.6 5 12.3a5 5 0 0 0 10 0C15 9.6 13 7 10 2.5z"/></svg>',
+  gate:'<svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"><path d="M3 17V4M17 17V4M3 7h14M3 12h14M3 7l14 5"/></svg>'};
+[[CAMPC,'camp','Өвөлжөө'],[WELL,'well','Худаг'],[GATE,'gate','Гол хаалга']].forEach(([p,ic,nm])=>
+  L.marker(LL(p),{interactive:false,icon:L.divIcon({className:'',html:`<div class="place-mk"><span class="pi">${ic in ICONS?ICONS[ic]:''}</span><span class="pl">${nm}</span></div>`,iconSize:[0,0]})}).addTo(placesG));
+$('#tPlaces').addEventListener('change',e=>{ e.target.checked?placesG.addTo(map):map.removeLayer(placesG); });
+
+/* markers */
+const mkHTML=(a,l,sel,label)=>`<div class="mk ${a.h.sp} ${l}${sel?' sel':''}"><b></b><i></i>${label?`<span class="lb">${a.id}</span>`:''}</div>`;
+function addMarker(a){ a.mk=L.marker(LL(basePos(a,simNow)),{icon:L.divIcon({className:'',html:'',iconSize:[22,22],iconAnchor:[11,11]}),keyboard:true,title:a.id,riseOnHover:true});
+  a.mk.on('click',()=>select(a.id)); a.mk.addTo(map); a.key=''; }
+ANI.forEach(addMarker);
+HERDS.forEach(h=>{ h.mk=L.marker(LL(h.day),{icon:L.divIcon({className:'',html:'',iconSize:[0,0]}),title:h.name}); h.mk.on('click',()=>focusHerd(h.id)); h.key=''; });
+const trackLine=L.polyline([],{color:'#FFFFFF',weight:3,opacity:0.95,interactive:false}).addTo(map);
+const trackCase=L.polyline([],{color:'#14201B',weight:6,opacity:0.45,interactive:false}).addTo(map); trackCase.bringToBack();
+const allTracks=L.layerGroup();
+let heat=null;
+
+/* ---------- selection & UI ---------- */
+let SEL=null, TAB='collars', FILTER='all', showTrack=true;
+const app=$('#app'), pbody=$('#pbody'), panel=$('#panel');
+function setSheet(c){ panel.className='panel'+(c?' '+c:''); $('#mapwrap').className='mapwrap'+(c?' '+c:''); }
+function select(id){ SEL=id; TAB='collars'; showTrack=true; if(app.classList.contains('phone')) setSheet(''); const a=ANI.find(x=>x.id===id); if(a){ const s=statusOf(a,viewT), z=Math.max(map.getZoom(),16.5); let c=L.latLng(LL(s.p));
+    if(app.classList.contains('phone')){ const off=(panel.offsetHeight+60)/2+10; c=map.unproject(map.project(c,z).add([0,off]),z); }
+    map.flyTo(c,z,{duration:REDUCED?0:0.8}); }
+  if(app.classList.contains('phone')) setSheet(''); renderPanel(true); }
+function focusHerd(hid){ const pts=ANI.filter(a=>a.h.id===hid).map(a=>LL(statusOf(a,viewT).p)); map.flyToBounds(L.latLngBounds(pts).pad(0.6),{maxZoom:17,duration:REDUCED?0:0.8}); }
+function fitAll(){ map.flyToBounds(L.latLngBounds(POLY.map(LL)).pad(0.06),{duration:REDUCED?0:0.7}); }
+$('#fitBtn').addEventListener('click',fitAll);
+$('#campBtn').addEventListener('click',()=>map.flyTo(LL(CAMPC),17,{duration:REDUCED?0:0.7}));
+$('#zin').addEventListener('click',()=>map.zoomIn()); $('#zout').addEventListener('click',()=>map.zoomOut());
+map.on('click',()=>{ if(SEL){ SEL=null; renderPanel(true); } });
+
+const shapeHTML=(sp,l)=>`<span class="mk ${sp} ${l}" style="width:18px;height:18px;flex:none"><b></b><i></i></span>`;
+const batHTML=b=>`<span class="bat${b<15?' low':''}" style="--b:${b}"><i></i>${b}%</span>`;
+const lastTx=m=>m<1?'дөнгөж сая':m<60?`${Math.round(m)} мин`:`${Math.floor(m/60)} цаг ${Math.round(m%60)} мин`;
+const agoTx=m=>m<1?'дөнгөж сая':lastTx(m)+' өмнө';
+
+function snapshot(t){ return ANI.map(a=>({a,s:statusOf(a,t)})); }
+function renderPanel(force){
+  const snap=snapshot(viewT); const probs=snap.filter(x=>['alarm','warn','off'].includes(x.s.l));
+  $('#nCol').textContent=probs.length||ANI.length; $('#nCol').className='n'+(snap.some(x=>x.s.l==='alarm')?' alarm':'');
+  
+  $$('.ptabs button').forEach(b=>b.setAttribute('aria-selected',String(b.dataset.tab===TAB)));
+  if(!force && document.activeElement && pbody.contains(document.activeElement)) return;
+  let html='';
+  if(TAB==='collars' && SEL){ html=detailHTML(SEL); }
+  else if(TAB==='herds'){
+    html=HERDS.map(h=>{ const xs=snap.filter(x=>x.a.h.id===h.id), l=worst(xs.map(x=>x.s.l)); const cen=centroid(xs.map(x=>x.s.p));
+      const outN=xs.filter(x=>x.s.l==='alarm').length; const where=outN?`${outN} нь хашаанаас гадна`:'Бүгд хашаан дотор';
+      const bad=xs.filter(x=>['alarm','warn','off'].includes(x.s.l));
+      return `<button class="row ${l}" data-herd="${h.id}">${shapeHTML(h.sp,l==='camp'?'ok':l)}<span class="tx"><b>${h.name}</b><small>${h.head} толгой, ${xs.length} хүзүүвч</small><small class="st">${bad.length?bad[0].s.t:where}</small></span><span class="rt">›</span></button>`; }).join('');
+  } else if(TAB==='collars'){
+    const list=snap.filter(x=>FILTER==='all'||['alarm','warn','off'].includes(x.s.l)).sort((p,q)=>RANK[p.s.l]-RANK[q.s.l]||p.a.id.localeCompare(q.a.id));
+    html=`<div class="filters"><button class="chip" data-f="all" aria-pressed="${FILTER==='all'}">Бүгд ${ANI.length}</button><button class="chip" data-f="prob" aria-pressed="${FILTER==='prob'}">Асуудалтай ${probs.length}</button></div>`+
+      (list.length?list.map(({a,s})=>`<button class="row ${s.l}" data-id="${a.id}">${shapeHTML(a.h.sp,s.l==='camp'?'ok':s.l)}<span class="tx"><b class="mono">${a.id}</b><small>${a.h.name}</small><small class="st">${s.t}</small></span><span class="rt">${lastTx(s.last)}<br>${batHTML(batOf(a))}</span></button>`).join('')
+        :`<p style="padding:14px 16px;color:var(--ink3)">Асуудалтай хүзүүвч алга.</p>`);
+  } else if(TAB==='settings'){ html=settingsHTML();
+  } else { const evs=allEvents();
+    html=evs.length?evs.map(e=>`<button class="ev ${e.l}" data-t="${e.t}" ${e.id?`data-id="${e.id}"`:''} ${e.h?`data-herd="${e.h}"`:''}><time>${hm(e.t)}</time><span class="d"></span><p>${e.x}</p></button>`).join(''):`<p style="padding:14px 16px;color:var(--ink3)">Сүүлийн 24 цагт үйл явдал алга.</p>`;
+  }
+  pbody.innerHTML=html; }
+const CF={serial:'',herd:HERDS[0].id,tag:'',interval:5,busy:false,err:''};
+const newSerial=()=>'GL-'+String(100000+((Math.random()*899999)|0));
+function settingsHTML(){ const cnt=h=>ANI.filter(a=>a.h.id===h.id).length;
+  return `<div class="set">
+    <section class="sbox"><h3>Шинэ хүзүүвч холбох</h3><p>Хүзүүвчийг асаагаад сериал дугаарыг оруулна уу, эсвэл QR-ыг уншуулна уу.</p>
+      <label class="fl" for="cfSerial">Сериал дугаар</label>
+      <div class="irow"><input class="inp mono" id="cfSerial" value="${CF.serial}" placeholder="GL-000000" autocomplete="off" aria-invalid="${!!CF.err}"><button class="btn" data-cf-scan>QR уншуулах</button></div>
+      ${CF.err?`<div class="ferr">${CF.err}</div>`:''}
+      <label class="fl" for="cfHerd">Сүрэг</label>
+      <select class="inp" id="cfHerd">${HERDS.map(h=>`<option value="${h.id}" ${CF.herd===h.id?'selected':''}>${h.name}</option>`).join('')}</select>
+      <label class="fl" for="cfTag">Малын ээмэг <span>(заавал биш)</span></label>
+      <input class="inp mono" id="cfTag" value="${CF.tag}" placeholder="ХН-0000" autocomplete="off">
+      <button class="btn pri wide" data-cf-go ${CF.busy?'disabled':''}>${CF.busy?'Холбож байна…':'Холбох'}</button></section>
+    <section class="sbox"><h3>Мэдээлэл илгээх давтамж</h3><p>Богино давтамж нь байршлыг нарийн харуулах ч батарейг хурдан дуусгана.</p>
+      <div class="segc">${[1,5,15].map(m=>`<button data-cf-int="${m}" aria-pressed="${CF.interval===m}">${m} мин</button>`).join('')}</div></section>
+    <section class="sbox"><h3>Холбогдсон хүзүүвч</h3>${HERDS.map(h=>`<div class="kv"><span>${h.name}</span><b>${cnt(h)}</b></div>`).join('')}</section></div>`; }
+pbody.addEventListener('input',e=>{ if(e.target.id==='cfSerial'){ CF.serial=e.target.value.toUpperCase(); CF.err=''; } if(e.target.id==='cfTag') CF.tag=e.target.value; });
+pbody.addEventListener('change',e=>{ if(e.target.id==='cfHerd') CF.herd=e.target.value; });
+pbody.addEventListener('click',e=>{ const t=e.target;
+  if(t.closest('[data-cf-scan]')){ CF.serial=newSerial(); CF.err=''; toast('QR уншигдлаа: '+CF.serial); renderPanel(true); return; }
+  const iv=t.closest('[data-cf-int]'); if(iv){ CF.interval=+iv.dataset.cfInt; toast(`Хүзүүвчнүүд ${CF.interval} минут тутам мэдээлнэ`); renderPanel(true); return; }
+  if(t.closest('[data-cf-go]')){ if(!/^GL-\d{6}$/.test(CF.serial.trim())){ CF.err='Сериал дугаар GL-000000 хэлбэртэй байна.'; renderPanel(true); return; }
+    if(ANI.some(a=>a.serial===CF.serial.trim())){ CF.err='Энэ хүзүүвч аль хэдийн холбогдсон байна.'; renderPanel(true); return; }
+    CF.busy=true; renderPanel(true);
+    setTimeout(()=>{ const h=HERDS.find(x=>x.id===CF.herd), hi=HERDS.indexOf(h); const id=`${h.pre}-${String(1000+((Math.random()*8999)|0)).slice(-4)}`;
+      ANI.push({id,h,hi,a0:Math.random()*Math.PI*2,r:0.35+Math.random()*0.75,w:0.6+Math.random()*0.8,bat:100,serial:CF.serial.trim(),tag:CF.tag});
+      if(typeof addMarker==='function') addMarker(ANI[ANI.length-1]);
+      toast(`${id} хүзүүвч ${h.name}т холбогдлоо`); CF.serial=''; CF.tag=''; CF.busy=false; renderPanel(true); renderAll&&renderAll(true); },1200); } });
+function centroid(ps){ return [ps.reduce((s,p)=>s+p[0],0)/ps.length, ps.reduce((s,p)=>s+p[1],0)/ps.length]; }
+function detailHTML(id){ const a=ANI.find(x=>x.id===id), s=statusOf(a,viewT), ll=LL(s.p);
+  let walked=0, prev=posAt(a,viewT-720); const hours=[];
+  for(let h=0;h<24;h++){ let m=0; for(let q=0;q<4;q++){ const t=viewT-1440+h*60+q*15; const p=posAt(a,t), p2=posAt(a,t+15); m+=dist(p,p2); } hours.push(m); }
+  for(let t=viewT-720+10;t<=viewT;t+=10){ const p=posAt(a,t); walked+=dist(prev,p); prev=p; }
+  const mx=Math.max(...hours,1);
+  const stTx=s.t;
+  const nav=`https://www.google.com/maps/dir/?api=1&destination=${ll[0].toFixed(6)},${ll[1].toFixed(6)}`;
+  return `<div class="det"><button class="back" data-back>‹ Бүх хүзүүвч</button>
+    <h2>${shapeHTML(a.h.sp,s.l==='camp'?'ok':s.l)}<span class="mono">${a.id}</span></h2><div class="sub">${a.h.sh}, ${a.h.name}</div>
+    <div class="stbox ${s.l==='camp'?'':s.l}">${stTx}</div>
+    <div class="kv"><span>Сүүлд илэрсэн</span><b>${agoTx(s.last)}</b></div>
+    <div class="kv"><span>Батарей</span><b>${batHTML(batOf(a))}</b></div>
+    <div class="kv"><span>Хил хүртэл</span><b>${inPoly(s.p,POLY)?fmM(s.e.d)+', '+s.e.seg.name:'Хилээс гадна'}</b></div>
+    <div class="kv"><span>Өвөлжөөнөөс</span><b>${fmM(dist(s.p,CAMPC))}</b></div>
+    <div class="kv"><span>Сүүлийн 12 цагт явсан</span><b>${fmM(walked)}</b></div>
+    <div class="kv"><span>Координат</span><b class="mono">${ll[0].toFixed(5)}, ${ll[1].toFixed(5)}</b></div>
+    <div class="act">Цаг тутмын хөдөлгөөн, 24 цаг</div><div class="bars">${hours.map(m=>`<i style="height:${Math.max(4,m/mx*100)}%"></i>`).join('')}</div>
+    <div class="btns"><button class="btn" data-track aria-pressed="${showTrack}">Сүүлийн 6 цагийн мөр</button>
+      <a class="btn pri" href="${nav}" target="_blank" rel="noopener">Чиглэл авах (Google Maps)</a>
+      <button class="btn" data-reg>Мал бүртгэлд нээх</button></div></div>`; }
+pbody.addEventListener('click',e=>{ const t=e.target;
+  const r=t.closest('[data-id]'); const hb=t.closest('[data-herd]'); const ev=t.closest('.ev');
+  if(t.closest('[data-back]')){ SEL=null; renderPanel(true); return; }
+  if(t.closest('[data-track]')){ showTrack=!showTrack; renderPanel(true); return; }
+  if(t.closest('[data-reg]')){ toast('Мал бүртгэлийн хуудас энд нээгдэнэ'); return; }
+  const f=t.closest('[data-f]'); if(f){ FILTER=f.dataset.f; renderPanel(true); return; }
+  if(ev){ const tt=+ev.dataset.t; live=false; viewT=tt; if(ev.dataset.id) select(ev.dataset.id); else if(ev.dataset.herd) focusHerd(ev.dataset.herd); syncScrub(); renderAll(true); return; }
+  if(r){ select(r.dataset.id); return; }
+  if(hb){ focusHerd(hb.dataset.herd); } });
+$$('.ptabs button').forEach(b=>b.addEventListener('click',()=>{ TAB=b.dataset.tab; if(TAB!=='collars') SEL=null; if(app.classList.contains('phone')&&panel.classList.contains('peek')) setSheet(''); renderPanel(true); }));
+$('#handle').addEventListener('click',()=>{ setSheet(panel.classList.contains('peek')?'':panel.classList.contains('tall')?'peek':'tall'); setTimeout(()=>map.invalidateSize(),360); });
+
+/* status card on the map */
+function renderStatus(){ const snap=snapshot(viewT);
+  const al=snap.filter(x=>x.s.l==='alarm'), wn=snap.filter(x=>x.s.l==='warn'), of=snap.filter(x=>x.s.l==='off');
+  const inP=snap.filter(x=>x.s.l==='ok').length, inC=snap.filter(x=>x.s.l==='camp').length;
+  let html='';
+  if(!al.length&&!wn.length&&!of.length){
+    html=`<div class="s-ok"><svg width="30" height="30" viewBox="0 0 30 30"><circle cx="15" cy="15" r="15" fill="currentColor"/><path d="M9 15.5l4 4 8-9" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span><b>Бүх мал хүрээн дотор</b><small>${ANI.length} хүзүүвч хэвийн мэдээлж байна</small></span></div>`;
+  } else {
+    html=[...al.map(x=>['alarm',`${x.a.h.sh} ${x.a.id} хашаанаас гарлаа`,x]),...of.map(x=>['off',`${x.a.id} холбоо тасарсан`,x]),...wn.map(x=>['warn',`${x.a.id}: ${x.s.t}`,x])].slice(0,3)
+      .map(([l,tt,x])=>`<button class="al ${l}" data-id="${x.a.id}"><span class="ic">${l==='off'?'?':'!'}</span><span><b>${tt}</b><small>${l==='alarm'?x.s.t+', сүүлд '+agoTx(x.s.last):l==='off'?'Сүүлд мэдээлсэн газарт нь тэмдэглэсэн':x.a.h.name}</small></span><span class="go">Харах ›</span></button>`).join('');
+  }
+  html+=`<div class="counts" style="padding-top:${al.length||wn.length||of.length?'10px':'0'}"><span>Хашаан дотор ${inP+inC}</span>${wn.length?`<span style="background:var(--warn-bg);color:var(--warn-ink)">Анхааруулга ${wn.length}</span>`:''}${of.length?`<span>Холбоогүй ${of.length}</span>`:''}${al.length?`<span style="background:var(--danger);color:#fff">Гадна ${al.length}</span>`:''}</div>`;
+  const st=$('#status'); if(st._h!==html){ st.innerHTML=html; st._h=html; } }
+$('#status').addEventListener('click',e=>{ const b=e.target.closest('[data-id]'); if(b) select(b.dataset.id); });
+
+/* markers per frame */
+function renderMap(){ const z=map.getZoom(), herdMode=z<14.5, snap=snapshot(viewT);
+  snap.forEach(({a,s})=>{ const l=s.l==='camp'?'ok':s.l; const sel=SEL===a.id; const label=sel||z>=17||l==='alarm';
+    a.mk.setLatLng(LL(s.p)); const key=l+sel+label+herdMode;
+    if(a.key!==key){ a.key=key; a.mk.setIcon(L.divIcon({className:'',html:mkHTML(a,l,sel,label),iconSize:[22,22],iconAnchor:[11,11]})); }
+    const vis=true; /* one marker per GPS collar at every zoom */ if(vis&&!map.hasLayer(a.mk)) a.mk.addTo(map); if(!vis&&map.hasLayer(a.mk)) map.removeLayer(a.mk);
+    if(l==='alarm'||sel) a.mk.setZIndexOffset(1000); else a.mk.setZIndexOffset(0); });
+  HERDS.forEach(h=>{ const xs=snap.filter(x=>x.a.h.id===h.id&&x.s.l!=='alarm'); if(!xs.length){ map.removeLayer(h.mk); return; }
+    const l=worst(snap.filter(x=>x.a.h.id===h.id).map(x=>x.s.l)), ll=l==='camp'?'ok':l;
+    h.mk.setLatLng(LL(centroid(xs.map(x=>x.s.p))));
+    const key=ll; if(h.key!==key){ h.key=key; h.mk.setIcon(L.divIcon({className:'',html:`<div class="herd lbl ${ll}">${h.sh} ${h.head}<small>${xs.length} хүзүүвч</small></div>`,iconSize:[0,0]})); }
+    if(herdMode&&!map.hasLayer(h.mk)) h.mk.addTo(map); if(!herdMode&&map.hasLayer(h.mk)) map.removeLayer(h.mk); });
+  // fence segment the escaped animal crossed
+  const al=snap.find(x=>x.s.l==='alarm'); SEGS.forEach(sg=>{ if(fenceLines[sg.id]) fenceLines[sg.id].setStyle({color:al&&al.s.e.seg.id===sg.id?'#FF4A3D':'#F2C230'}); });
+  // track of the selected animal
+  if(SEL&&showTrack){ const a=ANI.find(x=>x.id===SEL); const pts=[]; const end=ST.lost&&ST.lost.id===a.id?Math.min(viewT,ST.lost.t):viewT; for(let t=end-360;t<=end;t+=5) pts.push(LL(posAt(a,t))); trackLine.setLatLngs(pts); trackCase.setLatLngs(pts); }
+  else { trackLine.setLatLngs([]); trackCase.setLatLngs([]); } }
+function renderTracks(){ allTracks.clearLayers(); if(!$('#tTracks').checked) return;
+  ANI.forEach(a=>{ const pts=[]; for(let t=viewT-120;t<=viewT;t+=4) pts.push(LL(posAt(a,t))); L.polyline(pts,{color:'#FFFFFF',weight:1.6,opacity:0.75,interactive:false}).addTo(allTracks); }); }
+$('#tTracks').addEventListener('change',e=>{ e.target.checked?allTracks.addTo(map):map.removeLayer(allTracks); renderTracks(); });
+function renderHeat(){ if(!$('#tHeat').checked){ if(heat){ map.removeLayer(heat); heat=null; } return; }
+  const pts=[]; ANI.forEach(a=>{ for(let t=viewT-1440;t<=viewT;t+=8){ const p=posAt(a,t); pts.push([...LL(p),0.5]); } });
+  if(heat) heat.setLatLngs(pts); else heat=L.heatLayer(pts,{radius:22,blur:20,maxZoom:16,minOpacity:0.25,gradient:{0.3:'#2F8A5B',0.55:'#E8D44D',0.8:'#F08A24',1:'#D8342A'}}).addTo(map); }
+$('#tHeat').addEventListener('change',renderHeat);
+
+/* layers popover */
+$('#layBtn').addEventListener('click',()=>{ const l=$('#layers'); l.hidden=!l.hidden; $('#layBtn').setAttribute('aria-pressed',String(!l.hidden)); $('#layBtn').setAttribute('aria-expanded',String(!l.hidden)); });
+
+/* timeline */
+const scrub=$('#scrub');
+function syncScrub(){ const v=clamp(viewT-(simNow-1440),0,1440); scrub.value=v; const pct=v/1440*100; $('#tfill').style.width=pct+'%'; $('#knob').style.left=pct+'%';
+  $('#tTime').textContent=hm(viewT); const sub=$('#tSub'); if(live){ sub.textContent='Шууд'; sub.className='live'; } else { const ago=simNow-viewT; sub.textContent=agoTx(ago); sub.className=''; } }
+function renderTicks(){ const s0=simNow-1440; $('#ticks').innerHTML=allEvents().filter(e=>e.l!=='ok').map(e=>`<span class="tick ${e.l}" style="left:${(e.t-s0)/1440*100}%"></span>`).join('');
+  const hrs=[]; for(let k=0;k<=4;k++) hrs.push(`<span>${hm(s0+k*360)}</span>`); $('#hrs').innerHTML=hrs.join(''); }
+scrub.addEventListener('input',()=>{ live=false; playing=false; setPlay(); viewT=simNow-1440+(+scrub.value); if(+scrub.value>=1439){ live=true; viewT=simNow; } syncScrub(); renderAll(true); });
+$('#nowBtn').addEventListener('click',()=>{ live=true; playing=false; setPlay(); viewT=simNow; syncScrub(); renderAll(true); });
+function setPlay(){ $('#playIc').innerHTML=playing?'<path d="M4 2.5h3v11H4zM9 2.5h3v11H9z" fill="currentColor"/>':'<path d="M4 2.5v11l9-5.5z" fill="currentColor"/>'; $('#play').setAttribute('aria-label',playing?'Зогсоох':'Тоглуулах'); }
+$('#play').addEventListener('click',()=>{ if(live){ live=false; viewT=simNow-360; } playing=!playing; setPlay(); });
+
+/* scenarios */
+const pick=hid=>ANI.find(a=>a.h.id===hid);
+$('#testBtn').addEventListener('click',e=>{ e.stopPropagation(); const t=$('#test'); t.hidden=!t.hidden; $('#testBtn').setAttribute('aria-expanded',String(!t.hidden)); });
+document.addEventListener('click',e=>{ if(!$('#test').hidden&&!e.target.closest('#test,#testBtn')) $('#test').hidden=true; });
+$$('[data-sp]').forEach(b=>b.addEventListener('click',()=>{ speed=+b.dataset.sp; $$('[data-sp]').forEach(x=>x.setAttribute('aria-pressed',String(x===b))); }));
+$$('[data-sc]').forEach(b=>b.addEventListener('click',()=>{ const k=b.dataset.sc; live=true; viewT=simNow;
+  if(k==='out'){ const a=pick('cattle'); ST.out={id:a.id,t:simNow-24,back:null}; EVENTS=EVENTS.filter(e=>e.k!=='out');
+    const s=statusOf(a,simNow); EVENTS.push({k:'out',t:simNow-10,l:'alarm',x:`${a.id} (${a.h.sh}) ${s.e.seg.name}ыг давж гарлаа`,id:a.id}); select(a.id); }
+  if(k==='back'&&ST.out){ ST.out.back=simNow-14; EVENTS.push({t:simNow-2,l:'ok',x:`${ST.out.id} бэлчээрийн хүрээнд буцаж орлоо`,id:ST.out.id}); }
+  if(k==='lost'){ const a=pick('horse'); ST.lost={id:a.id,t:simNow-50}; EVENTS.push({t:simNow-5,l:'warn',x:`${a.id} хүзүүвч 3 удаа мэдээлээгүй`,id:a.id}); select(a.id); }
+  if(k==='bat'){ const a=ANI.find(x=>x.h.id==='cattle'); ST.bat={id:a.id}; EVENTS.push({t:simNow,l:'warn',x:`${a.id} хүзүүвчийн батарей 8% боллоо`,id:a.id}); }
+  if(k==='still'){ const a=ANI.filter(x=>x.h.id==='sheep')[2]; ST.still={id:a.id,t:simNow-75}; EVENTS.push({t:simNow,l:'warn',x:`${a.id} 1 цагаас дээш хөдлөөгүй, шалгах хэрэгтэй`,id:a.id}); select(a.id); }
+  if(k==='reset'){ ST.out=null; ST.lost=null; ST.bat=null; ST.still=null; EVENTS=[]; SEL=null; fitAll(); }
+  $('#test').hidden=true; syncScrub(); renderAll(true); }));
+
+/* device frame */
+function fitFrame(){ const ph=app.classList.contains('phone'); const W=ph?390:1180, H=ph?844:820; const vw=innerWidth, vh=innerHeight;
+  if(vw<=760){ app.classList.add('full','phone'); app.style.width=vw+'px'; app.style.height=vh+'px'; app.style.transform='none'; $$('[data-dev]').forEach(b=>b.parentElement.hidden=true); }
+  else { app.classList.remove('full'); app.style.width=''; app.style.height=''; const s=Math.min(1,(vw-32)/W,(vh-32)/H); app.style.transform=`scale(${s})`; $$('[data-dev]').forEach(b=>b.parentElement.hidden=false); }
+  setTimeout(()=>map.invalidateSize(),50); }
+(window.hlSetDev=dev=>{ app.classList.toggle('phone',dev==='phone'); setSheet(dev==='phone'?'peek':''); fitFrame(); setTimeout(fitAll,120); });
+addEventListener('resize',fitFrame);
+
+/* ---------- user map notes ---------- */
+const NOTE_KEY='hl-gps-notes', notesG=L.layerGroup().addTo(map);
+let NOTES=[]; try{ NOTES=JSON.parse(localStorage.getItem(NOTE_KEY)||'[]')||[]; }catch(e){ NOTES=[]; }
+const saveNotes=()=>{ try{ localStorage.setItem(NOTE_KEY,JSON.stringify(NOTES.filter(n=>n.text).map(({mk,...n})=>n))); }catch(e){} };
+const escH=x=>String(x).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'})[c]);
+const noteIcon=(n,fresh)=>L.divIcon({className:'',iconSize:[0,0],html:`<div class="unote${fresh?' new':''}"><span class="pn"><svg width="12" height="12" viewBox="0 0 12 12"><circle cx="6" cy="6" r="3" fill="#fff"/></svg></span>${n.text?`<span class="tx">${escH(n.text)}</span>`:''}</div>`});
+function drawNote(n,fresh){ n.mk=L.marker(n.ll,{icon:noteIcon(n,fresh),draggable:true,title:n.text||'Тэмдэглэгээ',zIndexOffset:500}).addTo(notesG);
+  n.mk.on('click',()=>editNote(n));
+  n.mk.on('dragend',()=>{ const p=n.mk.getLatLng(); n.ll=[p.lat,p.lng]; saveNotes(); toast('Тэмдэглэгээний байршил шинэчлэгдлээ'); }); }
+function removeNote(n){ notesG.removeLayer(n.mk); NOTES=NOTES.filter(x=>x!==n); saveNotes(); }
+function editNote(n){ const isNew=!n.text;
+  const el=document.createElement('div'); el.className='nform';
+  el.innerHTML=`<b>${isNew?'Шинэ тэмдэглэгээ':'Тэмдэглэгээ'}</b><textarea maxlength="140" placeholder="Жишээ: Худаг, эвдэрсэн шон, хортой өвс…">${escH(n.text)}</textarea>${n.t?`<small>${new Date(n.t).toLocaleString('mn-MN',{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'})}</small>`:''}<div class="bt"><button class="del" type="button">${isNew?'Болих':'Устгах'}</button><button class="ok" type="button">Хадгалах</button></div>`;
+  const ta=el.querySelector('textarea'); let done=false;
+  const pop=L.popup({className:'npop',offset:[0,-34],closeButton:false,autoPanPadding:[60,60],minWidth:230}).setLatLng(n.mk.getLatLng()).setContent(el).openOn(map);
+  const save=()=>{ const v=ta.value.trim(); if(!v){ ta.focus(); return; } done=true; n.text=v; n.t=n.t||Date.now(); n.mk.setIcon(noteIcon(n)); n.mk.options.title=v; saveNotes(); map.closePopup(pop); toast(isNew?'Тэмдэглэгээ нэмэгдлээ':'Тэмдэглэгээ хадгалагдлаа'); };
+  el.querySelector('.ok').addEventListener('click',save);
+  el.querySelector('.del').addEventListener('click',()=>{ done=true; removeNote(n); map.closePopup(pop); if(!isNew) toast('Тэмдэглэгээ устгагдлаа'); });
+  ta.addEventListener('keydown',ev=>{ if(ev.key==='Enter'&&!ev.shiftKey){ ev.preventDefault(); save(); } if(ev.key==='Escape') map.closePopup(pop); });
+  L.DomEvent.disableClickPropagation(el);
+  pop.on('remove',()=>{ if(!done&&!n.text) removeNote(n); });
+  setTimeout(()=>ta.focus(),60); }
+NOTES.forEach(n=>drawNote(n));
+let noting=false; const noteBtn=$('#noteBtn');
+function setNoting(on){ noting=on; noteBtn.setAttribute('aria-pressed',String(on)); $('#map').classList.toggle('noting',on); if(on) toast('Газрын зураг дээр дарж тэмдэглэгээ тавина уу'); }
+noteBtn.addEventListener('click',()=>setNoting(!noting));
+map.on('click',e=>{ if(!noting) return; setNoting(false); const n={id:Date.now().toString(36),ll:[e.latlng.lat,e.latlng.lng],text:'',t:0}; NOTES.push(n); drawNote(n,true); editNote(n); });
+addEventListener('keydown',e=>{ if(e.key==='Escape'&&noting) setNoting(false); });
+
+function toast(m){ const t=$('#toast'); t.textContent=m; t.classList.add('show'); clearTimeout(t._t); t._t=setTimeout(()=>t.classList.remove('show'),2400); }
+
+/* ---------- loop ---------- */
+let lastPanel=0, lastHeat=-99, lastTr=-99;
+function renderAll(force){ renderMap(); renderStatus(); if(force){ renderPanel(true); renderTicks(); renderTracks(); renderHeat(); } }
+let prevTs=performance.now();
+function loop(ts){ const dt=Math.min(0.25,(ts-prevTs)/1000); prevTs=ts;
+  simNow+=dt/60*speed;
+  if(playing){ viewT+=dt*20*Math.max(1,speed/10); if(viewT>=simNow){ viewT=simNow; live=true; playing=false; setPlay(); } }
+  if(live) viewT=simNow;
+  renderMap(); renderStatus(); syncScrub();
+  if(ts-lastPanel>1000){ lastPanel=ts; renderPanel(false); renderTicks(); $('#syncTx').textContent=live?`Шууд, ${hm(simNow)}`:`Түүх, ${hm(viewT)}`; }
+  if(Math.abs(viewT-lastTr)>2&&$('#tTracks').checked){ lastTr=viewT; renderTracks(); }
+  if(Math.abs(viewT-lastHeat)>20&&$('#tHeat').checked){ lastHeat=viewT; renderHeat(); }
+  requestAnimationFrame(loop); }
+fitFrame(); if(innerWidth<=760) setSheet('peek');
+map.whenReady(()=>{ fitAll(); renderAll(true); requestAnimationFrame(loop); });
+})();
+</script>
+</body>
+</html>

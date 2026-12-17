@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="mn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>HerdLink — Хяналтын самбар</title>
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<!-- the original HerdLink look, unchanged: painted before any script runs -->
+<link rel="stylesheet" href="/src/legacy/legacy.css">
+<!-- TypeScript: session, farm data, module data, React islands -->
+<script type="module" src="/src/boot.ts"></script>
+</head>
+<body>
+<div id="stars"></div>
+<div id="stage"></div>
+<section class="gridview" id="gridview" aria-label="Бүх модуль">
+  <header class="ghd">
+    <svg class="hills" viewBox="0 0 1200 70" preserveAspectRatio="none" aria-hidden="true"><path d="M0 70V48l90-20 70 12 110-30 90 22 80-14 120 26 90-18 110 8 100-30 90 20 80-6 110 22 60-8v50z" fill="var(--g-line)"/><path d="M0 70V58l140-16 120 10 160-18 140 14 120-8 160 16 120-12 140 10 100-6v40z" fill="var(--g-grid)"/></svg>
+    <div class="ttl"><b>HerdLink</b><small>Жинст, Баянхонгор, өвөлжөө</small></div>
+    <div class="kpis" id="kpis"></div>
+    <div class="clock"><b id="gclock">--:--</b><small id="gdate"></small></div>
+  </header>
+  <div class="alerts galerts" id="galerts"></div>
+  <div class="ggrid" id="ggrid"></div>
+  <div class="gsolo" id="gsolo" hidden><iframe id="gsoloF" title="Модулийн хуудас"></iframe></div>
+</section>
+<button class="nav-arrow next" id="toGrid" aria-label="Бүх модулийг картаар харах"><svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M7 3.5 13.5 10 7 16.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+<button class="nav-arrow prev" id="toMain" aria-label="Нэгдсэн харагдац руу буцах"><svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M13 3.5 6.5 10 13 16.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+<div id="labels"></div>
+<div id="vignette"></div>
+<div id="tip" role="tooltip" hidden></div>
+<div id="cardLabels"></div>
+
+<header class="top">
+  <div class="brand">
+    <b>HerdLink</b>
+    <span id="site">Хүрэн толгойн өвөлжөө</span>
+    <div class="counts" id="counts"></div>
+    <div class="alerts" id="alerts" aria-live="assertive" hidden style="display:none"></div><!-- 3D view: no alert cards on top; the problem tile itself stands out -->
+    <div class="nextcard" id="nextCard" aria-live="polite"></div>
+    <span class="rolepill" id="rolePill" hidden>Зөвхөн харах эрхтэй</span>
+  </div>
+  <div class="srch" role="search">
+    <svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="8" cy="8" r="6"/><path d="M12.5 12.5 16 16"/></svg>
+    <input id="sq" type="search" placeholder="Мал хайх: RFID, дугаар, нэр" aria-label="Мал хайх" autocomplete="off">
+    <button class="qr" id="qrBtn" aria-label="QR шошго уншуулах"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="2.5" y="2.5" width="5.5" height="5.5"/><rect x="12" y="2.5" width="5.5" height="5.5"/><rect x="2.5" y="12" width="5.5" height="5.5"/><path d="M12 12h2.5v2.5H12zM15 15h2.5v2.5H15z"/></svg></button>
+    <div class="sres" id="sres" hidden></div>
+  </div>
+  <div class="weather">
+    <button class="wx" id="wxBtn" aria-label="Цаг агаар">
+      <svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true"><circle cx="13" cy="13" r="6" fill="#E6A93A"/><path d="M10 26h15a5 5 0 0 0 0-10 7 7 0 0 0-13.4 2A4 4 0 0 0 10 26z" fill="#C9D3D8"/></svg>
+      <span class="t" id="wxTemp">−6°</span>
+      <span class="d"><strong id="clock">--:--</strong><span>Үүлэрхэг, салхи 6 м/с</span></span>
+    </button>
+    <button class="alert" id="alertBtn">
+      <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5 15 14H1z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M8 6v3.6M8 11.4v.2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+      <span>Маргааш 14:00-с цасан шуурга, салхи 18 м/с</span>
+    </button>
+  </div>
+  <div class="uwrap">
+    <button class="ubtn" id="ubtn" aria-haspopup="true" aria-expanded="false" aria-label="Хэрэглэгч ба тохиргоо">Д</button>
+    <div class="umenu" id="umenu" hidden role="menu">
+      <div class="who"><b id="uName">Дорж</b><small id="uRole">Эзэн, бүх эрхтэй</small></div>
+      <button role="menuitem" data-profile>Миний профайл</button>
+      <div class="lbl demo-only">Хэрэглэгч солих (туршилт)</div>
+      <button class="demo-only" role="menuitemradio" data-role="owner" aria-checked="true">Дорж, эзэн</button>
+      <button class="demo-only" role="menuitemradio" data-role="viewer" aria-checked="false">Бат, туслах малчин</button>
+      <div class="lbl">Тохиргоо</div>
+      <button role="menuitem" data-open="notif">Мэдэгдэл</button>
+      <button role="menuitem" data-open="users">Хэрэглэгч ба эрх</button>
+      <button role="menuitem" data-open="camps">Бууц</button>
+      <button role="menuitem" data-open="devices">Төхөөрөмж</button>
+      <button role="menuitem" data-open="thresh">Дохиоллын босго</button>
+      <button role="menuitem" data-open="plan">Багц ба төлбөр</button>
+      <button role="menuitem" data-open="display">Харагдац</button>
+      <button role="menuitem" data-logout hidden>Гарах</button>
+    </div>
+  </div>
+</header>
+
+<aside class="panel" id="panel" aria-live="polite" aria-hidden="true">
+  <div class="ph">
+    <div><h2 id="pTitle"></h2><div class="status" id="pStatus"></div></div>
+    <button class="close" id="pClose" aria-label="Хаах"><svg width="14" height="14" viewBox="0 0 14 14"><path d="M2 2l10 10M12 2 2 12" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
+  </div>
+  <div class="pb" id="pBody"></div>
+  <div class="pf"><button class="primary" id="pAction"></button><p class="acknote" id="ackNote"></p></div>
+</aside>
+
+<div class="dock">
+  <div class="seg" role="group" aria-label="Өдөр, шөнийн горим">
+    <button data-phase="auto" aria-pressed="true">Цагаар</button>
+    <button data-phase="day" aria-pressed="false">Өдөр</button>
+    <button data-phase="night" aria-pressed="false">Шөнө</button>
+  </div>
+  <div class="demo-wrap">
+    <button class="demo-btn" id="demoBtn" aria-expanded="false" aria-controls="demo">Туршилт</button>
+    <div class="demo" id="demo" hidden>
+      <small>Асуудал үүсгэж dashboard-ийн хариуг харах</small>
+      <label><input type="checkbox" data-k="water"> Усны сав хоосорсон</label>
+      <label><input type="checkbox" data-k="wolf"> Камерт чоно илэрсэн</label>
+      <label><input type="checkbox" data-k="hay"> Өвс хэт багассан</label>
+      <label><input type="checkbox" data-k="fence"> Хашааны утас тасарсан</label>
+      <label><input type="checkbox" data-k="net"> Холболт тасарсан</label>
+      <button class="ghost" id="demoReset">Бүгдийг хэвийн болгох</button>
+    </div>
+  </div>
+</div>
+<nav class="mlist" id="mlist" aria-label="Модулиуд"></nav>
+<div class="netbar" id="netbar" hidden role="status"></div>
+<div class="modal" id="modal" hidden role="dialog" aria-modal="true" aria-labelledby="mTitle"><div class="mbox"><h3 id="mTitle"></h3><p class="mlead" id="mLead"></p><div id="mRows"></div><div class="mbtns"><button id="mCancel">Болих</button><button class="ok" id="mOk"></button></div></div></div>
+<section class="settings" id="settings" hidden aria-label="Тохиргоо">
+  <div class="shead"><button class="back" id="setBack">‹ Буцах</button><h2>Тохиргоо</h2><span class="pill" id="setRole">Эзэн</span></div>
+  <div class="sbody"><nav class="snav" id="snav" aria-label="Тохиргооны хэсгүүд"></nav><div class="smain" id="smain"></div></div>
+</section>
+<div class="modwrap" id="modwrap" aria-hidden="true"><div class="modback" id="modback"></div>
+  <section class="modcard" id="modcard" role="dialog" aria-modal="true" aria-labelledby="modTitle">
+    <div class="modbar"><button class="mback" id="modBack" aria-label="Хяналтын самбар руу буцах"><svg width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M13.5 4.5 7 11l6.5 6.5"/></svg><span class="crumb">Хяналтын самбар /</span></button><b id="modTitle"></b><nav class="modtabs" id="modtabs" aria-label="Модуль солих"></nav><button class="mclose" id="modClose" aria-label="Хаах"><svg width="14" height="14" viewBox="0 0 14 14"><path d="M2 2l10 10M12 2 2 12" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button></div>
+    <div class="modbody"><div class="modload" id="modload"><div><i></i>Модуль нээгдэж байна</div></div><iframe id="modframe" title="Модулийн хуудас"></iframe></div>
+  </section></div>
+<header class="appbar" id="appbar">
+  <div class="ab-logo" aria-label="HerdLink"><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M20 4c-3 5-3 9 0 13 3-4 3-8 0-13zM36 20c-5-3-9-3-13 0 4 3 8 3 13 0zM20 36c3-5 3-9 0-13-3 4-3 8 0 13zM4 20c5 3 9 3 13 0-4-3-8-3-13 0zM8.7 8.7c1.4 5.6 4.2 8.4 8.5 8.5-.1-4.3-2.9-7.1-8.5-8.5zM31.3 8.7c-5.6 1.4-8.4 4.2-8.5 8.5 4.3-.1 7.1-2.9 8.5-8.5zM31.3 31.3c-1.4-5.6-4.2-8.4-8.5-8.5.1 4.3 2.9 7.1 8.5 8.5zM8.7 31.3c5.6-1.4 8.4-4.2 8.5-8.5-4.3.1-7.1 2.9-8.5 8.5z"/></svg></div>
+  <button class="ab-back" id="abBack" hidden aria-label="Буцах"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 5 8 12l6.5 7"/></svg></button>
+  <div class="ab-t"><small id="abCrumb">Хүрэн толгойн өвөлжөө</small><h1 id="abTitle">3D газар</h1></div>
+  <div class="ab-r" id="abRight"></div>
+</header>
+<section class="profile" id="profile" hidden aria-label="Профайл"></section>
+<div class="rail-bg" aria-hidden="true"></div>
+<nav class="rail" id="rail" aria-label="Үндсэн цэс"></nav>
+<div class="rail-tip" id="railTip" aria-hidden="true"></div>
+<div class="toast" id="toast" role="status"></div>
+
+<!-- finished module pages, embedded so they open inside the dashboard -->
+<!-- the original screen code; deferred so the page shows first. Module pages load from /mod/<id>.html when opened. -->
+<script defer src="/legacy/adapters.js"></script>
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script defer src="/legacy/app.js"></script>
+</body>
+</html>

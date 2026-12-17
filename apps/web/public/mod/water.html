@@ -1,0 +1,1493 @@
+<title>Khudag Water Station</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans+Condensed:wght@500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>
+/* Layout: operator HMI — status bar, KPI strip, process mimic + control console, then trends/alarms, devices/events, simulation + data contract. Grey for normal, colour reserved for abnormal (ISA-101). */
+:root{
+  --bg:#e9edee; --surface:#ffffff; --surface-2:#f4f6f7; --line:#d3dadc; --line-strong:#b9c3c6;
+  --fg:#172125; --muted:#5a686d; --faint:#8a979b;
+  --equip:#6f7d82; --pipe:#a9b4b8; --water:#2d7db3; --water-fill:#7fb6da; --water-top:#2d7db3; --ice:#bfe0ee;
+  --accent:#1d6a86; --accent-ink:#ffffff;
+  --ok:#2c8a57; --p3:#b98900; --p2:#dc6a10; --p1:#cf2f2a;
+  --p1-bg:#fbe6e4; --p2-bg:#fdeedd; --p3-bg:#fbf3d6;
+  --s1:#2d7db3; --s2:#7b5fc4; --s3:#9a7444;
+  --sim:#6b4fb3; --sim-bg:#eee9f9;
+  --font-ui:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --font-head:"IBM Plex Sans Condensed","Arial Narrow",system-ui,sans-serif;
+  --font-mono:"IBM Plex Mono",ui-monospace,"SFMono-Regular",Menlo,monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#101518; --surface:#182024; --surface-2:#1d272b; --line:#2b373c; --line-strong:#3c4a50;
+  --fg:#e2e9eb; --muted:#97a6ab; --faint:#6c7b80;
+  --equip:#8d9ba0; --pipe:#4c5a60; --water:#55a7da; --water-fill:#2f6f98; --water-top:#7cc2ea; --ice:#a9cfdf;
+  --accent:#5fb0cf; --accent-ink:#0b1a20;
+  --ok:#4cc184; --p3:#e2b53a; --p2:#f08a3a; --p1:#ff5c55;
+  --p1-bg:#3b1b1b; --p2-bg:#3a2717; --p3-bg:#352e15;
+  --s1:#55a7da; --s2:#a48ef0; --s3:#c9a26c;
+  --sim:#a990ee; --sim-bg:#261f3a; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#101518; --surface:#182024; --surface-2:#1d272b; --line:#2b373c; --line-strong:#3c4a50;
+  --fg:#e2e9eb; --muted:#97a6ab; --faint:#6c7b80;
+  --equip:#8d9ba0; --pipe:#4c5a60; --water:#55a7da; --water-fill:#2f6f98; --water-top:#7cc2ea; --ice:#a9cfdf;
+  --accent:#5fb0cf; --accent-ink:#0b1a20;
+  --ok:#4cc184; --p3:#e2b53a; --p2:#f08a3a; --p1:#ff5c55;
+  --p1-bg:#3b1b1b; --p2-bg:#3a2717; --p3-bg:#352e15;
+  --s1:#55a7da; --s2:#a48ef0; --s3:#c9a26c;
+  --sim:#a990ee; --sim-bg:#261f3a; color-scheme:dark}
+
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{background:var(--bg);color:var(--fg);font-family:var(--font-ui);font-size:14px;line-height:1.4}
+button,input,select{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.mono{font-family:var(--font-mono);font-variant-numeric:tabular-nums}
+.gut{padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+
+/* status bar */
+.top{position:sticky;top:env(safe-area-inset-top,0px);z-index:10;background:var(--surface);border-bottom:1px solid var(--line)}
+.top-in{display:flex;align-items:center;gap:16px 24px;flex-wrap:wrap;padding-block:10px;max-width:1600px;margin:0 auto}
+.site{display:grid;gap:0;min-width:0;margin-right:auto}
+.site h1{margin:0;font-family:var(--font-head);font-weight:600;font-size:20px;letter-spacing:.01em;text-wrap:balance}
+.site span{font-size:12px;color:var(--muted)}
+.stat{display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--muted);white-space:nowrap}
+.stat b{color:var(--fg);font-weight:500}
+.led{width:9px;height:9px;border-radius:50%;background:var(--ok);flex:none}
+.led.bad{background:var(--p1)}
+.led.stale{background:var(--p3)}
+.badge-sim{font-family:var(--font-mono);font-size:11px;letter-spacing:.08em;text-transform:uppercase;padding:3px 8px;border-radius:4px;background:var(--sim-bg);color:var(--sim);border:1px solid currentColor}
+.alarm-sum{display:flex;align-items:center;gap:6px;padding:5px 10px;border-radius:6px;border:1px solid var(--line);background:var(--surface-2);cursor:pointer;font-size:12.5px;white-space:nowrap}
+.alarm-sum[data-sev="1"]{border-color:var(--p1);background:var(--p1-bg)}
+.alarm-sum[data-sev="2"]{border-color:var(--p2);background:var(--p2-bg)}
+.alarm-sum[data-sev="3"]{border-color:var(--p3);background:var(--p3-bg)}
+.alarm-sum.flash{animation:flash 1s steps(2) infinite}
+@keyframes flash{50%{filter:brightness(.85) saturate(1.4)}}
+
+main{max-width:1600px;margin:0 auto;padding-block:16px 32px;display:grid;gap:16px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:8px;min-width:0}
+.card-h{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:12px 16px;border-bottom:1px solid var(--line)}
+.card-h h2{margin:0;font-family:var(--font-head);font-weight:600;font-size:15px;letter-spacing:.02em}
+.card-h .note{font-size:12px;color:var(--muted)}
+.card-b{padding:14px 16px}
+
+/* KPI strip */
+.kpis{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:12px}
+.kpi{position:relative;padding:12px 14px 12px 16px;display:grid;gap:4px;overflow:hidden}
+.kpi::before{content:"";position:absolute;left:0;top:0;bottom:0;width:4px;background:transparent}
+.kpi[data-sev="1"]::before{background:var(--p1)} .kpi[data-sev="2"]::before{background:var(--p2)} .kpi[data-sev="3"]::before{background:var(--p3)}
+.kpi .k-h{display:flex;justify-content:space-between;gap:6px;font-size:12px;color:var(--muted)}
+.kpi .k-h .tag{font-family:var(--font-mono);font-size:11px;color:var(--faint)}
+.kpi .k-v{display:flex;align-items:baseline;gap:4px;font-family:var(--font-mono);font-variant-numeric:tabular-nums}
+.kpi .k-v b{font-size:26px;font-weight:600;line-height:1.1}
+.kpi .k-v small{font-size:13px;color:var(--muted)}
+.kpi[data-sev="1"] .k-v b{color:var(--p1)} .kpi[data-sev="2"] .k-v b{color:var(--p2)}
+.kpi .k-s{font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums;min-height:17px}
+.kpi canvas{width:100%;height:30px;display:block}
+.lvlbar{position:relative;height:6px;border-radius:3px;background:var(--surface-2);border:1px solid var(--line);overflow:visible;margin-block:12px}
+.lvlbar i{position:absolute;left:0;top:0;bottom:0;border-radius:3px;background:var(--water-fill)}
+.lvlbar .lim{position:absolute;top:-4px;bottom:-4px;width:2px}
+.lvlbar .lim.l{background:var(--p3)} .lvlbar .lim.ll{background:var(--p1)}
+.q-bad .k-v b{color:var(--faint)!important}
+
+/* main grid */
+.g-main{display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:16px;align-items:start}
+.col{display:grid;gap:16px;min-width:0;align-content:start}
+.g-two{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:16px;align-items:start}
+.g-even{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;align-items:start}
+
+/* mimic */
+.mimic-wrap{overflow-x:auto;padding:8px 8px 4px}
+#mimic{display:block;width:100%;min-width:640px;height:auto}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:11.5px;color:var(--muted)}
+.legend span{display:inline-flex;align-items:center;gap:5px}
+.legend i{width:14px;height:4px;border-radius:2px;display:inline-block}
+svg .pipe{fill:none;stroke:var(--pipe);stroke-width:9;stroke-linecap:round;stroke-linejoin:round}
+svg .flow{fill:none;stroke:var(--water);stroke-width:3.5;stroke-dasharray:9 13;stroke-linecap:round;stroke-linejoin:round}
+svg .vessel{fill:var(--surface-2);stroke:var(--equip);stroke-width:2.5}
+svg .water{fill:var(--water-fill)}
+svg .water.ice{fill:var(--ice)}
+svg .water.bad{fill:url(#hatch)}
+svg .water-top{fill:none;stroke:var(--water-top);stroke-width:2}
+svg .equip{fill:var(--surface);stroke:var(--equip);stroke-width:2}
+svg .equip-fill{fill:var(--equip)}
+svg .equip.run{fill:var(--equip)}
+svg .bubble{fill:var(--surface);stroke:var(--equip);stroke-width:1.5}
+svg .lead{stroke:var(--equip);stroke-width:1.2}
+svg .lbl{font-family:var(--font-mono);font-size:11px;fill:var(--muted)}
+svg .tagt{font-family:var(--font-mono);font-size:11px;font-weight:600;fill:var(--fg)}
+svg .val{font-family:var(--font-mono);font-size:13px;font-weight:600;fill:var(--fg)}
+svg .big{font-family:var(--font-mono);font-size:30px;font-weight:600;fill:var(--fg);paint-order:stroke;stroke:var(--surface);stroke-width:5px;stroke-linejoin:round}
+svg .mid{font-family:var(--font-mono);font-size:12.5px;fill:var(--fg);paint-order:stroke;stroke:var(--surface);stroke-width:4px;stroke-linejoin:round}
+svg .scale{stroke:var(--faint);stroke-width:1}
+svg .grid-ground{stroke:var(--equip);stroke-width:1.5}
+svg .hatch-bg{fill:var(--surface-2)} svg .hatch-ln{stroke:var(--faint);stroke-width:2}
+svg .heater{fill:none;stroke:var(--faint);stroke-width:2.5;stroke-linejoin:round}
+svg .heater.on{stroke:var(--p2)}
+svg .sheep{fill:var(--equip)}
+svg .led-ok{fill:var(--ok)} svg .led-bad{fill:var(--p1)}
+svg .alm-1{stroke:var(--p1)!important;stroke-width:3.5!important}
+svg .alm-2{stroke:var(--p2)!important;stroke-width:3.5!important}
+svg .alm-3{stroke:var(--p3)!important;stroke-width:3.5!important}
+svg .t-1{fill:var(--p1)!important} svg .t-2{fill:var(--p2)!important} svg .t-3{fill:var(--p3)!important}
+svg .abadge rect{stroke:none}
+svg .abadge text{font-family:var(--font-mono);font-size:11px;font-weight:600;fill:#fff}
+svg .unack{animation:svgflash 1s steps(2) infinite}
+@keyframes svgflash{50%{opacity:.25}}
+svg .lim1{stroke:var(--p1);stroke-width:2} svg .lim3{stroke:var(--p3);stroke-width:2} svg .limt1{fill:var(--p1);font-family:var(--font-mono);font-size:10px;font-weight:600} svg .limt3{fill:var(--p3);font-family:var(--font-mono);font-size:10px;font-weight:600}
+svg .ctrl-sp{stroke:var(--accent);stroke-width:1.5;stroke-dasharray:3 3}
+.stale-veil #mimic,.stale-veil .kpi .k-v,.stale-veil .kpi canvas{opacity:.45}
+.stale-banner{display:none;margin:10px 16px 0;padding:8px 12px;border-radius:6px;background:var(--p3-bg);border:1px solid var(--p3);font-size:12.5px}
+.stale-veil .stale-banner{display:block}
+
+/* controls */
+.ctl{display:grid;gap:0}
+.ctl section{padding:14px 16px;border-bottom:1px solid var(--line);display:grid;gap:10px}
+.ctl section:last-child{border-bottom:0}
+.ctl h3{margin:0;display:flex;justify-content:space-between;align-items:baseline;gap:8px;font-family:var(--font-head);font-weight:600;font-size:13.5px;letter-spacing:.02em}
+.ctl h3 .tag{font-family:var(--font-mono);font-weight:500;font-size:11px;color:var(--muted)}
+.fb{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:12.5px;color:var(--muted)}
+.fb b{font-family:var(--font-mono);font-weight:500;color:var(--fg);font-variant-numeric:tabular-nums}
+.seg{display:inline-grid;grid-auto-flow:column;grid-auto-columns:1fr;border:1px solid var(--line-strong);border-radius:6px;overflow:hidden;width:100%}
+.seg button{border:0;background:var(--surface);padding:7px 10px;font-size:13px;font-weight:500;cursor:pointer;border-right:1px solid var(--line-strong)}
+.seg button:last-child{border-right:0}
+.seg button[aria-pressed="true"]{background:var(--fg);color:var(--surface)}
+.seg button:disabled{cursor:not-allowed;opacity:.5}
+.rng label{display:flex;justify-content:space-between;font-size:12.5px;color:var(--muted)}
+.rng label output{font-family:var(--font-mono);color:var(--fg);font-variant-numeric:tabular-nums}
+input[type=range]{width:100%;margin:6px 0 2px;accent-color:var(--accent);cursor:pointer}
+input[type=range]:disabled{cursor:not-allowed;opacity:.45}
+.row-btn{display:flex;gap:8px;flex-wrap:wrap}
+.btn{padding:7px 12px;border-radius:6px;border:1px solid var(--line-strong);background:var(--surface);font-size:13px;font-weight:500;cursor:pointer;white-space:nowrap}
+.btn:hover:not(:disabled){background:var(--surface-2)}
+.btn.pri{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.btn.pri:hover:not(:disabled){filter:brightness(1.07);background:var(--accent)}
+.btn.danger{border-color:var(--p1);color:var(--p1)}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.btn.sm{padding:4px 9px;font-size:12px}
+.cmdstat{font-size:11.5px;color:var(--faint);min-height:16px;font-family:var(--font-mono)}
+.cmdstat:empty{display:none}
+.cmdstat.pend{color:var(--accent)} .cmdstat.err{color:var(--p1)} .cmdstat.ok{color:var(--ok)}
+.confirm{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 10px;border-radius:6px;background:var(--surface-2);border:1px solid var(--line-strong);font-size:12.5px}
+.chk{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:13px;cursor:pointer}
+.chk input{width:16px;height:16px;accent-color:var(--accent);flex:none}
+.state{font-family:var(--font-mono);font-size:11.5px;font-weight:600;padding:2px 7px;border-radius:4px;border:1px solid var(--line-strong);color:var(--muted)}
+.state.on{color:var(--fg);background:var(--surface-2)}
+.lock-note{font-size:12px;color:var(--fg);padding:8px 10px;border-radius:6px;background:var(--p3-bg);border:1px solid var(--p3)}
+
+/* trends */
+.tabs{display:flex;gap:6px;flex-wrap:wrap}
+.tabs button{border:1px solid var(--line-strong);background:var(--surface);border-radius:5px;padding:4px 10px;font-size:12.5px;cursor:pointer}
+.tabs button[aria-pressed="true"]{background:var(--fg);color:var(--surface);border-color:var(--fg)}
+#trend{width:100%;height:280px;display:block;cursor:crosshair}
+.tlegend{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--muted);padding:0 16px 12px}
+.tlegend i{display:inline-block;width:14px;height:3px;border-radius:2px;margin-right:5px;vertical-align:middle}
+
+/* alarms */
+.alist{list-style:none;margin:0;padding:0;max-height:300px;overflow:auto}
+.alist li{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:4px 10px;align-items:center;padding:10px 16px;border-bottom:1px solid var(--line)}
+.alist li[data-active="0"]{opacity:.7}
+.alist li.empty{display:block;padding:28px 16px;text-align:center;color:var(--muted);font-size:13px;border:0}
+.prio{font-family:var(--font-mono);font-size:11px;font-weight:600;width:28px;height:22px;display:grid;place-items:center;border-radius:4px;color:#fff}
+.prio.p1{background:var(--p1)} .prio.p2{background:var(--p2)} .prio.p3{background:var(--p3)}
+.alist li.unack .prio{animation:flash2 1s steps(2) infinite}
+@keyframes flash2{50%{opacity:.35}}
+.am{display:grid;gap:1px;min-width:0}
+.am strong{font-size:13px;font-weight:500}
+.am span{font-size:11.5px;color:var(--muted);font-family:var(--font-mono)}
+
+/* tables & log */
+.tbl-wrap{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:12.5px}
+th{text-align:left;font-weight:500;color:var(--muted);font-size:11.5px;letter-spacing:.04em;text-transform:uppercase;padding:8px 16px;border-bottom:1px solid var(--line);white-space:nowrap}
+td{padding:8px 16px;border-bottom:1px solid var(--line);white-space:nowrap}
+td.mono{font-variant-numeric:tabular-nums}
+tr:last-child td{border-bottom:0}
+.q{display:inline-flex;align-items:center;gap:6px}
+.q i{width:8px;height:8px;border-radius:50%;background:var(--ok)}
+.q.bad i{background:var(--p1)} .q.warn i{background:var(--p3)} .q.off i{background:var(--faint)}
+.log{list-style:none;margin:0;padding:0;max-height:376px;overflow:auto}
+.log li{display:grid;grid-template-columns:44px 64px minmax(0,1fr);gap:10px;padding:7px 16px;border-bottom:1px solid var(--line);font-size:12.5px}
+.log time{font-family:var(--font-mono);color:var(--muted);font-size:11.5px;font-variant-numeric:tabular-nums}
+.log .src{font-family:var(--font-mono);font-size:11px;color:var(--muted)}
+.log li[data-k="Alarm"] .src{color:var(--p2)} .log li[data-k="Operator"] .src{color:var(--accent)}
+
+/* simulation & data */
+.sim-card{border-color:var(--sim);border-style:dashed}
+.sim-card .card-h h2{color:var(--sim)}
+.sim-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px 24px}
+@media (max-width:1100px){.sim-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.faults{display:grid;gap:8px;align-content:start}
+details summary{cursor:pointer;font-size:13px;font-weight:500}
+pre{margin:8px 0 0;padding:12px;border-radius:6px;background:var(--surface-2);border:1px solid var(--line);font-family:var(--font-mono);font-size:11.5px;line-height:1.5;overflow:auto;max-height:340px}
+.prose{font-size:13px;color:var(--muted);max-width:68ch;margin:0}
+.prose code{font-family:var(--font-mono);font-size:12px;color:var(--fg)}
+
+
+/* 3D hero — one deliberate dark "outdoor" look in both themes */
+.hero{position:relative;height:clamp(460px,66vh,760px);background:#1c2a33;overflow:hidden;color:#eef3f4}
+.hero canvas{display:block;width:100%;height:100%;cursor:grab}
+.hero canvas:active{cursor:grabbing}
+.hero::after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(180deg,rgba(6,12,15,.45),transparent 140px),linear-gradient(0deg,var(--bg) 0,transparent 110px)}
+.hero-top{position:absolute;z-index:2;top:14px;left:max(16px,env(safe-area-inset-left,0px));right:max(16px,env(safe-area-inset-right,0px));display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap;pointer-events:none}
+.hero-top>*{pointer-events:auto}
+.glass{background:rgba(10,18,22,.62);border:1px solid rgba(190,220,230,.18);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-radius:8px}
+.cams{display:flex;gap:2px;padding:3px;flex-wrap:wrap}
+.cams button{border:0;background:transparent;color:#b9c8cd;padding:6px 11px;border-radius:6px;font-size:12.5px;font-weight:500;cursor:pointer}
+.cams button:hover{color:#fff}
+.cams button[aria-pressed="true"]{background:#eef3f4;color:#0d171b}
+.hstate{display:flex;align-items:center;gap:8px;padding:7px 11px;font-size:12px;font-family:var(--font-mono);color:#d5e1e4}
+.hstate i{width:8px;height:8px;border-radius:50%;background:#4cc184;box-shadow:0 0 8px #4cc184}
+.hero.stale .hstate i{background:#e2b53a;box-shadow:0 0 8px #e2b53a}
+.zoom{position:absolute;z-index:2;right:max(16px,env(safe-area-inset-right,0px));bottom:96px;display:grid;gap:2px;padding:3px}
+.zoom button{width:32px;height:30px;border:0;background:transparent;color:#eef3f4;font-size:17px;border-radius:5px;cursor:pointer}
+.zoom button:hover{background:rgba(255,255,255,.1)}
+.tags3{position:absolute;inset:0;pointer-events:none;z-index:1}
+.t3{position:absolute;left:0;top:0;display:grid;gap:1px;padding:5px 9px 6px;border-left:2px solid #6cc4e0;background:rgba(8,14,17,.74);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);border-radius:0 6px 6px 0;white-space:nowrap;will-change:transform;transition:opacity .25s}
+.t3::after{content:"";position:absolute;left:-2px;top:100%;width:1px;height:var(--lead,24px);background:linear-gradient(currentColor,transparent);color:#6cc4e0}
+.t3 small{font-family:var(--font-mono);font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:#93a6ac}
+.t3 strong{font-family:var(--font-mono);font-size:13.5px;font-weight:600;color:#f1f6f7;font-variant-numeric:tabular-nums}
+.t3[data-level="p1"]{border-color:#ff5c55}.t3[data-level="p1"]::after{color:#ff5c55}.t3[data-level="p1"] strong{color:#ff7a74}
+.t3[data-level="p2"]{border-color:#f08a3a}.t3[data-level="p2"]::after{color:#f08a3a}.t3[data-level="p2"] strong{color:#f5a466}
+.t3[data-level="p3"]{border-color:#e2b53a}.t3[data-level="p3"]::after{color:#e2b53a}.t3[data-level="p3"] strong{color:#ecc867}
+.t3[data-level="ice"]{border-color:#a9cfdf}.t3[data-level="ice"] strong{color:#cfe8f2}
+.t3.off{opacity:0}
+.hero.stale .t3 strong{color:#9aa9ae}
+.hero-msg{position:absolute;inset:0;display:grid;place-items:center;padding:24px;text-align:center;font-size:13px;color:#c9d6da;max-width:none}
+.hero-veil{position:absolute;inset:0;background:#1c2a33;transition:opacity .8s;pointer-events:none;z-index:3}
+.hero.ready .hero-veil{opacity:0}
+#app{position:relative;z-index:2;margin-top:-70px}
+.kpi{box-shadow:0 6px 24px rgba(0,0,0,.12)}
+@media (max-width:640px){#g3Valve,#g3Flow,#g3Temp{display:none}.hero{height:clamp(380px,60svh,560px)}.zoom{bottom:76px}#app{margin-top:-48px}.t3 strong{font-size:12px}}
+@media (prefers-reduced-motion:reduce){.hero-veil{transition:none}}
+
+@media (max-width:1280px){.kpis{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media (max-width:1100px){.g-main,.g-two,.g-even{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:1100px){.g-main .col{display:contents}.g-main .col>*{order:5}#mimicCard{order:1}#alarmCard{order:2}.g-main aside{order:3}}
+@media (max-width:640px){
+  .kpis{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .kpi .k-v b{font-size:22px}
+  .sim-grid{grid-template-columns:minmax(0,1fr)}
+  .log li{grid-template-columns:44px minmax(0,1fr)}
+  .log .src{display:none}
+  .top-in{gap:8px 16px}
+  .top{position:static}
+}
+@media (prefers-reduced-motion:reduce){.alarm-sum.flash,.alist li.unack .prio,svg .unack{animation:none}}
+</style>
+
+<header class="top">
+  <div class="top-in gut">
+    <div class="site">
+      <h1>Худгийн усны станц</h1>
+      <span>Мал усалгааны цэг · KH-01</span>
+    </div>
+    <div class="stat"><span class="badge-sim">Симуляц</span></div>
+    <div class="stat"><i class="led" id="commLed"></i><span id="commText">RTU-01 холбогдсон</span></div>
+    <div class="stat">Шинэчлэгдсэн <b class="mono" id="ageText">0 с өмнө</b></div>
+    <div class="stat">Цаг <b class="mono" id="clockText">--:--:--</b></div>
+    <button type="button" class="alarm-sum" id="alarmSum" data-sev="0"><span id="alarmSumText">Идэвхтэй дохио алга</span></button>
+  </div>
+</header>
+
+<section class="hero" id="hero" aria-label="Усалгааны цэгийн шууд 3D харагдац">
+  <canvas id="gl" aria-label="3D дүрс. Чирж эргүүлнэ."></canvas>
+  <div class="tags3" aria-hidden="true">
+    <div class="t3" id="g3Tank"><small>LT-101 Сав</small><strong>--</strong></div>
+    <div class="t3" id="g3Temp"><small>TT-101 Ус</small><strong>--</strong></div>
+    <div class="t3" id="g3Valve"><small>XV-101 Хавхлага</small><strong>--</strong></div>
+    <div class="t3" id="g3Flow"><small>FT-101 Урсгал</small><strong>--</strong></div>
+    <div class="t3" id="g3Trough"><small>LT-102 Онгоц</small><strong>--</strong></div>
+    <div class="t3" id="g3Pump"><small>P-101 Насос</small><strong>--</strong></div>
+  </div>
+  <div class="hero-top">
+    <nav class="cams glass" aria-label="Камерын өнцөг">
+      <button type="button" data-cam="overview" aria-pressed="true">Тойм</button>
+      <button type="button" data-cam="tank" aria-pressed="false">Сав</button>
+      <button type="button" data-cam="trough" aria-pressed="false">Онгоц</button>
+      <button type="button" data-cam="pump" aria-pressed="false">Насос</button>
+      <button type="button" data-cam="orbit" aria-pressed="false">Эргүүлэх</button>
+    </nav>
+    <div class="hstate glass"><i></i><span id="heroState">Холбогдож байна…</span></div>
+  </div>
+  <div class="zoom glass"><button type="button" id="zIn" aria-label="Томруулах">+</button><button type="button" id="zOut" aria-label="Жижигрүүлэх">−</button></div>
+  <p class="hero-msg" id="heroMsg" hidden></p>
+  <div class="hero-veil"></div>
+</section>
+
+<main class="gut" id="app">
+  <section class="kpis" aria-label="Гол үзүүлэлт">
+    <article class="card kpi" id="kTank">
+      <div class="k-h"><span>Савны түвшин</span><span class="tag">LT-101</span></div>
+      <div class="k-v"><b id="kTankV">--</b><small>%</small></div>
+      <div class="lvlbar"><i id="kTankBar"></i><span class="lim ll" id="kTankLL"></span><span class="lim l" id="kTankL"></span></div>
+      <div class="k-s" id="kTankS">--</div>
+    </article>
+    <article class="card kpi" id="kTrough">
+      <div class="k-h"><span>Онгоцны түвшин</span><span class="tag">LT-102</span></div>
+      <div class="k-v"><b id="kTroughV">--</b><small>%</small></div>
+      <div class="lvlbar"><i id="kTroughBar"></i><span class="lim ll" id="kTroughLL"></span><span class="lim l" id="kTroughL"></span></div>
+      <div class="k-s" id="kTroughS">--</div>
+    </article>
+    <article class="card kpi" id="kFlow">
+      <div class="k-h"><span>Тэжээлийн урсгал</span><span class="tag">FT-101</span></div>
+      <div class="k-v"><b id="kFlowV">--</b><small>л/мин</small></div>
+      <canvas id="spFlow" aria-hidden="true"></canvas>
+      <div class="k-s" id="kFlowS">--</div>
+    </article>
+    <article class="card kpi" id="kTemp">
+      <div class="k-h"><span>Усны хэм</span><span class="tag">TT-101</span></div>
+      <div class="k-v"><b id="kTempV">--</b><small>°C</small></div>
+      <canvas id="spTemp" aria-hidden="true"></canvas>
+      <div class="k-s" id="kTempS">--</div>
+    </article>
+    <article class="card kpi" id="kEta">
+      <div class="k-h"><span>Сав хүрэх хугацаа</span><span class="tag">тооцоо</span></div>
+      <div class="k-v"><b id="kEtaV">--</b></div>
+      <canvas id="spTank" aria-hidden="true"></canvas>
+      <div class="k-s" id="kEtaS">--</div>
+    </article>
+    <article class="card kpi" id="kCons">
+      <div class="k-h"><span>Өнөөдрийн хэрэглээ</span><span class="tag">тооцоо</span></div>
+      <div class="k-v"><b id="kConsV">--</b><small>л</small></div>
+      <canvas id="spCons" aria-hidden="true"></canvas>
+      <div class="k-s" id="kConsS">--</div>
+    </article>
+  </section>
+
+  <section class="g-main">
+    <div class="col">
+    <article class="card" id="mimicCard">
+      <div class="card-h">
+        <h2>Процессын схем</h2>
+        <div class="legend"><span><i style="background:var(--water)"></i>Урсаж байна</span><span><i style="background:var(--pipe)"></i>Зогссон</span><span><i style="background:var(--p1)"></i>P1 ноцтой</span><span><i style="background:var(--p2)"></i>P2 өндөр</span><span><i style="background:var(--p3)"></i>P3 бага</span><span><i style="background:var(--accent);height:2px"></i>Тохируулсан утга</span></div>
+      </div>
+      <div class="stale-banner" id="staleBanner">Өгөгдөл хуучирсан. RTU-01 <b class="mono" id="staleAge">0 s</b>хугацаанд мэдээлэл илгээгээгүй. Сүүлд мэдэгдсэн төлөвийг харуулж байна.</div>
+      <div class="mimic-wrap">
+<svg id="mimic" viewBox="0 0 960 470" role="img" aria-label="Процессын схем: худгийн насос, нөөцийн сав, хавхлага, урсгал хэмжигч, онгоц">
+  <defs>
+    <pattern id="hatch" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect class="hatch-bg" width="8" height="8"/><line class="hatch-ln" x1="0" y1="0" x2="0" y2="8"/></pattern>
+    <clipPath id="tankClip"><rect x="232" y="92" width="176" height="266" rx="6"/></clipPath>
+    <clipPath id="troughClip"><path d="M690 360 H930 L921 420 H699 Z"/></clipPath>
+    <clipPath id="wellClip"><rect x="64" y="262" width="22" height="176"/></clipPath>
+  </defs>
+
+  <!-- ground + borehole -->
+  <line class="grid-ground" x1="20" y1="256" x2="150" y2="256"/>
+  <text class="lbl" x="20" y="250">газар</text>
+  <rect class="vessel" x="62" y="256" width="26" height="184"/>
+  <g clip-path="url(#wellClip)"><rect class="water" id="wellWater" x="64" y="300" width="22" height="140"/><path class="water-top" id="wellTop" d=""/></g>
+  <text class="tagt" x="100" y="300">W-101</text><text class="lbl" x="100" y="315">Худаг</text>
+
+  <!-- pump & riser -->
+  <path class="pipe" d="M75 186 V52 H300 V90"/>
+  <path class="flow" id="flowPump" d="M75 186 V52 H300 V90"/>
+  <circle class="equip" id="pumpBody" cx="75" cy="210" r="22"/>
+  <path class="equip-fill" id="pumpTri" d="M63 222 L75 196 L87 222 Z"/>
+  <line class="pipe" x1="75" y1="232" x2="75" y2="256" style="stroke-width:6"/>
+  <text class="tagt" x="106" y="203">P-101</text>
+  <text class="val" id="pumpState" x="106" y="220">ЗОГССОН</text>
+  <text class="lbl" id="pumpAmp" x="106" y="235">0.0 A</text>
+
+  <!-- RTU -->
+  <rect class="equip" x="560" y="30" width="160" height="58" rx="6"/>
+  <circle id="rtuLed" class="led-ok" cx="580" cy="50" r="5"/>
+  <text class="tagt" x="592" y="54">RTU-01</text>
+  <text class="lbl" id="rtuText" x="575" y="76">Холбогдсон</text>
+
+  <!-- ambient -->
+  <rect class="equip" x="760" y="30" width="170" height="58" rx="6"/>
+  <text class="tagt" x="775" y="54">TT-102 · Агаар</text>
+  <text class="val" id="airVal" x="775" y="76">--</text>
+
+  <!-- storage tank -->
+  <rect class="vessel" id="tankShell" x="230" y="90" width="180" height="270" rx="8"/>
+  <g clip-path="url(#tankClip)">
+    <path class="water" id="tankWater" d=""/>
+    <path class="water-top" id="tankTop" d=""/>
+  </g>
+  <path class="heater" id="heater" d="M250 346 l8 -10 l8 10 l8 -10 l8 10 l8 -10 l8 10 l8 -10 l8 10"/>
+  <text class="mid" x="250" y="330" id="heaterLbl">EH-101 унтраастай</text>
+  <line class="ctrl-sp" id="tankSpStart" x1="232" x2="408" y1="0" y2="0"/>
+  <line class="ctrl-sp" id="tankSpStop" x1="232" x2="408" y1="0" y2="0"/>
+  <text class="big" id="tankBig" x="320" y="205" text-anchor="middle">--%</text>
+  <text class="mid" id="tankMid" x="320" y="226" text-anchor="middle">-- L</text>
+  <g id="tankScale"></g>
+  <g class="abadge" id="tankBadge" style="display:none"><rect x="238" y="98" width="30" height="18" rx="3"/><text x="253" y="111" text-anchor="middle">LL</text></g>
+  <text class="tagt" x="320" y="380" text-anchor="middle">T-101 Нөөцийн сав</text>
+  <text class="lbl" x="320" y="395" text-anchor="middle">5,000 L</text>
+  <!-- LT-101 -->
+  <line class="lead" x1="380" y1="74" x2="380" y2="90"/>
+  <circle class="bubble" id="lt101b" cx="380" cy="58" r="16"/><text class="tagt" x="380" y="62" text-anchor="middle">LT</text>
+  <text class="lbl" x="402" y="52">LT-101</text>
+  <text class="val" id="lt101v" x="402" y="68">--</text>
+  <!-- TT-101 -->
+  <line class="lead" x1="206" y1="290" x2="230" y2="290"/>
+  <circle class="bubble" id="tt101b" cx="190" cy="290" r="16"/><text class="tagt" x="190" y="294" text-anchor="middle">TT</text>
+  <text class="lbl" x="190" y="322" text-anchor="middle">TT-101</text>
+  <text class="val" id="tt101v" x="190" y="338" text-anchor="middle">--</text>
+
+  <!-- outlet line -->
+  <path class="pipe" d="M410 340 H700 V352"/>
+  <path class="flow" id="flowOut" d="M410 340 H700 V352"/>
+  <!-- valve XV-101 -->
+  <path class="equip" id="valveBody" d="M488 328 L488 352 L505 340 Z M522 328 L522 352 L505 340 Z"/>
+  <line class="lead" x1="505" y1="340" x2="505" y2="318" style="stroke-width:2"/>
+  <rect class="equip" id="valveAct" x="493" y="300" width="24" height="18" rx="2"/><text class="tagt" x="505" y="313" text-anchor="middle">M</text>
+  <text class="tagt" x="505" y="290" text-anchor="middle">XV-101</text>
+  <text class="lbl" id="valvePos" x="505" y="372" text-anchor="middle">Байрлал --%</text>
+  <text class="lbl" id="valveCmd" x="505" y="387" text-anchor="middle">Тушаал --%</text>
+  <!-- FT-101 -->
+  <circle class="bubble" cx="605" cy="340" r="15"/><text class="tagt" x="605" y="344" text-anchor="middle">FT</text>
+  <text class="tagt" x="605" y="314" text-anchor="middle">FT-101</text>
+  <text class="val" id="ft101v" x="605" y="377" text-anchor="middle">--</text>
+  <!-- stream -->
+  <rect id="stream" x="697" y="352" width="6" height="40" rx="2" class="water" style="display:none"/>
+
+  <!-- trough -->
+  <path class="vessel" id="troughShell" d="M688 358 H932 L922 422 H698 Z"/>
+  <g clip-path="url(#troughClip)">
+    <path class="water" id="troughWater" d=""/>
+    <path class="water-top" id="troughTop" d=""/>
+  </g>
+  <line class="ctrl-sp" id="trSpStart" x1="692" x2="928" y1="0" y2="0"/>
+  <line class="ctrl-sp" id="trSpStop" x1="692" x2="928" y1="0" y2="0"/>
+  <g class="abadge" id="troughBadge" style="display:none"><rect x="890" y="364" width="30" height="18" rx="3"/><text x="905" y="377" text-anchor="middle">LL</text></g>
+  <line class="lead" x1="860" y1="324" x2="860" y2="358"/>
+  <circle class="bubble" id="lt102b" cx="860" cy="308" r="16"/><text class="tagt" x="860" y="312" text-anchor="middle">LT</text>
+  <text class="lbl" x="838" y="302" text-anchor="end">LT-102</text>
+  <text class="val" id="lt102v" x="838" y="318" text-anchor="end">--</text>
+  <text class="tagt" x="932" y="442" text-anchor="end">T-102 Онгоц · 400 л</text>
+  <text class="lbl" id="floatTxt" x="932" y="457" text-anchor="end">LS-102 хөвүүр нээлттэй</text>
+  <g id="herd"></g>
+  <text class="tagt" x="566" y="410">Сүрэг</text><text class="lbl" id="herdTxt" x="566" y="456">Хэрэглээ --</text>
+</svg>
+      </div>
+    </article>
+
+    <article class="card">
+      <div class="card-h">
+        <h2>Трэнд</h2>
+        <div class="tabs" role="group" aria-label="Трэнд">
+          <button type="button" data-tr="lvl" aria-pressed="true">Түвшин</button>
+          <button type="button" data-tr="tmp" aria-pressed="false">Хэм</button>
+          <button type="button" data-tr="flw" aria-pressed="false">Урсгал</button>
+        </div>
+        <div class="tabs" role="group" aria-label="Хугацаа">
+          <button type="button" data-rg="1" aria-pressed="false">1 h</button>
+          <button type="button" data-rg="6" aria-pressed="true">6 h</button>
+          <button type="button" data-rg="24" aria-pressed="false">24 h</button>
+        </div>
+      </div>
+      <div style="padding:10px 8px 4px"><canvas id="trend" aria-label="Трэнд график"></canvas></div>
+      <div class="tlegend" id="tlegend"></div>
+    </article>
+
+    <article class="card">
+      <div class="card-h"><h2>Төхөөрөмж ба дохио</h2><span class="note">Төхөөрөмжийн төлөв ба сүүлийн утга</span></div>
+      <div class="tbl-wrap"><table>
+        <thead><tr><th>Таг</th><th>Төхөөрөмж</th><th>Утга</th><th>Төлөв</th></tr></thead>
+        <tbody id="devBody"></tbody>
+      </table></div>
+    </article>
+    </div>
+    <div class="col">
+    <article class="card" id="alarmCard">
+      <div class="card-h"><h2>Идэвхтэй дохио</h2><button type="button" class="btn sm" id="ackAll" disabled>Бүгдийг хүлээн авах</button></div>
+      <ul class="alist" id="alist"></ul>
+    </article>
+    <aside class="card" aria-label="Удирдлага">
+      <div class="card-h"><h2>Удирдлага</h2><span class="note">Тушаал RTU-01 рүү илгээгдэнэ</span></div>
+      <div class="ctl" id="ctl">
+        <div class="lock-note" id="lockNote" style="display:none;margin:12px 16px 0">RTU-01 холболтгүй. Холболт сэргэх хүртэл тушаал хүрэхгүй.</div>
+        <section>
+          <h3>Удирдлагын горим <span class="tag">RTU-01</span></h3>
+          <div class="seg" role="group" aria-label="Удирдлагын горим">
+            <button type="button" id="modeAuto" aria-pressed="true">Автомат</button>
+            <button type="button" id="modeMan" aria-pressed="false">Гараар</button>
+          </div>
+          <div class="fb"><span id="modeExplain">Хавхлага онгоцны дүүргэлтийн хязгаарыг дагана.</span></div>
+          <div class="cmdstat" id="stMode"></div>
+        </section>
+
+        <section>
+          <h3>Тэжээлийн хавхлага <span class="tag">XV-101</span></h3>
+          <div class="fb"><span>Тушаал / байрлал</span><b id="vFb">--</b></div>
+          <div class="rng">
+            <label for="vRange">Гараар нээх хэмжээ <output id="vOut">0%</output></label>
+            <input type="range" id="vRange" min="0" max="100" step="5" value="0">
+          </div>
+          <div class="row-btn">
+            <button type="button" class="btn sm" id="vClose">Хаах</button>
+            <button type="button" class="btn sm" id="vOpen">100% нээх</button>
+            <button type="button" class="btn sm pri" id="vApply" disabled>Хэрэглэх</button>
+          </div>
+          <div class="cmdstat" id="stValve"></div>
+        </section>
+
+        <section>
+          <h3>Онгоц дүүргэх хязгаар <span class="tag">Автомат · LT-102</span></h3>
+          <div class="rng">
+            <label for="fStart">Дүүргэж эхлэх <output id="fStartO">60%</output></label>
+            <input type="range" id="fStart" min="10" max="85" step="1" value="60">
+          </div>
+          <div class="rng">
+            <label for="fStop">Дүүргэлт зогсоох <output id="fStopO">92%</output></label>
+            <input type="range" id="fStop" min="50" max="98" step="1" value="92">
+          </div>
+          <div class="cmdstat" id="stFill"></div>
+        </section>
+
+        <section>
+          <h3>Худгийн насос <span class="tag">P-101</span></h3>
+          <div class="fb"><span>Төлөв</span><span class="state" id="pState">ЗОГССОН</span></div>
+          <label class="chk"><span>Савны түвшнээр автоматаар дүүргэх</span><input type="checkbox" id="pAuto" checked></label>
+          <div class="rng">
+            <label for="pStart">Насос асаах <output id="pStartO">30%</output></label>
+            <input type="range" id="pStart" min="10" max="70" step="1" value="30">
+          </div>
+          <div class="rng">
+            <label for="pStop">Насос зогсоох <output id="pStopO">95%</output></label>
+            <input type="range" id="pStop" min="60" max="99" step="1" value="95">
+          </div>
+          <div class="row-btn" id="pBtns">
+            <button type="button" class="btn sm" id="pStartBtn">Насос асаах</button>
+            <button type="button" class="btn sm danger" id="pStopBtn">Насос зогсоох</button>
+          </div>
+          <div class="confirm" id="pConfirm" hidden><span id="pConfirmTxt">P-101-ийг асаах уу?</span><button type="button" class="btn sm pri" id="pYes">Батлах</button><button type="button" class="btn sm" id="pNo">Болих</button></div>
+          <div class="cmdstat" id="stPump"></div>
+        </section>
+
+        <section>
+          <h3>Савны халаагч <span class="tag">EH-101 · 1.5 кВт</span></h3>
+          <div class="seg" role="group" aria-label="Халаагчийн горим">
+            <button type="button" id="hAuto" aria-pressed="true">Автомат</button>
+            <button type="button" id="hOff" aria-pressed="false">Унтраах</button>
+          </div>
+          <div class="rng">
+            <label for="hSp">Усыг дараах хэмээс дээш барих <output id="hSpO">4 °C</output></label>
+            <input type="range" id="hSp" min="2" max="10" step="1" value="4">
+          </div>
+          <div class="fb"><span>Элемент</span><span class="state" id="hState">УНТРААСТАЙ</span></div>
+          <div class="cmdstat" id="stHeat"></div>
+        </section>
+
+        <section>
+          <h3>Дохиоллын хязгаар <span class="tag">Самбар</span></h3>
+          <div class="rng"><label for="aTL">Сав бага (P3) <output id="aTLO">25%</output></label><input type="range" id="aTL" min="10" max="50" step="1" value="25"></div>
+          <div class="rng"><label for="aTLL">Сав маш бага (P1) <output id="aTLLO">10%</output></label><input type="range" id="aTLL" min="3" max="25" step="1" value="10"></div>
+          <div class="rng"><label for="aRL">Онгоц бага (P3) <output id="aRLO">20%</output></label><input type="range" id="aRL" min="10" max="50" step="1" value="20"></div>
+        </section>
+      </div>
+    </aside>
+    </div>
+  </section>
+
+
+  <section class="g-even">
+    <article class="card">
+      <div class="card-h"><h2>Үйл явдлын бүртгэл</h2><span class="note">Хэрэглэгчийн үйлдэл, системийн үйл явдал, дохио</span></div>
+      <ul class="log" id="log"></ul>
+    </article>
+  </section>
+
+  <section class="g-even">
+    <article class="card">
+      <div class="card-h"><h2>Өгөгдлийн холболт</h2><span class="note">Бодит контроллерээс шаардагдах өгөгдөл</span></div>
+      <div class="card-b" style="display:grid;gap:10px">
+        <p class="prose">Хуудас секунд тутам нэг телеметрийн мессеж уншиж, тушаал буцааж илгээнэ. Симуляцид дотоод загвар хариулна. Бодит станцад <code>SimSource</code> -ийг ижил JSON илгээж, ижил тушаал хүлээн авдаг gateway adapter-аар (WebSocket дээрх MQTT эсвэл REST) солино.</p>
+        <details id="jsonDetails"><summary>Шууд телеметрийн мессеж</summary><pre id="jsonOut">{}</pre></details>
+        <details><summary>Тушаалын формат</summary><pre>{ "cmd": "valve",    "value": 60 }
+{ "cmd": "mode",     "value": "auto" | "manual" }
+{ "cmd": "pump",     "value": true | false }
+{ "cmd": "pumpAuto", "value": true | false }
+{ "cmd": "heater",   "value": "auto" | "off" }
+{ "cmd": "setpoint", "key": "troughStart", "value": 60 }
+   keys: troughStart, troughStop, pumpStart, pumpStop, heaterSp
+
+Reply: { "ok": true }  or  { "ok": false, "error": "..." }</pre></details>
+      </div>
+    </article>
+  </section>
+  <section>
+    <article class="card sim-card">
+      <div class="card-h"><h2>Симуляцийн оролт</h2><span class="note">Зөвхөн туршилтад. Бодит RTU холбогдоход устгана.</span></div>
+      <div class="card-b sim-grid">
+        <div class="rng"><label>Цагийн хурд <output id="simSpeedO">60×</output></label>
+          <div class="seg" role="group" aria-label="Симуляцийн хурд" style="margin-top:6px">
+            <button type="button" data-sp="1" aria-pressed="false">1×</button><button type="button" data-sp="60" aria-pressed="true">60×</button><button type="button" data-sp="600" aria-pressed="false">600×</button>
+          </div></div>
+        <div class="rng"><label for="simAir">Агаарын дундаж хэм <output id="simAirO">−3 °C</output></label><input type="range" id="simAir" min="-35" max="25" step="1" value="-3"></div>
+        <div class="rng"><label for="simHerd">Сүргийн хэрэглээ <output id="simHerdO">100%</output></label><input type="range" id="simHerd" min="0" max="250" step="5" value="100"></div>
+        <div class="rng"><label for="simTank">Савны түвшин тохируулах <output id="simTankO">--</output></label><input type="range" id="simTank" min="0" max="5000" step="25" value="2500"></div>
+        <div class="rng"><label for="simTrough">Онгоцны түвшин тохируулах <output id="simTroughO">--</output></label><input type="range" id="simTrough" min="0" max="400" step="5" value="200"></div>
+        <div class="faults">
+          <label class="chk"><span>Холболт тасрах (RTU-01)</span><input type="checkbox" id="fComm"></label>
+          <label class="chk"><span>Түвшний мэдрэгчийн гэмтэл (LT-101)</span><input type="checkbox" id="fLt"></label>
+          <label class="chk"><span>Хавхлага гацах (XV-101)</span><input type="checkbox" id="fStuck"></label>
+        </div>
+      </div>
+    </article>
+  </section>
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script>
+(function(){
+'use strict';
+const $=id=>document.getElementById(id);
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const reduced=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+const CFG={tankCap:5000,troughCap:400,maxFlow:40,pumpRate:30,herdPeak:9};
+
+/* =====================================================================
+   PROCESS MODEL + CONTROLLER (stands in for RTU-01 in simulation mode)
+   ===================================================================== */
+function herdProfile(h){ // share of peak demand by hour of day
+  if(h<6||h>=21.5) return 0.02;
+  const g=(c,w)=>Math.exp(-((h-c)*(h-c))/(2*w*w));
+  return clamp(0.12+0.88*g(11.5,1.7)+0.75*g(18,1.2),0,1);
+}
+const ctrl={
+  t:Date.now()-48*3600e3, tank:3900, trough:300, waterT:5.5, airMean:-3, airT:0,
+  valveCmd:0, valvePos:0, mode:'auto', fillActive:false,
+  pumpOn:false, pumpAuto:true, heaterMode:'auto', heaterOn:false,
+  sp:{troughStart:60,troughStop:92,pumpStart:30,pumpStop:95,heaterSp:4},
+  flow:0, demand:0, drink:0, flowTotal:184520, pumpHours:1284.2, pumpCurrent:0,
+  floatClosed:false, frozen:false, herdFactor:1,
+  faults:{comm:false,lt101:false,stuck:false}, rssi:-67, battery:13.1,
+  consToday:0, consYesterday:0, day:null
+};
+const ctrlEvents=[]; // events raised by the controller itself
+function cev(msg){ctrlEvents.push({t:ctrl.t,src:'System',msg});}
+
+function simStep(dt){ // dt in simulated seconds
+  const c=ctrl; c.t+=dt*1000;
+  const d=new Date(c.t), h=d.getHours()+d.getMinutes()/60, dk=d.toDateString();
+  if(c.day!==dk){ if(c.day!==null)c.consYesterday=c.consToday; c.consToday=0; c.day=dk; }
+  c.airT=c.airMean+6*Math.sin((h-9)/24*2*Math.PI);
+  const dtH=dt/3600, volK=3000/Math.max(600,c.tank);
+  const wasHeat=c.heaterOn;
+  if(c.heaterMode==='auto'){ if(c.waterT<c.sp.heaterSp-1)c.heaterOn=true; else if(c.waterT>c.sp.heaterSp+1)c.heaterOn=false; } else c.heaterOn=false;
+  if(wasHeat!==c.heaterOn&&c.heaterMode==='auto')cev(c.heaterOn?'Халаагч EH-101 асав, ус '+(c.sp.heaterSp-1)+' °C':'Халаагч EH-101 унтарлаа, тохируулсан хэмд хүрсэн');
+  c.waterT+=((c.airT-c.waterT)/18*dtH+(c.heaterOn?2.5*dtH:0))*volK;
+  const wasFrozen=c.frozen; c.frozen=c.waterT<=0;
+  if(c.frozen&&!wasFrozen)cev('T-101 савны ус 0 °C хүрлээ');
+  const tp=c.tank/CFG.tankCap*100, bp=c.trough/CFG.troughCap*100;
+  if(c.mode==='auto'){
+    const was=c.fillActive;
+    if(bp<=c.sp.troughStart)c.fillActive=true; if(bp>=c.sp.troughStop)c.fillActive=false;
+    c.valveCmd=c.fillActive?100:0;
+    if(was!==c.fillActive)cev(c.fillActive?'Автомат: онгоц '+bp.toFixed(0)+'%, XV-101 нээж байна':'Автомат: онгоц '+bp.toFixed(0)+'%, XV-101 хааж байна');
+  }
+  const wasPump=c.pumpOn;
+  if(c.pumpAuto){ if(tp<=c.sp.pumpStart)c.pumpOn=true; if(tp>=c.sp.pumpStop)c.pumpOn=false; }
+  if(c.pumpOn&&tp>=99.5){c.pumpOn=false;cev('Сав дүүрсэн тул P-101 зогслоо');}
+  if(wasPump!==c.pumpOn&&c.pumpAuto)cev(c.pumpOn?'Автомат дүүргэлт: P-101 асав, түвшин '+tp.toFixed(0)+'%':'Автомат дүүргэлт: P-101 зогсов, түвшин '+tp.toFixed(0)+'%');
+  if(!c.faults.stuck&&!c.frozen){const s=5*dt;c.valvePos+=clamp(c.valveCmd-c.valvePos,-s,s);}
+  if(bp>=99)c.floatClosed=true; else if(bp<96)c.floatClosed=false;
+  let flow=0;
+  if(!c.frozen&&c.tank>0&&!c.floatClosed){const head=(0.6+2.5*c.tank/CFG.tankCap)/3.1;flow=CFG.maxFlow*(c.valvePos/100)*Math.sqrt(head);}
+  const vol=Math.max(0,Math.min(flow*dt/60,c.tank,CFG.troughCap-c.trough));
+  c.tank-=vol;c.trough+=vol;c.flow=dt>0?vol/(dt/60):0;c.flowTotal+=vol;
+  c.demand=CFG.herdPeak*herdProfile(h)*c.herdFactor;
+  const dr=c.frozen?0:Math.min(c.demand*dt/60,c.trough);
+  c.trough-=dr;c.drink=dt>0?dr/(dt/60):0;c.consToday+=dr;
+  if(c.pumpOn){c.tank=Math.min(CFG.tankCap,c.tank+CFG.pumpRate*dt/60);c.pumpHours+=dtH;c.pumpCurrent=4.1+Math.sin(c.t/7000)*.12;}else c.pumpCurrent=0;
+  c.rssi=-67+Math.round(Math.sin(c.t/900000)*3);
+  c.battery=12.4+0.9*clamp(Math.sin((h-6)/12*Math.PI),0,1)-(c.pumpOn?0.25:0);
+}
+function snapshot(){
+  const c=ctrl, r1=v=>Math.round(v*10)/10;
+  return {
+    ts:new Date(c.t).toISOString(), site:'KH-01', rtu:'RTU-01',
+    tank:{level_pct:c.faults.lt101?null:r1(c.tank/CFG.tankCap*100),volume_l:c.faults.lt101?null:Math.round(c.tank),capacity_l:CFG.tankCap,quality:c.faults.lt101?'bad':'good'},
+    trough:{level_pct:r1(c.trough/CFG.troughCap*100),volume_l:Math.round(c.trough),capacity_l:CFG.troughCap,quality:'good'},
+    water_temp_c:r1(c.waterT), air_temp_c:r1(c.airT),
+    flow_lpm:r1(c.flow), flow_total_l:Math.round(c.flowTotal), herd_draw_lpm:r1(c.drink),
+    valve:{cmd_pct:Math.round(c.valveCmd),pos_pct:Math.round(c.valvePos)},
+    mode:c.mode,
+    pump:{running:c.pumpOn,auto:c.pumpAuto,current_a:r1(c.pumpCurrent),run_hours:r1(c.pumpHours)},
+    heater:{mode:c.heaterMode,on:c.heaterOn,power_w:c.heaterOn?1500:0},
+    float_closed:c.floatClosed, frozen:c.frozen,
+    setpoints:Object.assign({},c.sp),
+    consumption:{today_l:Math.round(c.consToday),yesterday_l:Math.round(c.consYesterday)},
+    device:{rssi_dbm:c.rssi,battery_v:r1(c.battery),fw:'1.4.2'}
+  };
+}
+function applyCmd(m){
+  const c=ctrl;
+  switch(m.cmd){
+    case 'mode': c.mode=m.value; if(m.value==='manual'){c.valveCmd=Math.round(c.valvePos/5)*5;} break;
+    case 'valve': if(c.mode!=='manual')throw new Error('хавхлага автомат горимд байна, эхлээд Гараар горимд шилжүүлнэ үү'); c.valveCmd=clamp(+m.value,0,100); break;
+    case 'pump': c.pumpAuto=false; c.pumpOn=!!m.value; break;
+    case 'pumpAuto': c.pumpAuto=!!m.value; break;
+    case 'heater': c.heaterMode=m.value; break;
+    case 'setpoint': if(!(m.key in c.sp))throw new Error('тодорхойгүй тохиргоо '+m.key); c.sp[m.key]=+m.value; break;
+    default: throw new Error('тодорхойгүй тушаал');
+  }
+}
+
+/* Data source. A real adapter must expose the same three methods:
+   onTelemetry(fn) · start() · send(cmd) → Promise */
+const SimSource={
+  speed:60,_h:[],
+  onTelemetry(fn){this._h.push(fn);},
+  start(){
+    setInterval(()=>{const sim=0.1*this.speed,n=Math.max(1,Math.ceil(sim/10));for(let i=0;i<n;i++)simStep(sim/n);},100);
+    setInterval(()=>{if(!ctrl.faults.comm){const s=snapshot();this._h.forEach(f=>f(s));}},1000);
+  },
+  send(cmd){
+    return new Promise((res,rej)=>{
+      if(ctrl.faults.comm){setTimeout(()=>rej(new Error('RTU-01 3 секундэд хариу өгсөнгүй')),3000);return;}
+      setTimeout(()=>{try{applyCmd(cmd);res({ok:true});}catch(e){rej(e);}},350+Math.random()*450);
+    });
+  }
+};
+const Source=SimSource;
+
+/* =====================================================================
+   DASHBOARD
+   ===================================================================== */
+let T=null, lastRx=0;
+const hist=[]; let lastHistT=0;
+const LIM={tankL:25,tankLL:10,troughL:20,troughLL:8,freeze:2};
+const fmt=(n,d=0)=>n==null||isNaN(n)?'--':n.toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d});
+const fmtSigned=(n,d=1)=>(n<0?'−':'+')+fmt(Math.abs(n),d);
+const p2=n=>String(n).padStart(2,'0');
+const hhmm=ms=>{const d=new Date(ms);return p2(d.getHours())+':'+p2(d.getMinutes());};
+const hhmmss=ms=>{const d=new Date(ms);return hhmm(ms)+':'+p2(d.getSeconds());};
+function dur(min){if(!isFinite(min)||min<0)return '--';if(min>=1440){const hr=Math.round(min/60);return hr<100?hr+' ц':Math.round(min/1440)+' хоног';}if(min>=60)return Math.floor(min/60)+' ц '+p2(Math.round(min%60))+' мин';return Math.round(min)+' мин';}
+const simNow=()=>T?Date.parse(T.ts):ctrl.t;
+
+function pushHist(s){
+  const t=Date.parse(s.ts);
+  if(t-lastHistT<60000&&hist.length)return;
+  lastHistT=t;
+  hist.push({t,tank:s.tank.level_pct,trough:s.trough.level_pct,wt:s.water_temp_c,at:s.air_temp_c,flow:s.flow_lpm,draw:s.herd_draw_lpm,pump:s.pump.running?1:0,cons:s.consumption.today_l});
+  const cut=t-26*3600e3; while(hist.length&&hist[0].t<cut)hist.shift();
+}
+
+/* ---------- event log ---------- */
+const logEl=$('log');
+function addLog(t,src,msg){
+  const li=document.createElement('li');li.dataset.k=src;
+  li.innerHTML='<time></time><span class="src"></span><span></span>';
+  li.children[0].textContent=hhmm(t);li.children[1].textContent=({System:'Систем',Operator:'Хэрэглэгч',Alarm:'Дохио'})[src]||src;li.children[2].textContent=msg;
+  logEl.prepend(li); while(logEl.children.length>150)logEl.lastChild.remove();
+}
+function flushCtrlEvents(){while(ctrlEvents.length){const e=ctrlEvents.shift();addLog(e.t,e.src,e.msg);}}
+
+/* ---------- alarms (ISA-18.2 style) ---------- */
+const alarms=new Map(); let discSince=null;
+const lvl=()=>T&&T.tank.quality==='good'?T.tank.level_pct:null;
+const hy=(id,cond,clear)=>alarms.get(id)&&alarms.get(id).active?!clear:cond; // 1% deadband before clearing
+const DEFS=[
+  {id:'COMM',p:1,tag:'RTU-01',msg:()=>'Контроллертой холболт тасарлаа',test:()=>staleSec()>10},
+  {id:'LT101',p:2,tag:'LT-101',msg:()=>'Савны түвшний мэдрэгч гэмтэлтэй',test:()=>T.tank.quality==='bad'},
+  {id:'TANK_LL',p:1,tag:'LT-101',msg:()=>'Савны түвшин маш бага: '+fmt(lvl(),1)+'% (хязгаар '+LIM.tankLL+'%)',test:()=>lvl()!=null&&hy('TANK_LL',lvl()<=LIM.tankLL,lvl()>LIM.tankLL+1)},
+  {id:'TANK_L',p:3,tag:'LT-101',msg:()=>'Савны түвшин бага: '+fmt(lvl(),1)+'% (хязгаар '+LIM.tankL+'%)',test:()=>lvl()!=null&&lvl()>LIM.tankLL&&hy('TANK_L',lvl()<=LIM.tankL,lvl()>LIM.tankL+1)},
+  {id:'TR_LL',p:1,tag:'LT-102',msg:()=>'Онгоц хоосрох дөхлөө: '+fmt(T.trough.level_pct,1)+'%',test:()=>hy('TR_LL',T.trough.level_pct<=LIM.troughLL,T.trough.level_pct>LIM.troughLL+1)},
+  {id:'TR_L',p:3,tag:'LT-102',msg:()=>'Онгоцны түвшин бага: '+fmt(T.trough.level_pct,1)+'% (хязгаар '+LIM.troughL+'%)',test:()=>T.trough.level_pct>LIM.troughLL&&hy('TR_L',T.trough.level_pct<=LIM.troughL,T.trough.level_pct>LIM.troughL+1)},
+  {id:'FROZEN',p:1,tag:'TT-101',msg:()=>'Ус хөлдсөн: '+fmt(T.water_temp_c,1)+' °C, тэжээл хаагдсан',test:()=>T.frozen},
+  {id:'FREEZE',p:2,tag:'TT-101',msg:()=>'Ус хөлдөх дөхсөн: '+fmt(T.water_temp_c,1)+' °C',test:()=>!T.frozen&&T.water_temp_c<=LIM.freeze},
+  {id:'XV_DISC',p:2,tag:'XV-101',msg:()=>'Хавхлага тушаалыг дагахгүй байна (тушаал '+T.valve.cmd_pct+'%, байрлал '+T.valve.pos_pct+'%)',test:()=>discSince!=null&&simNow()-discSince>30000}
+];
+function staleSec(){return lastRx?(performance.now()-lastRx)/1000:0;}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!ctrl.faults.comm)lastRx=performance.now();});
+function evalAlarms(){
+  if(!T)return;
+  if(Math.abs(T.valve.cmd_pct-T.valve.pos_pct)>10){if(discSince==null)discSince=simNow();}else discSince=null;
+  const now=staleSec()>3?simNow()+staleSec()*1000*SimSource.speed:simNow();
+  for(const d of DEFS){
+    let act=false; try{act=!!d.test();}catch(e){act=false;}
+    const a=alarms.get(d.id);
+    if(act){
+      if(!a){alarms.set(d.id,{id:d.id,p:d.p,tag:d.tag,msg:d.msg(),since:now,active:true,acked:false});addLog(now,'Alarm','P'+d.p+' '+d.tag+' · '+d.msg());}
+      else{a.msg=d.msg();if(!a.active){a.active=true;a.acked=false;a.since=now;addLog(now,'Alarm','P'+d.p+' '+d.tag+' · '+a.msg);}}
+    }else if(a&&a.active){
+      a.active=false;addLog(now,'System','Арилсан: '+d.tag+' · '+a.msg);
+      if(a.acked)alarms.delete(d.id);
+    }
+  }
+}
+function ack(id){const a=alarms.get(id);if(!a||a.acked)return;a.acked=true;addLog(simNow(),'Operator','Хүлээн авсан '+a.tag+' · '+a.msg);if(!a.active)alarms.delete(id);renderAlarms();}
+$('ackAll').addEventListener('click',()=>{[...alarms.keys()].forEach(ack);});
+$('alarmSum').addEventListener('click',()=>$('alarmCard').scrollIntoView({behavior:reduced?'auto':'smooth',block:'center'}));
+const alist=$('alist');
+function renderAlarms(){
+  const arr=[...alarms.values()].sort((a,b)=>(b.active-a.active)||(a.p-b.p)||(b.since-a.since));
+  alist.innerHTML='';
+  if(!arr.length){alist.innerHTML='<li class="empty">Идэвхтэй дохио алга. Бүх үзүүлэлт хэвийн хязгаарт байна.</li>';}
+  for(const a of arr){
+    const li=document.createElement('li');li.dataset.active=a.active?1:0;if(!a.acked)li.className='unack';
+    const state=a.active?(a.acked?'идэвхтэй, хүлээн авсан':'идэвхтэй, хүлээн аваагүй'):'хэвийн болсон, хүлээн аваагүй';
+    li.innerHTML='<span class="prio p'+a.p+'">P'+a.p+'</span><div class="am"><strong></strong><span></span></div>';
+    li.querySelector('strong').textContent=a.msg;
+    li.querySelector('.am span').textContent=hhmm(a.since)+' · '+a.tag+' · '+state;
+    if(!a.acked){const b=document.createElement('button');b.type='button';b.className='btn sm';b.textContent='Авах';b.setAttribute('aria-label','Хүлээн авах: '+a.msg);b.onclick=()=>ack(a.id);li.appendChild(b);}else li.appendChild(document.createElement('span'));
+    alist.appendChild(li);
+  }
+  const act=arr.filter(a=>a.active), un=arr.filter(a=>!a.acked);
+  const pool=act.length?act:un, top=pool.length?Math.min(...pool.map(a=>a.p)):0;
+  const sum=$('alarmSum');sum.dataset.sev=top;sum.classList.toggle('flash',un.length>0&&!reduced);
+  $('alarmSumText').textContent=act.length||un.length?(act.length+' идэвхтэй · '+un.length+' хүлээн аваагүй'):'Идэвхтэй дохио алга';
+  $('ackAll').disabled=!un.length;
+}
+function topAlarmFor(ids){let best=null;for(const id of ids){const a=alarms.get(id);if(a&&a.active&&(!best||a.p<best.p))best=a;}return best;}
+
+/* ---------- KPIs ---------- */
+function rateOver(key,minutes){
+  if(hist.length<2)return null;const now=hist[hist.length-1];const tgt=now.t-minutes*60000;
+  let i=hist.length-1;while(i>0&&hist[i].t>tgt)i--;const a=hist[i];
+  if(a[key]==null||now[key]==null||now.t===a.t)return null;return (now[key]-a[key])/((now.t-a.t)/3600e3);
+}
+function avgOver(key,minutes){if(!hist.length)return null;const tgt=hist[hist.length-1].t-minutes*60000;let s=0,n=0;for(let i=hist.length-1;i>=0&&hist[i].t>=tgt;i--){if(hist[i][key]!=null){s+=hist[i][key];n++;}}return n?s/n:null;}
+function setSev(el,p){el.dataset.sev=p||0;}
+function renderKPIs(){
+  const tp=T.tank.level_pct, tb=T.trough.level_pct;
+  const kT=$('kTank'); kT.classList.toggle('q-bad',T.tank.quality!=='good');
+  $('kTankV').textContent=tp==null?'BAD':fmt(tp,1);
+  $('kTankBar').style.width=(tp||0)+'%';
+  $('kTankL').style.left=LIM.tankL+'%';$('kTankLL').style.left=LIM.tankLL+'%';
+  const rT=rateOver('tank',60);
+  $('kTankS').textContent=tp==null?'Мэдрэгч гэмтэлтэй, утга алга':fmt(T.tank.volume_l)+' / '+fmt(T.tank.capacity_l)+' л'+(rT!=null?' · '+fmtSigned(rT)+' %/ц':'');
+  const at=topAlarmFor(['TANK_LL','TANK_L','LT101']); setSev(kT,at&&at.p);
+  $('kTroughV').textContent=fmt(tb,1);$('kTroughBar').style.width=tb+'%';
+  $('kTroughL').style.left=LIM.troughL+'%';$('kTroughLL').style.left=LIM.troughLL+'%';
+  $('kTroughS').textContent=fmt(T.trough.volume_l)+' / '+fmt(T.trough.capacity_l)+' л · '+(T.float_closed?'хөвүүр хаалттай':(T.valve.pos_pct>0?'filling':'дүүргэхгүй байна'));
+  const ar=topAlarmFor(['TR_LL','TR_L']); setSev($('kTrough'),ar&&ar.p);
+  $('kFlowV').textContent=fmt(T.flow_lpm,1);
+  $('kFlowS').textContent='Нийт '+fmt(T.flow_total_l)+' л';
+  setSev($('kFlow'),topAlarmFor(['XV_DISC'])?2:0);
+  $('kTempV').textContent=fmt(T.water_temp_c,1);
+  $('kTempS').textContent='Агаар '+fmt(T.air_temp_c,1)+' °C · халаагч '+(T.heater.on?'асаалттай':'унтраастай');
+  const atp=topAlarmFor(['FROZEN','FREEZE']);setSev($('kTemp'),atp&&atp.p);
+  const avg=avgOver('flow',360), pumpNet=T.pump.running?CFG.pumpRate-(T.flow_lpm||0):0;
+  let ev='--',es='';
+  if(T.tank.volume_l==null){ev='--';es='LT-101-ийн зөв утга шаардлагатай';}
+  else if(T.pump.running&&pumpNet>0){ev=dur((T.tank.capacity_l-T.tank.volume_l)/pumpNet);es='Дүүргэж байна · дүүрэх хугацаа';}
+  else if(avg&&avg>0.05){ev=dur(T.tank.volume_l/avg);es='Дуусах хүртэл, 6 цагийн дундаж хэрэглээ '+fmt(avg,1)+' л/мин';}
+  else{ev='Тогтвортой';es='Сүүлийн 6 цагт хэрэглээгүй';}
+  $('kEtaV').textContent=ev;$('kEtaS').textContent=es;
+  const em=(!T.pump.running&&avg&&T.tank.volume_l!=null)?T.tank.volume_l/avg:Infinity;
+  setSev($('kEta'),em<180?1:em<720?3:0);
+  $('kConsV').textContent=fmt(T.consumption.today_l);
+  $('kConsS').textContent='Өчигдөр '+fmt(T.consumption.yesterday_l)+' л · одоо '+fmt(T.herd_draw_lpm,1)+' л/мин';
+}
+
+/* ---------- colours from tokens ---------- */
+let C={};
+function readColors(){const cs=getComputedStyle(document.documentElement);['--fg','--muted','--faint','--line','--surface','--surface-2','--s1','--s2','--s3','--p1','--p3','--water','--accent','--ok'].forEach(k=>C[k]=cs.getPropertyValue(k).trim());}
+readColors();
+window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>{readColors();drawAll();});
+new MutationObserver(()=>{readColors();drawAll();}).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
+function hexA(hex,a){if(!hex||hex[0]!=='#')return hex;let h=hex.slice(1);if(h.length===3)h=h.split('').map(x=>x+x).join('');const n=parseInt(h,16);return 'rgba('+(n>>16&255)+','+(n>>8&255)+','+(n&255)+','+a+')';}
+function prep(cv){const dpr=Math.min(window.devicePixelRatio||1,2),w=cv.clientWidth,h=cv.clientHeight;if(!w||!h)return null;if(cv.width!==Math.round(w*dpr)||cv.height!==Math.round(h*dpr)){cv.width=Math.round(w*dpr);cv.height=Math.round(h*dpr);}const g=cv.getContext('2d');g.setTransform(dpr,0,0,dpr,0,0);g.clearRect(0,0,w,h);return {g,w,h};}
+
+/* ---------- sparklines ---------- */
+function spark(id,key,color,minutes,fixed){
+  const p=prep($(id));if(!p)return;const {g,w,h}=p;
+  const end=hist.length?hist[hist.length-1].t:0,start=end-minutes*60000;
+  const pts=hist.filter(d=>d.t>=start&&d[key]!=null);if(pts.length<2)return;
+  let lo=fixed?fixed[0]:Math.min(...pts.map(d=>d[key])),hi=fixed?fixed[1]:Math.max(...pts.map(d=>d[key]));
+  if(hi-lo<1e-6){hi+=1;lo-=1;}const pad=3;
+  const X=t=>(t-start)/(end-start)*(w-6),Y=v=>pad+(h-2*pad)*(1-(v-lo)/(hi-lo));
+  g.beginPath();pts.forEach((d,i)=>i?g.lineTo(X(d.t),Y(d[key])):g.moveTo(X(d.t),Y(d[key])));
+  g.save();g.lineTo(X(pts[pts.length-1].t),h);g.lineTo(X(pts[0].t),h);g.closePath();g.fillStyle=hexA(color,.14);g.fill();g.restore();
+  g.strokeStyle=color;g.lineWidth=1.5;g.stroke();
+  const L=pts[pts.length-1];g.fillStyle=color;g.beginPath();g.arc(X(L.t),Y(L[key]),2.5,0,7);g.fill();
+}
+
+/* ---------- trend chart ---------- */
+let trTab='lvl',trRange=6,hoverX=null;
+const TR={
+  lvl:{fixed:[0,100],series:[['tank','Сав T-101','--s1'],['trough','Онгоц T-102','--s2']],lims:()=>[[LIM.tankLL,'--p1','Сав LL'],[LIM.tankL,'--p3','Сав L']],fmt:v=>fmt(v,1)+'%'},
+  tmp:{series:[['wt','Ус TT-101','--s1'],['at','Агаар TT-102','--s3']],lims:()=>[[0,'--p1','0 °C']],fmt:v=>fmt(v,1)+' °C'},
+  flw:{fixed:[0,null],series:[['flow','Урсгал FT-101','--s1'],['draw','Сүргийн хэрэглээ (тооцоо)','--s2']],lims:()=>[],fmt:v=>fmt(v,1)+' л/мин',band:'pump'}
+};
+document.querySelectorAll('[data-tr]').forEach(b=>b.onclick=()=>{trTab=b.dataset.tr;document.querySelectorAll('[data-tr]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));drawTrend();});
+document.querySelectorAll('[data-rg]').forEach(b=>b.onclick=()=>{trRange=+b.dataset.rg;document.querySelectorAll('[data-rg]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));drawTrend();});
+const trendCv=$('trend');
+trendCv.addEventListener('pointermove',e=>{const r=trendCv.getBoundingClientRect();hoverX=e.clientX-r.left;drawTrend();});
+trendCv.addEventListener('pointerleave',()=>{hoverX=null;drawTrend();});
+function niceStep(range,count){const raw=range/count,mag=Math.pow(10,Math.floor(Math.log10(raw))),n=raw/mag;return (n<1.5?1:n<3?2:n<7?5:10)*mag;}
+function drawTrend(){
+  const p=prep(trendCv);if(!p)return;const {g,w,h}=p,cfg=TR[trTab];
+  const end=hist.length?hist[hist.length-1].t:Date.now(),start=end-trRange*3600e3;
+  const pts=hist.filter(d=>d.t>=start);
+  const L=44,R=12,Tp=10,B=26,pw=w-L-R,ph=h-Tp-B;
+  let lo,hi;
+  if(cfg.fixed&&cfg.fixed[1]!=null){lo=cfg.fixed[0];hi=cfg.fixed[1];}
+  else{const vals=[];pts.forEach(d=>cfg.series.forEach(s=>{if(d[s[0]]!=null)vals.push(d[s[0]]);}));cfg.lims().forEach(l=>vals.push(l[0]));
+    lo=vals.length?Math.min(...vals):0;hi=vals.length?Math.max(...vals):1;if(cfg.fixed)lo=cfg.fixed[0];
+    const st=niceStep((hi-lo)||1,5);lo=Math.floor(lo/st)*st;hi=Math.ceil(hi/st)*st;if(hi===lo)hi=lo+st;}
+  const X=t=>L+(t-start)/(end-start)*pw,Y=v=>Tp+ph*(1-(v-lo)/(hi-lo));
+  g.font='11px "IBM Plex Mono", monospace';g.textBaseline='middle';
+  if(cfg.band){g.fillStyle=hexA(C['--ok'],.12);let s0=null;pts.forEach((d,i)=>{if(d.pump&&s0==null)s0=d.t;if((!d.pump||i===pts.length-1)&&s0!=null){g.fillRect(X(s0),Tp,X(d.t)-X(s0),ph);s0=null;}});}
+  const st=niceStep(hi-lo,5);g.strokeStyle=C['--line'];g.lineWidth=1;g.fillStyle=C['--muted'];g.textAlign='right';
+  for(let v=lo;v<=hi+1e-9;v+=st){const y=Math.round(Y(v))+.5;g.beginPath();g.moveTo(L,y);g.lineTo(w-R,y);g.stroke();g.fillText(fmt(v,st<1?1:0),L-6,y);}
+  const xStep=trRange<=1?10:trRange<=6?(pw<420?120:60):(pw<420?360:180); g.textAlign='center';g.textBaseline='top';
+  const first=Math.ceil(start/(xStep*60000))*xStep*60000;
+  for(let t=first;t<=end;t+=xStep*60000){const x=Math.round(X(t))+.5;g.strokeStyle=C['--line'];g.beginPath();g.moveTo(x,Tp);g.lineTo(x,Tp+ph);g.stroke();g.fillStyle=C['--muted'];g.fillText(hhmm(t),x,Tp+ph+7);}
+  cfg.lims().forEach(([v,col,lab])=>{if(v<lo||v>hi)return;const y=Math.round(Y(v))+.5;g.setLineDash([5,4]);g.strokeStyle=C[col];g.beginPath();g.moveTo(L,y);g.lineTo(w-R,y);g.stroke();g.setLineDash([]);g.fillStyle=C[col];g.textAlign='right';g.textBaseline='bottom';g.fillText(lab,w-R-2,y-2);});
+  cfg.series.forEach(([k,,col])=>{g.strokeStyle=C[col];g.lineWidth=1.8;g.beginPath();let prev=null;
+    pts.forEach(d=>{if(d[k]==null){prev=null;return;}const x=X(d.t),y=Y(d[k]);if(prev&&d.t-prev.t<=180000)g.lineTo(x,y);else g.moveTo(x,y);prev=d;});g.stroke();
+    let lastP=null;for(let i=pts.length-1;i>=0;i--)if(pts[i][k]!=null){lastP=pts[i];break;}
+    if(lastP){g.fillStyle=C[col];g.beginPath();g.arc(X(lastP.t),Y(lastP[k]),3.2,0,7);g.fill();}});
+  if(hoverX!=null&&hoverX>=L&&hoverX<=w-R&&pts.length){
+    const tt=start+(hoverX-L)/pw*(end-start);let best=pts[0];for(const d of pts)if(Math.abs(d.t-tt)<Math.abs(best.t-tt))best=d;
+    const x=Math.round(X(best.t))+.5;g.strokeStyle=C['--muted'];g.setLineDash([2,3]);g.beginPath();g.moveTo(x,Tp);g.lineTo(x,Tp+ph);g.stroke();g.setLineDash([]);
+    const lines=[hhmm(best.t)].concat(cfg.series.map(s=>s[1]+': '+(best[s[0]]==null?'өгөгдөлгүй':cfg.fmt(best[s[0]]))));
+    if(cfg.band)lines.push('Насос: '+(best.pump?'running':'stopped'));
+    g.font='11.5px "IBM Plex Mono", monospace';const bw=Math.max(...lines.map(l=>g.measureText(l).width))+18,bh=lines.length*17+10;
+    let bx=x+10;if(bx+bw>w-R)bx=x-10-bw;const by=Tp+6;
+    g.fillStyle=C['--surface'];g.strokeStyle=C['--line'];g.lineWidth=1;g.beginPath();g.rect(bx,by,bw,bh);g.fill();g.stroke();
+    g.textAlign='left';g.textBaseline='top';lines.forEach((l,i)=>{const s=cfg.series[i-1];g.fillStyle=i===0?C['--fg']:(s?C[s[2]]:C['--muted']);g.fillText(l,bx+9,by+6+i*17);});
+    cfg.series.forEach(([k,,col])=>{if(best[k]==null)return;g.fillStyle=C['--surface'];g.strokeStyle=C[col];g.lineWidth=2;g.beginPath();g.arc(x,Y(best[k]),4,0,7);g.fill();g.stroke();});
+  }
+  $('tlegend').innerHTML=cfg.series.map(s=>'<span><i style="background:var('+s[2]+')"></i>'+s[1]+'</span>').join('')+(cfg.band?'<span><i style="background:'+hexA(C['--ok'],.35)+';height:10px"></i>Насос P-101 ажиллаж байна</span>':'')+cfg.lims().map(l=>'<span><i style="background:var('+l[1]+')"></i>'+l[2]+' хязгаар</span>').join('');
+}
+
+/* ---------- devices ---------- */
+function renderDevices(){
+  const st=staleSec()>3,q=(cls,txt)=>'<span class="q '+cls+'"><i></i>'+txt+'</span>',g=txt=>q(st?'off':'',st?'Сүүлд мэдэгдсэн':txt);
+  const disc=alarms.get('XV_DISC');
+  const rows=[
+    ['RTU-01','Талбайн контроллер · fw '+T.device.fw,String(T.device.rssi_dbm).replace('-','−')+' dBm · '+fmt(T.device.battery_v,1)+' V',st?q('bad','Холболтгүй'):q('','Холбогдсон')],
+    ['LT-101','Хэт авианы түвшин, сав',T.tank.level_pct==null?'--':fmt(T.tank.level_pct,1)+' %',T.tank.quality==='bad'?q('bad','Мэдрэгчийн гэмтэл'):g('Хэвийн')],
+    ['LT-102','Даралтын түвшин, онгоц',fmt(T.trough.level_pct,1)+' %',g('Хэвийн')],
+    ['TT-101','Усны хэмийн мэдрэгч',fmt(T.water_temp_c,1)+' °C',T.frozen?q('bad','Хөлдсөн'):T.water_temp_c<=LIM.freeze?q('warn','Хөлдөх дөхсөн'):g('Хэвийн')],
+    ['TT-102','Агаарын хэм',fmt(T.air_temp_c,1)+' °C',g('Хэвийн')],
+    ['FT-101','Импульсийн урсгал хэмжигч',fmt(T.flow_lpm,1)+' л/мин',g('Хэвийн')],
+    ['XV-101','Цахилгаан бөмбөлөгт хавхлага','Тушаал '+T.valve.cmd_pct+'% · Байрлал '+T.valve.pos_pct+'%',disc&&disc.active?q('bad','Дагахгүй байна'):g('Хэвийн')],
+    ['P-101','Гүний худгийн насос',(T.pump.running?'Ажиллаж байна · '+fmt(T.pump.current_a,1)+' A':'Зогссон')+' · '+fmt(T.pump.run_hours,0)+' ц',g(T.pump.auto?'Автомат':'Гараар')],
+    ['EH-101','Усны халаагч 1.5 кВт',T.heater.on?'On · 1,500 W':'Унтраастай',g(T.heater.mode==='auto'?'Автомат':'Идэвхгүй')],
+    ['LS-102','Хөвүүрт хавхлага, онгоц',T.float_closed?'Хаалттай (дүүрсэн)':'Нээлттэй',g('Хэвийн')]
+  ];
+  $('devBody').innerHTML=rows.map(r=>'<tr><td class="mono">'+r[0]+'</td><td>'+r[1]+'</td><td class="mono">'+r[2]+'</td><td>'+r[3]+'</td></tr>').join('');
+}
+
+/* ---------- mimic ---------- */
+const disp={tank:-1,trough:-1};let ph=0,dashPump=0,dashOut=0;
+{
+  const g=$('tankScale');let s='';for(let i=0;i<=10;i++){const y=358-266*i/10;s+='<line class="scale" x1="410" x2="'+(i%5===0?422:416)+'" y1="'+y+'" y2="'+y+'"/>';if(i%5===0)s+='<text class="lbl" x="426" y="'+(y+4)+'">'+i*10+'</text>';}
+  s+='<g id="tankLims"></g>';g.innerHTML=s;
+  let hs='';for(let i=0;i<5;i++){const x=580+i*24;hs+='<g class="sheep"><ellipse cx="'+x+'" cy="430" rx="9" ry="5.5"/><circle class="sh" cx="'+(x-10)+'" cy="426" r="3.5"/><rect x="'+(x-6)+'" y="434" width="2" height="5"/><rect x="'+(x+4)+'" y="434" width="2" height="5"/></g>';}
+  $('herd').innerHTML=hs;
+}
+function wavePath(x0,x1,yTop,yBot,amp,phase,k,closed){
+  let d='';const n=28;for(let i=0;i<=n;i++){const x=x0+(x1-x0)*i/n;const y=yTop+Math.sin(x*k+phase)*amp+Math.sin(x*k*2.3-phase*1.4)*amp*.4;d+=(i?'L':'M')+x.toFixed(1)+' '+y.toFixed(1);}
+  return closed?d+' L'+x1+' '+yBot+' L'+x0+' '+yBot+' Z':d;
+}
+function clsT(el,a){el.classList.remove('t-1','t-2','t-3');if(a)el.classList.add('t-'+a.p);}
+function renderMimicStatic(){
+  const tp=T.tank.level_pct,bad=T.tank.quality!=='good';
+  $('tankBig').textContent=bad?'BAD':fmt(tp,1)+'%';
+  $('tankMid').textContent=bad?'LT-101 гэмтэл':fmt(T.tank.volume_l)+' л';
+  $('lt101v').textContent=bad?'BAD':fmt(tp,1)+' %';
+  $('lt102v').textContent=fmt(T.trough.level_pct,1)+' %';
+  $('tt101v').textContent=fmt(T.water_temp_c,1)+' °C';
+  $('airVal').textContent=fmt(T.air_temp_c,1)+' °C';
+  $('ft101v').textContent=fmt(T.flow_lpm,1)+' л/мин';
+  $('valvePos').textContent='Байрлал '+T.valve.pos_pct+'%';$('valveCmd').textContent='Тушаал '+T.valve.cmd_pct+'%';
+  $('pumpState').textContent=T.pump.running?'АЖИЛЛАЖ':'ЗОГССОН';$('pumpAmp').textContent=fmt(T.pump.current_a,1)+' A · '+(T.pump.auto?'автомат':'гараар');
+  $('pumpBody').classList.toggle('run',T.pump.running);$('pumpTri').style.fill=T.pump.running?'var(--surface)':'';
+  $('heater').classList.toggle('on',T.heater.on);$('heaterLbl').textContent='EH-101 '+(T.heater.on?'асаалттай':T.heater.mode==='auto'?'бэлэн':'унтраастай');
+  $('valveBody').classList.toggle('run',T.valve.pos_pct>0);
+  $('floatTxt').textContent='LS-102 хөвүүр '+(T.float_closed?'хаалттай':'нээлттэй');
+  $('herdTxt').textContent='Хэрэглээ '+fmt(T.herd_draw_lpm,1)+' л/мин';
+  const st=staleSec()>3;
+  $('rtuLed').setAttribute('class',st?'led-bad':'led-ok');
+  $('rtuText').textContent=st?'Холболтгүй · '+Math.round(staleSec())+' s':'Холбогдсон · '+String(T.device.rssi_dbm).replace('-','−')+' dBm';
+  const sp=T.setpoints,ty=v=>358-266*v/100,ry=v=>420-58*v/100;
+  [['tankSpStart',T.pump.auto?sp.pumpStart:null,ty],['tankSpStop',T.pump.auto?sp.pumpStop:null,ty],['trSpStart',T.mode==='auto'?sp.troughStart:null,ry],['trSpStop',T.mode==='auto'?sp.troughStop:null,ry]].forEach(([id,v,f])=>{const el=$(id);if(v==null){el.style.display='none';}else{el.style.display='';el.setAttribute('y1',f(v));el.setAttribute('y2',f(v));}});
+  $('tankLims').innerHTML='<line class="lim3" x1="404" x2="416" y1="'+ty(LIM.tankL)+'" y2="'+ty(LIM.tankL)+'"/><text class="limt3" x="446" y="'+(ty(LIM.tankL)+4)+'">L</text><line class="lim1" x1="404" x2="416" y1="'+ty(LIM.tankLL)+'" y2="'+ty(LIM.tankLL)+'"/><text class="limt1" x="446" y="'+(ty(LIM.tankLL)+4)+'">LL</text>';
+  const markEq=(id,alarm)=>{const el=$(id);el.classList.remove('alm-1','alm-2','alm-3','unack');if(alarm){el.classList.add('alm-'+alarm.p);if(!alarm.acked&&!reduced)el.classList.add('unack');}};
+  const lA=topAlarmFor(['TANK_LL','TANK_L']),rA=topAlarmFor(['TR_LL','TR_L']),tA=topAlarmFor(['FROZEN','FREEZE']);
+  markEq('tankShell',topAlarmFor(['TANK_LL','TANK_L','LT101','FROZEN','FREEZE']));
+  markEq('troughShell',rA);
+  markEq('valveAct',topAlarmFor(['XV_DISC']));
+  markEq('lt101b',topAlarmFor(['LT101']));markEq('tt101b',tA);
+  const badge=(id,a,txt)=>{const g=$(id);if(!a){g.style.display='none';return;}g.style.display='';g.querySelector('rect').setAttribute('class','t-'+a.p+(!a.acked&&!reduced?' аваагүй':''));g.querySelector('text').textContent=txt;};
+  badge('tankBadge',lA,lA?(lA.id==='TANK_LL'?'LL':'L'):'');
+  badge('troughBadge',rA,rA?(rA.id==='TR_LL'?'LL':'L'):'');
+  clsT($('tankBig'),lA);clsT($('lt101v'),lA);clsT($('lt102v'),rA);clsT($('tt101v'),tA);
+  const tw=$('tankWater');tw.classList.toggle('ice',T.frozen);tw.classList.toggle('bad',bad);
+  $('troughWater').classList.toggle('ice',T.frozen);
+}
+let lastF=performance.now();
+const sheepHeads=[...document.querySelectorAll('#herd .sh')],sheepG=[...document.querySelectorAll('#herd .sheep')];
+function animate(now){
+  const dt=Math.min(.05,(now-lastF)/1000);lastF=now;
+  if(T){
+    const tp=T.tank.level_pct==null?Math.max(0,disp.tank)*100:T.tank.level_pct;
+    if(disp.tank<0){disp.tank=tp/100;disp.trough=T.trough.level_pct/100;}
+    disp.tank+=(tp/100-disp.tank)*Math.min(1,dt*3);disp.trough+=(T.trough.level_pct/100-disp.trough)*Math.min(1,dt*3);
+    const live=staleSec()<=3, still=T.frozen||!live;
+    ph+=dt*(still?0:1.6);
+    const tAmp=still?0:1.4+(T.pump.running?1.6:0), rAmp=still?0:1+(T.flow_lpm>0.5?1.4:0)+(T.herd_draw_lpm>0.5?.6:0);
+    const ty=358-266*disp.tank, ry=420-58*disp.trough;
+    $('tankWater').setAttribute('d',wavePath(232,408,ty,360,tAmp,ph,.06,true));
+    $('tankTop').setAttribute('d',disp.tank>0.003?wavePath(232,408,ty,0,tAmp,ph,.06,false):'');
+    $('troughWater').setAttribute('d',wavePath(690,930,ry,422,rAmp,ph*1.3,.05,true));
+    $('troughTop').setAttribute('d',disp.trough>0.005?wavePath(690,930,ry,0,rAmp,ph*1.3,.05,false):'');
+    const wy=300+Math.sin(ph*.4)*2;$('wellWater').setAttribute('y',wy);$('wellTop').setAttribute('d','M64 '+wy.toFixed(1)+' H86');
+    const fP=live&&T.pump.running, fO=live&&T.flow_lpm>0.2;
+    if(fP)dashPump-=dt*40; if(fO)dashOut-=dt*(10+T.flow_lpm*1.6);
+    const fp=$('flowPump'),fo=$('flowOut');fp.style.display=fP?'':'none';fo.style.display=fO?'':'none';
+    fp.style.strokeDashoffset=dashPump;fo.style.strokeDashoffset=dashOut;
+    const s=$('stream');
+    if(fO){const wdt=2+T.flow_lpm/40*6;s.style.display='';s.setAttribute('height',Math.max(4,ry-352));s.setAttribute('width',wdt);s.setAttribute('x',700-wdt/2);s.style.opacity=.6+.3*Math.abs(Math.sin(ph*6));}else s.style.display='none';
+    const drinking=live&&!T.frozen&&T.herd_draw_lpm>0.3, nActive=drinking?Math.max(1,Math.ceil(clamp(T.herd_draw_lpm/1.8,0,5))):0;
+    sheepHeads.forEach((c,i)=>c.setAttribute('cy',i<nActive?(428+Math.sin(ph*3+i*1.3)*2).toFixed(1):426));
+    sheepG.forEach((g,i)=>g.style.opacity=i<nActive?1:.3);
+  }
+  requestAnimationFrame(animate);
+}
+
+/* ---------- operator controls ---------- */
+const busy={};
+function setStat(id,cls,txt){const el=$(id);el.className='cmdstat '+(cls||'');el.textContent=txt||'';}
+function sendCmd(statId,cmd,label){
+  if(busy[statId])return;
+  busy[statId]=true;setStat(statId,'pend','Илгээж байна: '+label+'…');
+  addLog(simNow(),'Operator',label);
+  Source.send(cmd).then(()=>{setStat(statId,'ok','RTU-01 баталгаажуулсан: '+hhmmss(simNow()));},e=>{setStat(statId,'err','Хэрэгжээгүй: '+e.message);addLog(simNow(),'System','Тушаал амжилтгүй: '+label+', '+e.message);}).finally(()=>{busy[statId]=false;});
+}
+const userTouch={};
+function bindSetpoint(id,outId,key,fmtv,statId,label){
+  const el=$(id);
+  el.addEventListener('input',()=>{userTouch[id]=performance.now();$(outId).textContent=fmtv(el.value);});
+  el.addEventListener('change',()=>{userTouch[id]=performance.now();sendCmd(statId,{cmd:'setpoint',key,value:+el.value},label+' тохируулсан: '+fmtv(el.value));});
+}
+bindSetpoint('fStart','fStartO','troughStart',v=>v+'%','stFill','Онгоц дүүргэж эхлэх түвшин');
+bindSetpoint('fStop','fStopO','troughStop',v=>v+'%','stFill','Онгоц дүүргэлт зогсоох түвшин');
+bindSetpoint('pStart','pStartO','pumpStart',v=>v+'%','stPump','Насос асах түвшин');
+bindSetpoint('pStop','pStopO','pumpStop',v=>v+'%','stPump','Насос зогсох түвшин');
+bindSetpoint('hSp','hSpO','heaterSp',v=>v+' °C','stHeat','Халаагчийн хэм');
+$('modeAuto').onclick=()=>{if(T&&T.mode!=='auto')sendCmd('stMode',{cmd:'mode',value:'auto'},'Удирдлагын горим: Автомат');};
+$('modeMan').onclick=()=>{if(T&&T.mode!=='manual')sendCmd('stMode',{cmd:'mode',value:'manual'},'Удирдлагын горим: Гараар');};
+const vR=$('vRange');
+vR.addEventListener('input',()=>{userTouch.vRange=performance.now();$('vOut').textContent=vR.value+'%';$('vApply').disabled=!T||+vR.value===T.valve.cmd_pct;});
+$('vApply').onclick=()=>{userTouch.vRange=performance.now();sendCmd('stValve',{cmd:'valve',value:+vR.value},'Хавхлага XV-101 тушаал '+vR.value+'%');$('vApply').disabled=true;};
+$('vClose').onclick=()=>{userTouch.vRange=performance.now();vR.value=0;$('vOut').textContent='0%';sendCmd('stValve',{cmd:'valve',value:0},'Хавхлага XV-101 тушаал 0% (хаах)');};
+$('vOpen').onclick=()=>{userTouch.vRange=performance.now();vR.value=100;$('vOut').textContent='100%';sendCmd('stValve',{cmd:'valve',value:100},'Хавхлага XV-101 тушаал 100% (нээх)');};
+let pPending=null;
+function askPump(on){pPending=on;$('pConfirmTxt').textContent=on?'P-101-ийг гараар асаах уу? Автомат дүүргэлт унтарна.':'P-101-ийг зогсоох уу? Автомат дүүргэлт унтарна.';$('pConfirm').hidden=false;$('pBtns').hidden=true;$('pYes').focus();}
+$('pStartBtn').onclick=()=>askPump(true);$('pStopBtn').onclick=()=>askPump(false);
+$('pNo').onclick=()=>{$('pConfirm').hidden=true;$('pBtns').hidden=false;};
+$('pYes').onclick=()=>{$('pConfirm').hidden=true;$('pBtns').hidden=false;sendCmd('stPump',{cmd:'pump',value:pPending},pPending?'Насос P-101 асаах (гараар)':'Насос P-101 зогсоох (гараар)');};
+$('pAuto').addEventListener('change',e=>{userTouch.pAuto=performance.now();sendCmd('stPump',{cmd:'pumpAuto',value:e.target.checked},'Насосны автомат дүүргэлт '+(e.target.checked?'enabled':'disabled'));});
+$('hAuto').onclick=()=>{if(T&&T.heater.mode!=='auto')sendCmd('stHeat',{cmd:'heater',value:'auto'},'Халаагч EH-101: Автомат');};
+$('hOff').onclick=()=>{if(T&&T.heater.mode!=='off')sendCmd('stHeat',{cmd:'heater',value:'off'},'Халаагч EH-101 унтраасан');};
+function bindLimit(id,outId,key,label){const el=$(id);el.addEventListener('input',()=>{LIM[key]=+el.value;$(outId).textContent=el.value+'%';
+  if(key==='tankLL'&&LIM.tankL<=LIM.tankLL){LIM.tankL=LIM.tankLL+1;$('aTL').value=LIM.tankL;$('aTLO').textContent=LIM.tankL+'%';}
+  if(key==='tankL'&&LIM.tankLL>=LIM.tankL){LIM.tankLL=LIM.tankL-1;$('aTLL').value=LIM.tankLL;$('aTLLO').textContent=LIM.tankLL+'%';}
+  evalAlarms();refresh();});el.addEventListener('change',()=>addLog(simNow(),'Operator',label+' дохиоллын хязгаар: '+el.value+'%'));}
+bindLimit('aTL','aTLO','tankL','Сав бага');bindLimit('aTLL','aTLLO','tankLL','Сав маш бага');bindLimit('aRL','aRLO','troughL','Онгоц бага');
+
+function syncControls(){
+  const now=performance.now(),fresh=id=>!(userTouch[id]&&now-userTouch[id]<4000)&&document.activeElement!==$(id);
+  const off=staleSec()>3, man=T.mode==='manual';
+  $('lockNote').style.display=off?'':'none';
+  $('modeAuto').setAttribute('aria-pressed',String(!man));$('modeMan').setAttribute('aria-pressed',String(man));
+  $('modeExplain').textContent=man?'Хавхлага таны тохируулсан хэмжээгээр нээлттэй байна. Дүүргэлтийн хязгаарыг үл тооно.':'Хавхлага эхлэх түвшнээс доош нээгдэж, зогсох түвшинд хаагдана.';
+  $('vFb').textContent=T.valve.cmd_pct+'% / '+T.valve.pos_pct+'%';
+  vR.disabled=!man||off;$('vClose').disabled=!man||off;$('vOpen').disabled=!man||off;
+  if(fresh('vRange')){vR.value=T.valve.cmd_pct;$('vOut').textContent=T.valve.cmd_pct+'%';$('vApply').disabled=true;}
+  if(!man||off)$('vApply').disabled=true;
+  const sp=T.setpoints;
+  [['fStart','fStartO',sp.troughStart,'%'],['fStop','fStopO',sp.troughStop,'%'],['pStart','pStartO',sp.pumpStart,'%'],['pStop','pStopO',sp.pumpStop,'%'],['hSp','hSpO',sp.heaterSp,' °C']].forEach(([id,o,v,u])=>{if(fresh(id)){$(id).value=v;$(o).textContent=v+u;}});
+  $('fStart').disabled=$('fStop').disabled=off||man;
+  $('pState').textContent=T.pump.running?'АЖИЛЛАЖ · '+fmt(T.pump.current_a,1)+' A':'ЗОГССОН';$('pState').classList.toggle('on',T.pump.running);
+  if(fresh('pAuto'))$('pAuto').checked=T.pump.auto;$('pAuto').disabled=off;
+  $('pStart').disabled=$('pStop').disabled=off||!T.pump.auto;
+  $('pStartBtn').disabled=off||T.pump.running;$('pStopBtn').disabled=off||!T.pump.running;
+  $('hAuto').setAttribute('aria-pressed',String(T.heater.mode==='auto'));$('hOff').setAttribute('aria-pressed',String(T.heater.mode==='off'));
+  $('hAuto').disabled=$('hOff').disabled=off;$('hSp').disabled=off||T.heater.mode!=='auto';
+  $('modeAuto').disabled=$('modeMan').disabled=off;
+  $('hState').textContent=T.heater.on?'АСААЛТТАЙ · 1,500 Вт':'УНТРААСТАЙ';$('hState').classList.toggle('on',T.heater.on);
+}
+
+/* ---------- simulation panel ---------- */
+document.querySelectorAll('[data-sp]').forEach(b=>b.onclick=()=>{SimSource.speed=+b.dataset.sp;document.querySelectorAll('[data-sp]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));$('simSpeedO').textContent=b.dataset.sp+'×';});
+const simBind=(id,outId,fn,fmtv)=>{const el=$(id);el.addEventListener('input',()=>{userTouch[id]=performance.now();fn(+el.value);$(outId).textContent=fmtv(+el.value);});};
+simBind('simAir','simAirO',v=>ctrl.airMean=v,v=>(v<0?'−':'')+Math.abs(v)+' °C');
+simBind('simHerd','simHerdO',v=>ctrl.herdFactor=v/100,v=>v+'%');
+simBind('simTank','simTankO',v=>ctrl.tank=v,v=>fmt(v)+' л');
+simBind('simTrough','simTroughO',v=>ctrl.trough=v,v=>fmt(v)+' л');
+$('fComm').onchange=e=>{ctrl.faults.comm=e.target.checked;};
+$('fLt').onchange=e=>{ctrl.faults.lt101=e.target.checked;};
+$('fStuck').onchange=e=>{ctrl.faults.stuck=e.target.checked;};
+function syncSim(){const now=performance.now();[['simTank','simTankO',ctrl.tank],['simTrough','simTroughO',ctrl.trough]].forEach(([id,o,v])=>{if(!(userTouch[id]&&now-userTouch[id]<1500)&&document.activeElement!==$(id)){$(id).value=Math.round(v);$(o).textContent=fmt(v)+' л';}});}
+
+/* ---------- refresh ---------- */
+function drawAll(){if(!T)return;drawTrend();spark('spFlow','flow',C['--s1'],180);spark('spTemp','wt',C['--s1'],360);spark('spTank','tank',C['--s1'],360,[0,100]);spark('spCons','cons',C['--s2'],360);}
+function refresh(){
+  if(!T)return;
+  const age=staleSec(),st=age>3;
+  $('app').classList.toggle('stale-veil',st);$('staleAge').textContent=Math.round(age)+' s';
+  $('commLed').className='led'+(st?(age>10?' гэмтэлтэй':' хуучирсан'):'');
+  $('commText').textContent=st?'RTU-01 мэдээлэл илгээхгүй байна':'RTU-01 холбогдсон';
+  $('ageText').textContent=Math.round(age)+' с өмнө';
+  $('clockText').textContent=hhmmss(simNow());
+  renderKPIs();renderMimicStatic();renderAlarms();renderDevices();syncControls();syncSim();drawAll();
+  if(window.__upd3D)window.__upd3D();
+  if($('jsonDetails').open)$('jsonOut').textContent=JSON.stringify(T,null,2);
+}
+$('jsonDetails').addEventListener('toggle',()=>{if($('jsonDetails').open&&T)$('jsonOut').textContent=JSON.stringify(T,null,2);});
+
+/* =====================================================================
+   LIVE 3D VIEW — driven by the same telemetry (T) as the dashboard
+   ===================================================================== */
+function init3D(){
+  const stage=$('hero'),canvas=$('gl'),msg=$('heroMsg');
+  const fail=t=>{msg.textContent=t;msg.hidden=false;canvas.style.display='none';};
+  if(!window.THREE||!THREE.OrbitControls){fail('3D хөдөлгүүр ачаалагдсангүй. Доорх процессын схем ижил шууд өгөгдлийг харуулна.');return;}
+  let renderer;
+  try{renderer=new THREE.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'});}catch(e){fail('Энэ хөтөч WebGL дэмждэггүй тул 3D харагдац боломжгүй. Доорх процессын схем ижил өгөгдлийг харуулна.');return;}
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,2));
+  renderer.outputEncoding=THREE.sRGBEncoding;
+  renderer.toneMapping=THREE.ACESFilmicToneMapping;
+  renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+
+  const scene=new THREE.Scene();scene.fog=new THREE.Fog('#a99d8b',40,170);
+  const camera=new THREE.PerspectiveCamera(38,1,.1,400);
+  const rig=new THREE.Group();scene.add(rig);
+  const V=(x,y,z)=>new THREE.Vector3(x,y,z),rnd=(a,b)=>a+Math.random()*(b-a);
+
+  /* sky + lights */
+  const skyU={top:{value:new THREE.Color('#2e5f92')},mid:{value:new THREE.Color('#9cc1da')},bot:{value:new THREE.Color('#d9d6c2')}};
+  const skyMat=new THREE.ShaderMaterial({side:THREE.BackSide,depthWrite:false,fog:false,uniforms:skyU,
+    vertexShader:'varying vec3 vP;void main(){vP=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',
+    fragmentShader:'uniform vec3 top;uniform vec3 mid;uniform vec3 bot;varying vec3 vP;void main(){float h=vP.y;vec3 c=mix(mid,top,smoothstep(0.0,0.55,h));c=mix(bot,c,smoothstep(-0.03,0.16,h));gl_FragColor=vec4(c,1.0);}'});
+  scene.add(new THREE.Mesh(new THREE.SphereGeometry(180,32,16),skyMat));
+  {const eg=new THREE.SphereGeometry(40,32,16),ep=eg.attributes.position,ec=new Float32Array(ep.count*3),c=new THREE.Color();
+   const a=new THREE.Color('#2a4a6e'),b=new THREE.Color('#9fb2bf'),g=new THREE.Color('#7d7550');
+   for(let i=0;i<ep.count;i++){const h=ep.getY(i)/40;h>0?c.copy(b).lerp(a,Math.min(1,h*1.6)):c.copy(b).lerp(g,Math.min(1,-h*3));ec.set([c.r,c.g,c.b],i*3);}
+   eg.setAttribute('color',new THREE.BufferAttribute(ec,3));
+   const es=new THREE.Scene();es.add(new THREE.Mesh(eg,new THREE.MeshBasicMaterial({vertexColors:true,side:THREE.BackSide})));
+   const pm=new THREE.PMREMGenerator(renderer);scene.environment=pm.fromScene(es,.02).texture;pm.dispose();}
+  const hemi=new THREE.HemisphereLight('#c3d6e6','#6b5a3e',.55);scene.add(hemi);
+  const sun=new THREE.DirectionalLight('#ffd6a2',2.3);sun.position.set(-9,11,8);sun.castShadow=true;
+  sun.shadow.mapSize.set(2048,2048);Object.assign(sun.shadow.camera,{left:-13,right:13,top:13,bottom:-13,near:1,far:45});
+  sun.shadow.bias=-.0004;sun.shadow.normalBias=.02;scene.add(sun);
+
+  /* textures */
+  function canvasTex(w,h,draw,repeat){const c=document.createElement('canvas');c.width=w;c.height=h;draw(c.getContext('2d'),w,h);const t=new THREE.CanvasTexture(c);t.encoding=THREE.sRGBEncoding;t.anisotropy=8;if(repeat){t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(repeat,repeat);}return t;}
+  const groundTex=canvasTex(512,512,(g,w,h)=>{g.fillStyle='#6f7343';g.fillRect(0,0,w,h);const cols=['#7d7f48','#5f6a37','#8b8450','#9a8c5b','#55623a','#7a7244','#6b7a3f'];for(let i=0;i<9000;i++){g.fillStyle=cols[i%cols.length];g.globalAlpha=rnd(.15,.5);const s=rnd(1,4);g.fillRect(rnd(0,w),rnd(0,h),s,s*rnd(1,3));}g.globalAlpha=1;},60);
+  const concreteTex=canvasTex(256,256,(g,w,h)=>{g.fillStyle='#8c877d';g.fillRect(0,0,w,h);for(let i=0;i<4000;i++){g.fillStyle=Math.random()<.5?'#7b766c':'#9b968b';g.globalAlpha=rnd(.1,.4);g.fillRect(rnd(0,w),rnd(0,h),2,2);}},3);
+
+  /* materials */
+  const M={
+    steel:new THREE.MeshStandardMaterial({color:'#9aa5aa',metalness:.85,roughness:.36}),
+    galv:new THREE.MeshStandardMaterial({color:'#aab4b7',metalness:.75,roughness:.42}),
+    dark:new THREE.MeshStandardMaterial({color:'#3a4449',metalness:.6,roughness:.5}),
+    paint:new THREE.MeshStandardMaterial({color:'#2f5c6b',metalness:.35,roughness:.45}),
+    yellow:new THREE.MeshStandardMaterial({color:'#d4a12c',metalness:.3,roughness:.45}),
+    cabinet:new THREE.MeshStandardMaterial({color:'#c9cfd1',metalness:.4,roughness:.5}),
+    band:new THREE.MeshStandardMaterial({color:'#8d989d',metalness:.85,roughness:.35,emissive:new THREE.Color('#000')}),
+    shell:new THREE.MeshStandardMaterial({color:'#e3ecef',metalness:.1,roughness:.12,transparent:true,opacity:.2,side:THREE.DoubleSide,depthWrite:false}),
+    glass:new THREE.MeshStandardMaterial({color:'#ffffff',metalness:0,roughness:.05,transparent:true,opacity:.28,depthWrite:false}),
+    waterBody:new THREE.MeshStandardMaterial({color:'#1b7ea6',metalness:.05,roughness:.08,transparent:true,opacity:.8,emissive:new THREE.Color('#000')}),
+    waterSurf:new THREE.MeshStandardMaterial({color:'#47aecf',metalness:.15,roughness:.04,transparent:true,opacity:.92,emissive:new THREE.Color('#000'),side:THREE.DoubleSide}),
+    troughBody:new THREE.MeshStandardMaterial({color:'#1d7a9c',metalness:.05,roughness:.08,transparent:true,opacity:.78,emissive:new THREE.Color('#000')}),
+    troughSurf:new THREE.MeshStandardMaterial({color:'#4cb2d1',metalness:.15,roughness:.04,transparent:true,opacity:.9,emissive:new THREE.Color('#000')}),
+    wool:new THREE.MeshStandardMaterial({color:'#ece5d6',roughness:.95,flatShading:true}),
+    head:new THREE.MeshStandardMaterial({color:'#3a2a20',roughness:.8}),
+    panel:new THREE.MeshStandardMaterial({color:'#1d2c4a',metalness:.6,roughness:.25})
+  };
+  const WB={body:new THREE.Color('#1b7ea6'),surf:new THREE.Color('#47aecf'),tb:new THREE.Color('#1d7a9c'),ts:new THREE.Color('#4cb2d1')};
+  const ICE=new THREE.Color('#d8eef5'),RED=new THREE.Color('#ff3b2a'),AMBER=new THREE.Color('#f0a020');
+  function mesh(geo,mat,pos,parent){const m=new THREE.Mesh(geo,mat);if(pos)m.position.copy(pos);m.castShadow=true;m.receiveShadow=true;(parent||rig).add(m);return m;}
+  function seg(a,b,r,mat){const d=new THREE.Vector3().subVectors(b,a),len=d.length();const m=mesh(new THREE.CylinderGeometry(r,r,len,14),mat,a.clone().add(b).multiplyScalar(.5));m.quaternion.setFromUnitVectors(V(0,1,0),d.normalize());return m;}
+  function pipe(pts,r,mat){for(let i=0;i<pts.length-1;i++)seg(pts[i],pts[i+1],r,mat);for(let i=1;i<pts.length-1;i++)mesh(new THREE.SphereGeometry(r*1.04,14,10),mat,pts[i]);}
+
+  /* ground */
+  const gGeo=new THREE.PlaneGeometry(320,320,160,160);gGeo.rotateX(-Math.PI/2);
+  {const p=gGeo.attributes.position;for(let i=0;i<p.count;i++){const x=p.getX(i),z=p.getZ(i),r=Math.hypot(x,z);let y=0;if(r>26){const k=Math.min(1,(r-26)/40);y=k*((r-26)*.1*(.6+.4*Math.sin(x*.045)*Math.cos(z*.038))+Math.sin(x*.11+z*.07)*1.4);}p.setY(i,y);}gGeo.computeVertexNormals();}
+  const ground=new THREE.Mesh(gGeo,new THREE.MeshStandardMaterial({map:groundTex,roughness:1}));ground.receiveShadow=true;rig.add(ground);
+  mesh(new THREE.BoxGeometry(15.4,.14,5),new THREE.MeshStandardMaterial({map:concreteTex,roughness:.92}),V(-.6,.07,.3)).castShadow=false;
+  {const tuft=new THREE.ConeGeometry(.022,.2,3);tuft.translate(0,.1,0);
+   const N=3200,im=new THREE.InstancedMesh(tuft,new THREE.MeshStandardMaterial({color:'#ffffff',roughness:1}),N);
+   const d=new THREE.Object3D(),c=new THREE.Color(),pal=['#4c5a24','#3f5020','#655f2c','#56622a','#73663a'];let n=0;
+   while(n<N){const ca=Math.random()*Math.PI*2,cr=Math.pow(Math.random(),.7)*24+3,cx=Math.cos(ca)*cr-.6,cz=Math.sin(ca)*cr;
+    if(Math.abs(cx+.6)<8&&Math.abs(cz-.3)<2.8)continue;
+    const k=3+Math.floor(Math.random()*4);c.set(pal[Math.floor(Math.random()*pal.length)]);
+    for(let j=0;j<k&&n<N;j++){d.position.set(cx+rnd(-.08,.08),0,cz+rnd(-.08,.08));d.rotation.set(rnd(-.45,.45),rnd(0,6),rnd(-.45,.45));const s=rnd(.6,1.5);d.scale.set(s,s*rnd(.8,1.5),s);d.updateMatrix();im.setMatrixAt(n,d.matrix);im.setColorAt(n,c);n++;}}
+   im.instanceColor.needsUpdate=true;rig.add(im);}
+  {const st=new THREE.InstancedMesh(new THREE.DodecahedronGeometry(.12,0),new THREE.MeshStandardMaterial({color:'#8d8676',roughness:.95,flatShading:true}),60);const d=new THREE.Object3D();
+   for(let i=0;i<60;i++){const a=Math.random()*Math.PI*2,r=rnd(8.5,20);d.position.set(Math.cos(a)*r,.02,Math.sin(a)*r);d.rotation.set(rnd(0,3),rnd(0,3),0);const s=rnd(.4,1.6);d.scale.set(s,s*.6,s);d.updateMatrix();st.setMatrixAt(i,d.matrix);}
+   st.castShadow=true;st.receiveShadow=true;rig.add(st);}
+
+  /* borehole, pump cabinet, RTU on solar pole */
+  const WX=-6.6;
+  mesh(new THREE.CylinderGeometry(.45,.52,.3,24),new THREE.MeshStandardMaterial({map:concreteTex,roughness:.9}),V(WX,.22,0));
+  mesh(new THREE.CylinderGeometry(.13,.13,.75,16),M.steel,V(WX,.7,0));
+  mesh(new THREE.CylinderGeometry(.2,.2,.08,16),M.dark,V(WX,1.06,0));
+  pipe([V(WX,1.06,0),V(WX,4.55,0),V(-3.65,4.55,0),V(-3.65,4.05,0)],.06,M.steel);
+  seg(V(-5.1,.14,0),V(-5.1,4.5,0),.04,M.dark);
+  const pumpCab=mesh(new THREE.BoxGeometry(.5,.72,.32),M.cabinet,V(-5.75,.54,1.05));
+  const pumpLedMat=new THREE.MeshStandardMaterial({color:'#111',emissive:new THREE.Color('#2c8a57'),emissiveIntensity:0});
+  mesh(new THREE.SphereGeometry(.035,12,8),pumpLedMat,V(-5.75,.72,1.22));
+  seg(V(-6.95,.14,-1.5),V(-6.95,3.3,-1.5),.05,M.dark);
+  {const p=mesh(new THREE.BoxGeometry(1.25,.04,.85),M.panel,V(-6.95,3.35,-1.5));p.rotation.x=-.6;}
+  mesh(new THREE.BoxGeometry(.42,.52,.24),M.cabinet,V(-6.95,1.5,-1.33));
+  seg(V(-6.8,1.76,-1.33),V(-6.8,2.5,-1.33),.012,M.dark);
+  const rtuLedMat=new THREE.MeshStandardMaterial({color:'#111',emissive:new THREE.Color('#2c8a57'),emissiveIntensity:2});
+  mesh(new THREE.SphereGeometry(.03,12,8),rtuLedMat,V(-6.95,1.62,-1.2));
+
+  /* tank */
+  const TX=-3.2,TR=1.3,TB=1.27,TH=2.5;
+  mesh(new THREE.BoxGeometry(3,.1,3),M.dark,V(TX,1.2,0));
+  [[-1.35,-1.35],[1.35,-1.35],[-1.35,1.35],[1.35,1.35]].forEach(([dx,dz])=>mesh(new THREE.BoxGeometry(.12,1.06,.12),M.dark,V(TX+dx,.67,dz)));
+  [-1.35,1.35].forEach(dz=>mesh(new THREE.BoxGeometry(2.9,.06,.06),M.dark,V(TX,.55,dz)));
+  [-1.35,1.35].forEach(dx=>mesh(new THREE.BoxGeometry(.06,.06,2.9),M.dark,V(TX+dx,.55,0)));
+  const shell=new THREE.Mesh(new THREE.CylinderGeometry(TR,TR,2.6,64,1,true),M.shell);shell.position.set(TX,2.55,0);shell.renderOrder=3;rig.add(shell);
+  mesh(new THREE.CylinderGeometry(TR,TR,.04,64),M.galv,V(TX,1.25,0));
+  [1.3,2.57,3.83].forEach(y=>{const t=mesh(new THREE.TorusGeometry(TR+.012,.03,8,72),M.band,V(TX,y,0));t.rotation.x=Math.PI/2;});
+  for(let i=0;i<6;i++){const a=i/6*Math.PI*2+.26;mesh(new THREE.BoxGeometry(.03,2.6,.03),M.band,V(TX+Math.cos(a)*(TR+.01),2.55,Math.sin(a)*(TR+.01)));}
+  mesh(new THREE.ConeGeometry(TR+.08,.48,64),M.paint,V(TX,4.09,0));
+  const beaconMat=new THREE.MeshStandardMaterial({color:'#111',emissive:new THREE.Color('#5bd39d'),emissiveIntensity:2.4,roughness:.3});
+  mesh(new THREE.SphereGeometry(.09,20,14),beaconMat,V(TX+.35,4.42,.2));
+  mesh(new THREE.CylinderGeometry(.05,.07,.12,16),M.dark,V(TX+.35,4.32,.2));
+  const beaconLight=new THREE.PointLight('#5bd39d',1.2,5,2);beaconLight.position.set(TX+.35,4.55,.2);rig.add(beaconLight);
+  const alarmLight=new THREE.PointLight('#ff3b2a',0,9,2);alarmLight.position.set(TX+.8,2.5,2);rig.add(alarmLight);
+  const trAlarmLight=new THREE.PointLight('#ff3b2a',0,7,2);trAlarmLight.position.set(3,1.6,1.6);rig.add(trAlarmLight);
+  [-.22,.22].forEach(dz=>mesh(new THREE.CylinderGeometry(.025,.025,2.8,8),M.steel,V(TX-TR-.18,2.6,dz)));
+  for(let y=1.4;y<3.9;y+=.3){const r=mesh(new THREE.CylinderGeometry(.018,.018,.44,8),M.steel,V(TX-TR-.18,y,0));r.rotation.x=Math.PI/2;}
+  const tankBody=new THREE.Mesh(new THREE.CylinderGeometry(TR-.05,TR-.05,1,56,1,true),M.waterBody);tankBody.position.x=TX;tankBody.renderOrder=1;rig.add(tankBody);
+  const tankTopGeo=new THREE.RingGeometry(.001,TR-.05,72,16),tankTopBase=Float32Array.from(tankTopGeo.attributes.position.array);
+  const tankTop=new THREE.Mesh(tankTopGeo,M.waterSurf);tankTop.rotation.x=-Math.PI/2;tankTop.position.x=TX;tankTop.renderOrder=2;rig.add(tankTop);
+  const heaterMat=new THREE.MeshStandardMaterial({color:'#5b4a40',metalness:.6,roughness:.4,emissive:new THREE.Color('#ff6a1a'),emissiveIntensity:0});
+  {const h=mesh(new THREE.TorusGeometry(.75,.03,8,48),heaterMat,V(TX,1.38,0));h.rotation.x=Math.PI/2;}
+  const inStreamMat=new THREE.MeshStandardMaterial({color:'#bfe9f6',transparent:true,opacity:.7,roughness:.1,depthWrite:false});
+  const inStream=new THREE.Mesh(new THREE.CylinderGeometry(.03,.025,1,10,1,true),inStreamMat);inStream.renderOrder=4;rig.add(inStream);
+  const scaleTex=canvasTex(128,1024,(g,w,h)=>{g.strokeStyle='rgba(255,255,255,.9)';g.fillStyle='rgba(255,255,255,.95)';g.font='600 30px "IBM Plex Mono", monospace';g.textBaseline='middle';
+    for(let i=0;i<=20;i++){const y=h-8-(h-16)*i/20,major=i%5===0;g.lineWidth=major?5:3;g.beginPath();g.moveTo(0,y);g.lineTo(major?46:24,y);g.stroke();if(major)g.fillText(i*5+'',54,y);}});
+  {const th=-.55,g=new THREE.Mesh(new THREE.PlaneGeometry(.32,TH),new THREE.MeshBasicMaterial({map:scaleTex,transparent:true,depthWrite:false,toneMapped:false}));
+   g.position.set(TX+(TR+.02)*Math.sin(th),TB+TH/2,(TR+.02)*Math.cos(th));g.rotation.y=th;g.renderOrder=4;rig.add(g);}
+  const thermo=new THREE.Group();{const th=.48;thermo.position.set(TX+(TR+.05)*Math.sin(th),2.55,(TR+.05)*Math.cos(th));thermo.rotation.y=th;rig.add(thermo);}
+  mesh(new THREE.BoxGeometry(.3,1.95,.05),M.dark,V(0,0,0),thermo);
+  const TEMPY=(t,h)=>h*(0.5-(((t+35)/80)*1.44-0.62)/1.95);
+  const thermoTex=canvasTex(128,1024,(g,w,h)=>{g.font='500 26px "IBM Plex Mono", monospace';g.fillStyle='#e8eef0';g.strokeStyle='#e8eef0';g.textBaseline='middle';
+    for(let t=-30;t<=40;t+=5){const y=TEMPY(t,h);g.lineWidth=t%10===0?4:2;g.beginPath();g.moveTo(80,y);g.lineTo(t%10===0?108:96,y);g.stroke();if(t%10===0)g.fillText((t>0?'+':'')+t,2,y);}});
+  {const p=new THREE.Mesh(new THREE.PlaneGeometry(.28,1.95),new THREE.MeshBasicMaterial({map:thermoTex,transparent:true,toneMapped:false}));p.position.set(-.02,0,.027);thermo.add(p);}
+  mesh(new THREE.CylinderGeometry(.038,.038,1.5,16),M.glass,V(.07,.07,.07),thermo).renderOrder=4;
+  const thLiqMat=new THREE.MeshStandardMaterial({color:'#e04a35',emissive:new THREE.Color('#e04a35'),emissiveIntensity:.6,roughness:.3});
+  const thLiq=new THREE.Mesh(new THREE.CylinderGeometry(.022,.022,1,12),thLiqMat);thermo.add(thLiq);thLiq.position.set(.07,0,.07);
+  mesh(new THREE.SphereGeometry(.07,18,14),thLiqMat,V(.07,-.72,.07),thermo);
+  const tempToY=t=>((Math.max(-35,Math.min(45,t))+35)/80)*1.44-.62;
+
+  /* outlet line, XV-101, FT-101 */
+  pipe([V(TX+TR-.02,1.45,0),V(.42,1.45,0),V(.42,1.12,0)],.065,M.steel);
+  {const f=mesh(new THREE.TorusGeometry(.09,.03,8,24),M.dark,V(TX+TR+.02,1.45,0));f.rotation.y=Math.PI/2;}
+  mesh(new THREE.BoxGeometry(.3,.24,.24),M.dark,V(-1.2,1.45,0));
+  mesh(new THREE.CylinderGeometry(.03,.03,.16,10),M.steel,V(-1.2,1.64,0));
+  const actuator=mesh(new THREE.BoxGeometry(.3,.24,.24),M.yellow,V(-1.2,1.84,0));
+  const indicator=mesh(new THREE.BoxGeometry(.22,.025,.05),M.dark,V(-1.2,1.975,0));
+  mesh(new THREE.CylinderGeometry(.11,.11,.32,20),M.paint,V(-.3,1.45,0)).rotation.z=Math.PI/2;
+  const ftDispMat=new THREE.MeshStandardMaterial({color:'#0b1a12',emissive:new THREE.Color('#3fd18a'),emissiveIntensity:.2});
+  mesh(new THREE.BoxGeometry(.2,.14,.16),M.cabinet,V(-.3,1.64,0));
+  mesh(new THREE.BoxGeometry(.14,.08,.01),ftDispMat,V(-.3,1.65,.082));
+  mesh(new THREE.CylinderGeometry(.08,.065,.12,16),M.steel,V(.42,1.08,0));
+
+  /* trough */
+  const TRX=3.05,TRL=5.9,TRW=.8,TRB=.445,TRH=.43;
+  mesh(new THREE.BoxGeometry(TRL+.08,.05,TRW+.08),M.galv,V(TRX,.42,0));
+  [-1,1].forEach(s=>{mesh(new THREE.BoxGeometry(TRL+.08,.5,.04),M.galv,V(TRX,.665,s*(TRW/2+.02)));const r=mesh(new THREE.CylinderGeometry(.03,.03,TRL+.08,10),M.galv,V(TRX,.92,s*(TRW/2+.02)));r.rotation.z=Math.PI/2;});
+  [-1,1].forEach(s=>mesh(new THREE.BoxGeometry(.04,.5,TRW+.08),M.galv,V(TRX+s*(TRL/2+.02),.665,0)));
+  [.5,3.05,5.6].forEach(x=>{[-1,1].forEach(s=>mesh(new THREE.BoxGeometry(.06,.34,.06),M.dark,V(x,.27,s*.36)));mesh(new THREE.BoxGeometry(.06,.06,.8),M.dark,V(x,.2,0));});
+  const troughBody=new THREE.Mesh(new THREE.BoxGeometry(TRL-.02,1,TRW-.02),M.troughBody);troughBody.position.x=TRX;troughBody.renderOrder=1;rig.add(troughBody);
+  const trGeo=new THREE.PlaneGeometry(TRL-.02,TRW-.02,96,12),trBase=Float32Array.from(trGeo.attributes.position.array);
+  const troughTop=new THREE.Mesh(trGeo,M.troughSurf);troughTop.rotation.x=-Math.PI/2;troughTop.position.x=TRX;troughTop.renderOrder=2;rig.add(troughTop);
+  const SPOUT=V(.42,1.04,0);
+  const streamTex=canvasTex(64,256,(g,w,h)=>{g.fillStyle='rgba(200,240,255,.55)';g.fillRect(0,0,w,h);for(let i=0;i<40;i++){g.fillStyle='rgba(255,255,255,'+rnd(.3,.9)+')';g.fillRect(rnd(0,w),rnd(0,h),rnd(2,6),rnd(10,40));}});
+  streamTex.wrapS=streamTex.wrapT=THREE.RepeatWrapping;streamTex.repeat.set(2,1.5);
+  const streamMat=new THREE.MeshStandardMaterial({map:streamTex,color:'#bfe9f6',transparent:true,opacity:.8,roughness:.1,metalness:.1,depthWrite:false});
+  const stream=new THREE.Mesh(new THREE.CylinderGeometry(1,.75,1,14,1,true),streamMat);stream.renderOrder=5;rig.add(stream);
+  const PN=180,pGeo=new THREE.BufferGeometry(),pPos=new Float32Array(PN*3),pVel=new Float32Array(PN*3);
+  pGeo.setAttribute('position',new THREE.BufferAttribute(pPos,3));
+  const particles=new THREE.Points(pGeo,new THREE.PointsMaterial({color:'#dff6ff',size:.035,transparent:true,opacity:.85,depthWrite:false}));rig.add(particles);
+  function respawn(i,y){pPos[i*3]=SPOUT.x+rnd(-.05,.05);pPos[i*3+1]=y+.01;pPos[i*3+2]=rnd(-.05,.05);const a=Math.random()*Math.PI*2,s=rnd(.3,1.1);pVel[i*3]=Math.cos(a)*s;pVel[i*3+1]=rnd(.6,1.6);pVel[i*3+2]=Math.sin(a)*s*.7;}
+  for(let i=0;i<PN;i++){respawn(i,.6);pPos[i*3+1]=-5;}
+
+  /* sheep */
+  const sheep=[];
+  function makeSheep(x,z,rotY,phase){
+    const g=new THREE.Group();g.position.set(x,.14,z);g.rotation.y=rotY;rig.add(g);
+    const body=new THREE.Group();g.add(body);
+    [[0,.56,0,.27],[0,.58,.2,.25],[0,.58,-.18,.24],[.12,.52,.04,.2],[-.12,.52,.04,.2],[0,.68,.02,.22]].forEach(([a,b,c,r])=>mesh(new THREE.IcosahedronGeometry(r,1),M.wool,V(a,b,c),body));
+    [[.1,.16],[-.1,.16],[.1,-.16],[-.1,-.16]].forEach(([a,c])=>mesh(new THREE.CylinderGeometry(.035,.03,.4,8),M.head,V(a,.2,c),g));
+    const pivot=new THREE.Group();pivot.position.set(0,.64,-.32);g.add(pivot);
+    mesh(new THREE.IcosahedronGeometry(.11,1),M.wool,V(0,.06,-.02),pivot);
+    mesh(new THREE.BoxGeometry(.21,.23,.38),M.head,V(0,-.04,-.19),pivot);
+    [-1,1].forEach(s=>{const e=mesh(new THREE.BoxGeometry(.14,.04,.07),M.head,V(s*.15,.04,-.06),pivot);e.rotation.z=s*-.4;});
+    mesh(new THREE.IcosahedronGeometry(.1,1),M.wool,V(0,.5,.4),g);
+    sheep.push({g,body,pivot,phase,cur:-.1,hx:x-Math.sin(rotY)*.7});
+  }
+  makeSheep(1.55,1.12,.55,0);makeSheep(3.1,1.18,-.35,1.7);makeSheep(4.6,1.1,.45,3.3);makeSheep(4.2,-1.3,Math.PI-.5,2.4);
+
+  /* camera */
+  const controls=new THREE.OrbitControls(camera,renderer.domElement);
+  controls.enableDamping=true;controls.dampingFactor=.07;controls.minDistance=3.5;controls.maxDistance=26;
+  controls.maxPolarAngle=1.48;controls.enablePan=false;controls.enableZoom=false;controls.autoRotateSpeed=.6;
+  const CAMS={overview:{p:V(7.4,5.2,11.2),t:V(-.9,1.6,0)},tank:{p:V(-.4,3.4,5.4),t:V(TX,2.4,0)},trough:{p:V(5.6,2.1,4.2),t:V(2.6,.65,0)},pump:{p:V(-3.4,2.6,5.6),t:V(-6,1.4,-.3)}};
+  let tween=null;
+  function flyTo(n,dur){const c=CAMS[n];tween={p0:camera.position.clone(),t0:controls.target.clone(),p1:c.p.clone(),t1:c.t.clone(),s:performance.now(),d:reduced?1:(dur||1400)};}
+  camera.position.copy(reduced?CAMS.overview.p:V(18,11,24));controls.target.copy(CAMS.overview.t);flyTo('overview',2600);
+  let userActive=false;
+  controls.addEventListener('start',()=>{userActive=true;tween=null;});controls.addEventListener('end',()=>{userActive=false;});
+  document.querySelectorAll('[data-cam]').forEach(b=>b.addEventListener('click',()=>{const n=b.dataset.cam;document.querySelectorAll('[data-cam]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));controls.autoRotate=n==='orbit';flyTo(n==='orbit'?'overview':n);}));
+  function zoom(f){tween=null;const d=new THREE.Vector3().subVectors(camera.position,controls.target);const L=clamp(d.length()*f,controls.minDistance,controls.maxDistance);camera.position.copy(controls.target).add(d.setLength(L));}
+  $('zIn').onclick=()=>zoom(.8);$('zOut').onclick=()=>zoom(1.25);
+  stage.addEventListener('wheel',e=>{if(e.ctrlKey||e.metaKey){e.preventDefault();zoom(e.deltaY>0?1.1:.9);}},{passive:false});
+  let px=0,py=0;
+  stage.addEventListener('pointermove',e=>{const r=stage.getBoundingClientRect();px=(e.clientX-r.left)/r.width*2-1;py=(e.clientY-r.top)/r.height*2-1;});
+  stage.addEventListener('pointerleave',()=>{px=0;py=0;});
+  function resize(){const w=stage.clientWidth,h=stage.clientHeight;if(!w||!h)return;renderer.setSize(w,h,false);camera.aspect=w/h;camera.fov=camera.aspect<1.25?Math.min(72,38*1.25/camera.aspect*.85):38;camera.updateProjectionMatrix();}
+  new ResizeObserver(resize).observe(stage);resize();
+  let visible=true;new IntersectionObserver(es=>{visible=es[0].isIntersecting;},{threshold:0}).observe(stage);
+
+  /* sky follows site time */
+  const KEYS=[[0,'#070d1a','#16233a','#2a3346','#8fa6d6',.25,.22],[5,'#13203a','#4a5670','#c98b6a','#ffb27a',.6,.32],[7,'#1c3555','#7f93a3','#e6ad78','#ffd6a2',2.1,.55],[12,'#2e5f92','#9cc1da','#d9d6c2','#fff3e0',2.8,.7],[17,'#26507e','#8fa9bd','#e7b884','#ffd9a8',2.3,.6],[19.5,'#1b2b4d','#6b6f86','#f08a5a','#ff9a62',1.1,.42],[21.5,'#0a1222','#1d2840','#3a3a52','#9ab0e0',.3,.25],[24,'#070d1a','#16233a','#2a3346','#8fa6d6',.25,.22]]
+    .map(k=>[k[0],new THREE.Color(k[1]),new THREE.Color(k[2]),new THREE.Color(k[3]),new THREE.Color(k[4]),k[5],k[6]]);
+  function updateSky(ms){const d=new Date(ms),hr=d.getHours()+d.getMinutes()/60;let i=0;while(i<KEYS.length-2&&KEYS[i+1][0]<=hr)i++;const a=KEYS[i],b=KEYS[i+1],k=(hr-a[0])/(b[0]-a[0]);
+    skyU.top.value.copy(a[1]).lerp(b[1],k);skyU.mid.value.copy(a[2]).lerp(b[2],k);skyU.bot.value.copy(a[3]).lerp(b[3],k);
+    sun.color.copy(a[4]).lerp(b[4],k);sun.intensity=a[5]+(b[5]-a[5])*k;hemi.intensity=a[6]+(b[6]-a[6])*k;
+    const ang=(hr-6)/12*Math.PI;sun.position.set(-Math.cos(ang)*12,Math.max(3,Math.sin(ang)*13),7);
+    scene.fog.color.copy(skyU.bot.value).lerp(skyU.mid.value,.4);renderer.toneMappingExposure=.82+hemi.intensity*.22;}
+
+  /* callout tags */
+  const tags=[
+    {el:$('g3Tank'),pos:V(TX+TR+.15,3.75,0)},
+    {el:$('g3Temp'),pos:V(.2,-.55,.1),obj:thermo},
+    {el:$('g3Valve'),pos:V(-1.2,2.05,0)},
+    {el:$('g3Flow'),pos:V(-.3,1.75,0)},
+    {el:$('g3Trough'),pos:V(TRX+1.6,1.05,-.3)},
+    {el:$('g3Pump'),pos:V(-5.75,.95,1.05)}
+  ];
+  const tmpV=new THREE.Vector3();
+  const heroTop=stage.querySelector('.hero-top');
+  function placeTags(){const w=stage.clientWidth,h=stage.clientHeight,placed=[],topBar=heroTop.offsetTop+heroTop.offsetHeight+6;
+    tags.forEach(t=>{tmpV.copy(t.pos);(t.obj||rig).localToWorld(tmpV);tmpV.project(camera);t.ax=(tmpV.x*.5+.5)*w;t.ay=(-tmpV.y*.5+.5)*h;t.inFront=tmpV.z<1;
+      if(!t.tw||t.measureAt!==t.el.lastChild.textContent){t.tw=t.el.offsetWidth||150;t.th=t.el.offsetHeight||40;t.measureAt=t.el.lastChild.textContent;}});
+    [...tags].sort((a,b)=>b.ay-a.ay).forEach(t=>{
+      let lead=24,top=t.ay-lead-t.th;
+      for(let k=0;k<6;k++){const hit=placed.find(p=>t.ax<p.x+p.w+6&&t.ax+t.tw+6>p.x&&top<p.y+p.h+4&&top+t.th+4>p.y);if(!hit)break;top=hit.y-t.th-6;lead=t.ay-top-t.th;}
+      const vis=t.el.offsetParent!==null&&t.inFront&&t.ax>8&&t.ax<w-90&&top>topBar&&t.ay<h-60;
+      t.el.classList.toggle('off',!vis);
+      if(vis)placed.push({x:t.ax,y:top,w:t.tw,h:t.th});
+      t.el.style.setProperty('--lead',lead.toFixed(0)+'px');
+      t.el.style.transform='translate('+t.ax.toFixed(1)+'px,'+top.toFixed(1)+'px)';});}
+  function setTag(el,txt,a,extra){el.lastChild.textContent=txt;el.dataset.level=extra||(a?'p'+a.p:'');}
+  window.__upd3D=function(){if(!T)return;const st=staleSec()>3;
+    stage.classList.toggle('stale',st);
+    const lA=topAlarmFor(['TANK_LL','TANK_L','LT101']),rA=topAlarmFor(['TR_LL','TR_L']),tA=topAlarmFor(['FROZEN','FREEZE']),vA=topAlarmFor(['XV_DISC']);
+    setTag($('g3Tank'),T.tank.level_pct==null?'BAD':fmt(T.tank.level_pct,1)+'% · '+fmt(T.tank.volume_l)+' л',lA);
+    setTag($('g3Temp'),fmt(T.water_temp_c,1)+' °C · халаагч '+(T.heater.on?'асаалттай':'унтраастай'),tA,T.frozen?'ice':'');
+    setTag($('g3Valve'),'Байрлал '+T.valve.pos_pct+'% · тушаал '+T.valve.cmd_pct+'%',vA);
+    setTag($('g3Flow'),fmt(T.flow_lpm,1)+' л/мин',null);
+    setTag($('g3Trough'),fmt(T.trough.level_pct,1)+'% · '+fmt(T.trough.volume_l)+' л',rA);
+    setTag($('g3Pump'),(T.pump.running?'АЖИЛЛАЖ · '+fmt(T.pump.current_a,1)+' A':'ЗОГССОН')+' · '+(T.pump.auto?'автомат':'гараар'),null);
+    $('heroState').textContent=st?'RTU-01 мэдээлэл илгээхгүй · сүүлд мэдэгдсэн төлөв':'RTU-01-ээс шууд · '+hhmm(simNow());
+  };
+
+  /* per-frame update */
+  const tmpC=new THREE.Color(),TC0=new THREE.Color('#3f8fe0'),TC1=new THREE.Color('#f0b03a'),TC2=new THREE.Color('#e5402c');
+  const disp={tank:-1,trough:-1};let iceMix=0,lastT=performance.now(),t=0,skyT=0;
+  function frame(now){
+    requestAnimationFrame(frame);
+    const dt=Math.min(.05,(now-lastT)/1000);lastT=now;t+=dt;
+    if(!visible||document.hidden)return;
+    if(T){
+      const live=staleSec()<=3;
+      const tp=T.tank.level_pct==null?Math.max(0,disp.tank):T.tank.level_pct/100,bp=T.trough.level_pct/100;
+      if(disp.tank<0){disp.tank=tp;disp.trough=bp;}
+      disp.tank+=(tp-disp.tank)*Math.min(1,dt*3);disp.trough+=(bp-disp.trough)*Math.min(1,dt*3);
+      iceMix+=((T.frozen?1:0)-iceMix)*Math.min(1,dt*1.5);const calm=1-iceMix*.95;
+      const flowing=live&&T.flow_lpm>.2,pumping=live&&T.pump.running,fv=flowing?T.flow_lpm/40:0;
+      skyT+=dt;if(skyT>.5){skyT=0;updateSky(simNow());}
+      // tank water
+      const th=Math.max(.001,disp.tank*TH);tankBody.visible=tankTop.visible=disp.tank>.002;
+      tankBody.scale.y=th;tankBody.position.y=TB+th/2;tankTop.position.y=TB+th;
+      const pa=tankTopGeo.attributes.position.array,amp=(.012+fv*.01+(pumping?.025:0))*calm;
+      for(let i=0;i<pa.length;i+=3){const x=tankTopBase[i],y=tankTopBase[i+1],r=Math.hypot(x,y);let z=Math.sin(x*3.1+t*1.6)*Math.cos(y*2.7+t*1.3)*amp+Math.sin(r*7-t*3)*amp*.6;
+        if(pumping){const d=Math.hypot(x+.45,y);z+=Math.sin(d*16-t*10)*.02*Math.exp(-d*1.8)*calm;}pa[i+2]=z;}
+      tankTopGeo.attributes.position.needsUpdate=true;tankTopGeo.computeVertexNormals();
+      const lA=topAlarmFor(['TANK_LL','TANK_L','LT101']),pulse=.5+.5*Math.sin(t*6);
+      const redK=lA&&lA.p===1?.35+.35*pulse:0,ambK=lA&&lA.p>1?.25:0;
+      tmpC.copy(WB.body).lerp(ICE,iceMix*.8);M.waterBody.color.copy(tmpC).lerp(RED,redK*.5);M.waterBody.emissive.copy(RED).multiplyScalar(redK*.55);
+      tmpC.copy(WB.surf).lerp(ICE,iceMix);M.waterSurf.color.copy(tmpC).lerp(RED,redK*.4);M.waterSurf.emissive.copy(RED).multiplyScalar(redK*.4);M.waterSurf.roughness=.04+iceMix*.5;
+      M.band.emissive.copy(redK?RED:AMBER).multiplyScalar(redK?.6*pulse:ambK);
+      alarmLight.intensity=redK?3.2*pulse:0;
+      M.waterBody.opacity=T.tank.quality==='good'?.8:.35;
+      // inlet stream
+      inStream.visible=pumping&&disp.tank<.985;if(inStream.visible){const top=4.05,bot=TB+th,len=top-bot;inStream.scale.set(1,len,1);inStream.position.set(-3.65,bot+len/2,0);inStreamMat.opacity=.55+.25*Math.abs(Math.sin(t*9));}
+      heaterMat.emissiveIntensity=T.heater.on?1.6+Math.sin(t*3)*.3:0;
+      // beacon = worst active alarm overall
+      let worst=0;alarms.forEach(a=>{if(a.active&&(!worst||a.p<worst))worst=a.p;});
+      const bc=!live?'#f1b23b':worst===1?'#ff3b2a':worst===2?'#f08a3a':worst===3?'#f1b23b':'#5bd39d';
+      beaconMat.emissive.set(bc);beaconLight.color.set(bc);
+      const bk=(worst===1||!live)?(pulse>.5?3.4:.3):2.2+Math.sin(t*2)*.4;beaconMat.emissiveIntensity=bk;beaconLight.intensity=bk*.55;
+      rtuLedMat.emissive.set(live?'#3fd18a':'#ff3b2a');rtuLedMat.emissiveIntensity=live?(Math.sin(t*4)>0?2.4:.6):(pulse>.5?2.4:.2);
+      pumpLedMat.emissiveIntensity=pumping?2.4:0;
+      // thermometer
+      const ty=tempToY(T.water_temp_c),base=-.68,len=Math.max(.02,ty-base);thLiq.scale.y=len;thLiq.position.y=base+len/2;
+      const k=clamp((T.water_temp_c+20)/50,0,1);k<.5?tmpC.copy(TC0).lerp(TC1,k*2):tmpC.copy(TC1).lerp(TC2,(k-.5)*2);thLiqMat.color.copy(tmpC);thLiqMat.emissive.copy(tmpC);
+      // valve + meter
+      indicator.rotation.y+=((T.valve.pos_pct/100)*Math.PI/2-indicator.rotation.y)*Math.min(1,dt*5);
+      const vA=topAlarmFor(['XV_DISC']);M.yellow.emissive=M.yellow.emissive||new THREE.Color();M.yellow.emissive.copy(RED).multiplyScalar(vA?.5*pulse:0);
+      ftDispMat.emissiveIntensity=live?(flowing?1.4:.35):.05;
+      // trough
+      const bh=Math.max(.001,disp.trough*TRH);troughBody.visible=troughTop.visible=disp.trough>.004;
+      troughBody.scale.y=bh;troughBody.position.y=TRB+bh/2;troughTop.position.y=TRB+bh;const surfY=TRB+bh;
+      const ta=trGeo.attributes.position.array,sx=SPOUT.x-TRX,herdOn=live&&!T.frozen&&T.herd_draw_lpm>.3;
+      for(let i=0;i<ta.length;i+=3){const x=trBase[i],y=trBase[i+1];let z=(Math.sin(x*2.3+t*1.4)*.006+Math.sin(x*5.1-y*4+t*2.2)*.004)*calm;
+        const d=Math.hypot(x-sx,y);z+=Math.sin(d*14-t*9)*.024*fv*Math.exp(-d*.9)*calm;
+        if(herdOn)for(let s=0;s<3;s++){const dd=Math.hypot(x-(sheep[s].hx-TRX),y-.3);z+=Math.sin(dd*20-t*7+s)*.008*Math.exp(-dd*4);}
+        ta[i+2]=z;}
+      trGeo.attributes.position.needsUpdate=true;trGeo.computeVertexNormals();
+      const rA=topAlarmFor(['TR_LL','TR_L']),rRed=rA&&rA.p===1?.35+.35*pulse:0;
+      tmpC.copy(WB.ts).lerp(ICE,iceMix);M.troughSurf.color.copy(tmpC).lerp(RED,rRed*.4);M.troughSurf.emissive.copy(RED).multiplyScalar(rRed*.35);M.troughSurf.roughness=.04+iceMix*.5;
+      tmpC.copy(WB.tb).lerp(ICE,iceMix*.8);M.troughBody.color.copy(tmpC);M.troughBody.emissive.copy(RED).multiplyScalar(rRed*.4);
+      trAlarmLight.intensity=rRed?2.6*pulse:0;
+      // stream + splash
+      stream.visible=fv>.01;
+      if(stream.visible){const top=SPOUT.y,bot=disp.trough>.004?surfY:.45,L=top-bot,r=.012+fv*.03;stream.scale.set(r,L,r);stream.position.set(SPOUT.x,bot+L/2,0);streamTex.offset.y+=dt*2.6;streamMat.opacity=.5+fv*.4;}
+      particles.visible=fv>.01;
+      if(particles.visible){const sy=disp.trough>.004?surfY:.45;for(let i=0;i<PN;i++){const j=i*3;pVel[j+1]-=9.8*dt;pPos[j]+=pVel[j]*dt*.25;pPos[j+1]+=pVel[j+1]*dt*.25;pPos[j+2]+=pVel[j+2]*dt*.25;
+        if(pPos[j+1]<sy-.02){if(Math.random()<fv*1.2)respawn(i,sy);else pPos[j+1]=-5;}}pGeo.attributes.position.needsUpdate=true;particles.material.size=.025+fv*.02;}
+      // sheep
+      sheep.forEach((s,i)=>{const drinking=herdOn&&i<3,target=drinking?-.95+Math.sin(t*3.2+s.phase)*.1:(-.15+Math.sin(t*.7+s.phase)*.25);
+        s.cur+=(target-s.cur)*Math.min(1,dt*3);s.pivot.rotation.x=s.cur;s.body.scale.y=1+Math.sin(t*2+s.phase)*.015;});
+    }
+    if(tween){const k=Math.min(1,(performance.now()-tween.s)/tween.d),e=1-Math.pow(1-k,3);camera.position.lerpVectors(tween.p0,tween.p1,e);controls.target.lerpVectors(tween.t0,tween.t1,e);if(k>=1)tween=null;}
+    controls.update();
+    if(!reduced){const tr=userActive?0:px*.03,tx=userActive?0:py*.01;rig.rotation.y+=(tr-rig.rotation.y)*Math.min(1,dt*2.5);rig.rotation.x+=(tx-rig.rotation.x)*Math.min(1,dt*2.5);}
+    rig.updateMatrixWorld();renderer.render(scene,camera);placeTags();
+    if(!stage.classList.contains('ready'))stage.classList.add('ready');
+  }
+  if(T)updateSky(simNow());
+  window.__upd3D();
+  requestAnimationFrame(frame);
+}
+
+/* ---------- boot: backfill 24 h of history, then go live ---------- */
+const nowReal=Date.now();
+while(ctrl.t<nowReal){simStep(10);if(ctrl.t>nowReal-26*3600e3&&ctrl.t-lastHistT>=60000)pushHist(snapshot());}
+while(ctrlEvents.length&&ctrlEvents[0].t<nowReal-12*3600e3)ctrlEvents.shift();
+flushCtrlEvents();
+addLog(ctrl.t,'System','Самбар RTU-01-д холбогдлоо (симуляц)');
+T=snapshot();lastRx=performance.now();evalAlarms();
+Source.onTelemetry(s=>{T=s;lastRx=performance.now();pushHist(s);flushCtrlEvents();evalAlarms();refresh();});
+setInterval(()=>{if(document.hidden)return;if(staleSec()>3){flushCtrlEvents();evalAlarms();refresh();}},1000);
+new ResizeObserver(()=>drawAll()).observe($('trend'));
+refresh();
+Source.start();
+requestAnimationFrame(animate);
+try{init3D();}catch(e){console.error(e);$('heroMsg').textContent='3D харагдац эхэлсэнгүй. Доорх процессын схем ижил шууд өгөгдлийг харуулна.';$('heroMsg').hidden=false;}
+})();
+</script>

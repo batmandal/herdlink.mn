@@ -28,6 +28,8 @@ export const MODULES = {
   water: { name: 'Усны сав' },
   fence: { name: 'Цахилгаан хашаа' },
   feed: { name: 'Өвс тэжээл' },
+  gps: { name: 'Малын байршил' },
+  camera: { name: 'Камер' },
 } as const;
 export type ModuleId = keyof typeof MODULES;
 // no store yet: a new farm starts with these on
@@ -131,6 +133,11 @@ export type Overview = {
   alerts: Alert[]; animals: number; modules: ModuleId[]; members: Member[];
 };
 export type Animal = { id: string; tag: string; species: string; sex: string; birthYear: number | null; name: string | null; note: string | null; createdAt: number };
+/** full registry record, for the registry module */
+export type RegistryAnimal = Animal & { breed: string | null; color: string | null; eid: string | null; birthDate: number | null; damId: string | null; sireId: string | null };
+export type GpsCollar = { id: string; serial: string; herd: string; battery: number; animalTag: string | null; fixes: [ts: number, lat: number, lng: number][] };
+export type Camera = { id: number; name: string; scene: string; online: boolean };
+export type CameraEvent = { id: string; cameraId: number; ts: number; level: 'info' | 'warn' | 'alarm'; text: string; confidence: number };
 export type Command = { id: string; kind: CommandKind; status: 'queued' | 'sent' | 'done' | 'failed'; createdAt: number };
 export type LiveMsg =
   | { t: 'state'; state: Overview['state']; gatewaySeen: number | null }

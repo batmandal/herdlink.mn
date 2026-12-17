@@ -1,0 +1,354 @@
+<!DOCTYPE html>
+<html lang="mn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>HerdLink — Дрон</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@500&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#F2EDE5;--surface:#FBF8F3;--surface2:#F5F0E8;--surface3:#E9E1D4;--ink:#2A231C;--ink2:#4F4439;--ink3:#6E6152;--line:#E0D6C8;--line2:#CBBDA9;
+  --pri:#1F5A43;--on-pri:#FBF8F3;--pri-soft:#E3ECE4;--ok:#3A6E1F;--warn-ink:#8A4A00;--warn-bg:#FBEFD6;--warn-dot:#C77700;--danger-ink:#A8261B;--danger-bg:#FBE9E5;--danger-dot:#BF3324;
+  --route:#2F6FB5;--land:#E6E0CF;--field:#D7D0B5;--fence:#C9982F;--feed:#1B1F1C;--f-ui:"Golos Text",system-ui,-apple-system,"Segoe UI",sans-serif;--f-m:"IBM Plex Mono",ui-monospace,Menlo,monospace;
+  color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0E1726;--surface:#131E30;--surface2:#18243A;--surface3:#1F2C45;--ink:#F2F3F5;--ink2:#C3C8D2;--ink3:#A1A7B4;--line:rgba(255,255,255,.09);--line2:rgba(255,255,255,.17);
+  --pri:#E8ECF1;--on-pri:#0E1726;--pri-soft:rgba(232,236,241,.10);--ok:#5CC48A;--warn-ink:#F5C451;--warn-bg:#3B3320;--warn-dot:#F2B544;--danger-ink:#FF8A7E;--danger-bg:#3E2326;--danger-dot:#FF6B5E;--route:#6AA9FF;--land:#151A22;--field:#1C2330;--fence:#E2B654;--feed:#06080A;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0E1726;--surface:#131E30;--surface2:#18243A;--surface3:#1F2C45;--ink:#F2F3F5;--ink2:#C3C8D2;--ink3:#A1A7B4;--line:rgba(255,255,255,.09);--line2:rgba(255,255,255,.17);
+  --pri:#E8ECF1;--on-pri:#0E1726;--pri-soft:rgba(232,236,241,.10);--ok:#5CC48A;--warn-ink:#F5C451;--warn-bg:#3B3320;--warn-dot:#F2B544;--danger-ink:#FF8A7E;--danger-bg:#3E2326;--danger-dot:#FF6B5E;--route:#6AA9FF;--land:#151A22;--field:#1C2330;--fence:#E2B654;--feed:#06080A;color-scheme:dark}
+html{height:100%;scroll-padding-top:env(safe-area-inset-top,0px)}
+*,*::before,*::after{box-sizing:inherit}
+body{margin:0;min-height:100%;background:var(--bg);color:var(--ink);font:400 15px/1.45 var(--f-ui);-webkit-font-smoothing:antialiased}
+button,input,select{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+[hidden]{display:none!important}
+.mono{font-family:var(--f-m);font-variant-numeric:tabular-nums}
+svg.i{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;flex:none}
+#app{max-width:1440px;margin:0 auto;padding:14px 16px 28px;display:flex;flex-direction:column;gap:14px;position:relative}
+.pnav{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.pnav button{border:0;background:transparent;color:var(--ink3);font-size:15px;font-weight:600;padding:8px 12px;border-radius:10px;cursor:pointer}
+.pnav button[aria-current="true"]{color:var(--ink);background:var(--surface2)}
+.pnav .sp{flex:1}
+.pill{display:inline-flex;align-items:center;gap:8px;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:8px 12px;font-size:14px;color:var(--ink2);white-space:nowrap}
+.pill b{color:var(--ink);font-weight:600}
+.dot{width:9px;height:9px;border-radius:50%;background:var(--ok);flex:none}
+.dot.fly{background:var(--route);box-shadow:0 0 0 4px color-mix(in srgb,var(--route) 25%,transparent)}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:16px 18px;min-width:0}
+.card h2{margin:0;font-size:17px;font-weight:700}
+.card .sub{margin:2px 0 0;font-size:13.5px;color:var(--ink3)}
+.ch{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;margin-bottom:12px;flex-wrap:wrap}
+/* preflight */
+.pre{display:grid;grid-template-columns:repeat(5,1fr);gap:10px}
+.pc{display:flex;align-items:center;gap:10px;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:10px 12px;min-width:0}
+.pc .ic{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;flex:none;font-weight:800;font-size:14px;background:var(--pri-soft);color:var(--ok)}
+.pc.warn .ic{background:var(--warn-bg);color:var(--warn-ink)} .pc.bad .ic{background:var(--danger-bg);color:var(--danger-ink)}
+.pc small{display:block;font-size:12.5px;color:var(--ink3)} .pc b{font-size:15px;white-space:nowrap}
+.grid{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr) minmax(300px,.9fr);gap:14px;align-items:start}
+/* map */
+.map{position:relative;border-radius:14px;overflow:hidden;background:var(--land);touch-action:manipulation}
+.map svg{display:block;width:100%;height:auto;cursor:crosshair}
+.maptools{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px;font-size:13px;color:var(--ink2);align-items:center}
+.maptools i{display:inline-block;width:18px;height:3px;border-radius:2px;margin-right:4px;vertical-align:middle}
+@keyframes ping{from{r:6;opacity:.9}to{r:26;opacity:0}}
+.pingc{animation:ping 1.4s ease-out infinite}
+/* feed */
+.feed{position:relative;aspect-ratio:16/10;border-radius:14px;overflow:hidden;background:var(--feed)}
+.feed canvas{position:absolute;inset:0;width:100%;height:100%}
+.hud{position:absolute;inset:0;pointer-events:none;color:#EAF0EA;font:600 12px var(--f-m);text-shadow:0 1px 2px rgba(0,0,0,.8)}
+.hud .tl{position:absolute;left:10px;top:8px} .hud .tr{position:absolute;right:10px;top:8px;text-align:right} .hud .bl{position:absolute;left:10px;bottom:8px}
+.hud .cross{position:absolute;left:50%;top:50%;width:26px;height:26px;margin:-13px 0 0 -13px;border:1.5px solid rgba(255,255,255,.7);border-radius:50%}
+.hud .badge{display:inline-flex;align-items:center;gap:6px;background:rgba(10,12,14,.55);border-radius:6px;padding:3px 8px;font-family:var(--f-ui)}
+.hud .badge i{width:7px;height:7px;border-radius:50%;background:#FF5A50}
+.idle{position:absolute;inset:0;display:grid;place-items:center;color:#C9CED6;text-align:center;font-size:14px;background:rgba(8,10,12,.62)}
+.idle b{display:block;color:#fff;font-size:15px}
+.tele{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:12px}
+.tele div{background:var(--surface2);border-radius:12px;padding:8px 10px}
+.tele small{display:block;font-size:12px;color:var(--ink3)} .tele b{font-size:17px;font-variant-numeric:tabular-nums}
+.bat{height:6px;border-radius:3px;background:var(--surface3);margin-top:5px;overflow:hidden} .bat i{display:block;height:100%;background:var(--ok);transition:width .3s}
+.bat.low i{background:var(--warn-dot)}
+/* mission */
+.mis{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.mis button{display:flex;flex-direction:column;align-items:flex-start;gap:4px;text-align:left;border:1.5px solid var(--line);background:var(--surface);border-radius:14px;padding:10px 12px;cursor:pointer;min-height:84px}
+.mis button b{font-size:14.5px} .mis button small{font-size:12.5px;color:var(--ink3);line-height:1.3}
+.mis button svg{color:var(--ink2)}
+.mis button[aria-pressed="true"]{border-color:var(--pri);background:var(--pri-soft)}
+.prm{display:grid;grid-template-columns:90px 1fr 70px;gap:10px;align-items:center;padding:10px 0;border-top:1px solid var(--line);font-size:14.5px}
+.prm input{width:100%;accent-color:var(--pri)} .prm b{text-align:right;font-variant-numeric:tabular-nums}
+.est{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:6px 0 12px}
+.est div{background:var(--surface2);border-radius:12px;padding:8px 10px} .est small{display:block;font-size:12px;color:var(--ink3)} .est b{font-size:16px;font-variant-numeric:tabular-nums}
+.est .warn b{color:var(--warn-ink)}
+.btn{border:1px solid var(--line2);background:transparent;border-radius:12px;padding:12px 14px;font-weight:700;cursor:pointer;font-size:15px}
+.btn.pri{background:var(--pri);color:var(--on-pri);border-color:var(--pri)}
+.btn.danger{border-color:var(--danger-dot);color:var(--danger-ink)}
+.btn[disabled]{opacity:.5;cursor:not-allowed}
+.row{display:flex;gap:8px}
+.row .btn{flex:1}
+.hint{font-size:13px;color:var(--ink3);margin-top:8px}
+.seg{display:inline-flex;background:var(--surface2);border:1px solid var(--line);border-radius:10px;padding:3px}
+.seg button{border:0;background:transparent;color:var(--ink3);font-size:13px;font-weight:600;padding:5px 9px;border-radius:7px;cursor:pointer}
+.seg button[aria-pressed="true"]{background:var(--surface);color:var(--ink)}
+/* findings */
+.fd{display:flex;gap:10px;align-items:flex-start;width:100%;border:0;border-top:1px solid var(--line);background:transparent;text-align:left;padding:10px 2px;cursor:pointer}
+.fd:first-child{border-top:0}
+.fd .ic{width:26px;height:26px;border-radius:50%;flex:none;display:grid;place-items:center;font-weight:800;font-size:13px;background:var(--pri-soft);color:var(--ok)}
+.fd.alarm .ic{background:var(--danger-dot);color:#fff} .fd.warn .ic{background:var(--warn-bg);color:var(--warn-ink)} .fd.info .ic{background:var(--surface3);color:var(--ink2)}
+.fd b{display:block;font-size:14.5px} .fd small{color:var(--ink3);font-size:13px}
+.fd.alarm b{color:var(--danger-ink)}
+.empty{color:var(--ink3);font-size:14px;padding:6px 0}
+/* lists */
+.lst{display:flex;align-items:center;gap:12px;padding:12px 0;border-top:1px solid var(--line)}
+.lst:first-child{border-top:0}
+.lst .t{flex:1;min-width:0} .lst .t b{display:block} .lst .t small{color:var(--ink3);font-size:13.5px}
+.sw{position:relative;width:52px;height:30px;flex:none}
+.sw input{appearance:none;-webkit-appearance:none;width:52px;height:30px;border-radius:15px;background:var(--line2);cursor:pointer;margin:0;transition:background .2s}
+.sw input:checked{background:var(--pri)}
+.sw input::after{content:"";position:absolute;left:3px;top:3px;width:24px;height:24px;border-radius:50%;background:var(--surface);transition:transform .2s;box-shadow:0 1px 3px rgba(0,0,0,.3)}
+.sw input:checked::after{transform:translateX(22px)}
+/* locked */
+.lock{position:fixed;inset:0;z-index:15;display:grid;place-items:center;padding:20px;background:color-mix(in srgb,var(--bg) 70%,transparent);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);transition:opacity .5s}
+.lock.off{opacity:0;pointer-events:none}
+.lbox{width:min(560px,100%);background:var(--surface);border:1px solid var(--line);border-radius:22px;padding:24px;box-shadow:0 30px 80px rgba(0,0,0,.25)}
+.lbox h1{margin:8px 0 4px;font-size:24px} .lbox p{margin:0 0 14px;color:var(--ink2)}
+.feat{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:16px}
+.feat div{background:var(--surface2);border-radius:14px;padding:10px 12px} .feat b{display:block;font-size:14.5px} .feat small{color:var(--ink3);font-size:13px}
+.price{display:flex;justify-content:space-between;align-items:baseline;border-top:1px solid var(--line);padding-top:12px;margin-bottom:14px}
+.price b{font-size:20px}
+/* modal/toast */
+.modal{position:fixed;inset:0;background:rgba(8,10,12,.5);display:grid;place-items:center;padding:16px;z-index:20}
+.mbox{width:min(440px,100%);background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:18px;padding:20px}
+.mbox h3{margin:0 0 4px;font-size:19px} .mbox p{margin:0 0 10px;color:var(--ink2)}
+.mrow{display:grid;grid-template-columns:96px 1fr;gap:10px;padding:8px 0;border-top:1px solid var(--line);font-size:14.5px}
+.mrow span{color:var(--ink3)} .mrow.r b{color:var(--warn-ink)}
+.mbtns{display:flex;gap:10px;margin-top:14px}
+.mbtns button{flex:1;border-radius:12px;padding:12px;font-weight:600;cursor:pointer;border:1px solid var(--line2);background:transparent}
+.mbtns .ok{background:var(--pri);color:var(--on-pri);border-color:var(--pri)}
+.toast{position:fixed;left:50%;bottom:22px;transform:translate(-50%,20px);opacity:0;background:var(--ink);color:var(--surface);padding:10px 14px;border-radius:10px;font-size:14px;transition:.3s;pointer-events:none;z-index:30}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+@media (max-width:1180px){ .grid{grid-template-columns:minmax(0,1fr) minmax(300px,.8fr)} .grid .colFeed{grid-column:1} }
+@media (max-width:860px){ .grid{grid-template-columns:1fr} .pre{grid-template-columns:repeat(2,1fr)} .feat{grid-template-columns:1fr} .tele{grid-template-columns:repeat(2,1fr)} .pnav .pill{display:none} #app{padding:10px} }
+@media (prefers-reduced-motion:reduce){ .pingc{animation:none} .lock{transition:none} }
+</style>
+</head>
+<body>
+<div id="app" aria-hidden="false">
+  <nav class="pnav" aria-label="Дроны хэсгүүд">
+    <button data-tab="fly" aria-current="true">Нислэг</button>
+    <button data-tab="plan" aria-current="false">Хуваарь</button>
+    <button data-tab="log" aria-current="false">Түүх</button>
+    <span class="sp"></span>
+    <span class="pill"><span class="dot" id="stDot"></span><b>HL-Дрон 1</b><span id="stTx">Бааз дээр</span></span>
+  </nav>
+  <section class="pre" id="pre" aria-label="Нислэгийн өмнөх шалгалт"></section>
+
+  <div id="tabFly" class="grid">
+    <section class="card" aria-labelledby="mapH">
+      <div class="ch"><div><h2 id="mapH">Нислэгийн газрын зураг</h2><p class="sub" id="mapSub">Даалгавар сонгоход маршрут зурагдана</p></div></div>
+      <div class="map" id="map"></div>
+      <div class="maptools"><span><i style="background:var(--route)"></i>Төлөвлөсөн</span><span><i style="background:var(--ink)"></i>Нисэж өнгөрсөн</span><span><i style="background:var(--fence)"></i>Хашаа</span><span>⌂ Бааз</span></div>
+    </section>
+    <section class="card colFeed" aria-labelledby="feedH">
+      <div class="ch"><div><h2 id="feedH">Дроны камер</h2><p class="sub">Дээрээс харсан шууд дүрс</p></div><div class="seg" role="group" aria-label="Симуляцын хурд"><button data-sp="10" aria-pressed="false">×10</button><button data-sp="30" aria-pressed="true">×30</button><button data-sp="60" aria-pressed="false">×60</button></div></div>
+      <div class="feed"><canvas id="cv" width="640" height="400"></canvas>
+        <div class="hud" id="hud" hidden><span class="tl"><span class="badge"><i></i>Шууд</span></span><span class="tr" id="hudR"></span><span class="cross"></span><span class="bl" id="hudB"></span></div>
+        <div class="idle" id="idle"><span><b>Дрон бааз дээр байна</b>Даалгавар эхлэхэд дүрс гарна</span></div></div>
+      <div class="tele" id="tele"></div>
+      <div class="card" style="margin-top:12px;padding:12px 14px" aria-labelledby="fH"><div class="ch" style="margin-bottom:6px"><div><h2 id="fH" style="font-size:16px">Илрүүлэлт</h2><p class="sub">Дарж газрын зураг дээр харна</p></div></div><div id="finds"></div></div>
+    </section>
+    <section class="card" aria-labelledby="misH">
+      <div class="ch"><div><h2 id="misH">Даалгавар</h2><p class="sub">Сонгоод нислэгээ эхлүүлнэ</p></div></div>
+      <div class="mis" id="mis"></div>
+      <div class="prm"><span>Өндөр</span><input type="range" id="alt" min="40" max="120" step="10" value="60" aria-label="Нислэгийн өндөр"><b id="altTx"></b></div>
+      <div class="est" id="est"></div>
+      <div class="row"><button class="btn pri" id="start">Нислэг эхлүүлэх</button><button class="btn danger" id="rth" hidden>Бааз руу буцах</button></div>
+      <p class="hint" id="hint"></p>
+    </section>
+  </div>
+
+  <div id="tabPlan" hidden class="card" aria-labelledby="planH">
+    <div class="ch"><div><h2 id="planH">Тогтмол нислэг</h2><p class="sub">Цаг агаар тохиромжгүй үед автоматаар хойшилно</p></div></div>
+    <div id="sched"></div>
+  </div>
+  <div id="tabLog" hidden class="card" aria-labelledby="logH">
+    <div class="ch"><div><h2 id="logH">Нислэгийн түүх</h2><p class="sub">Сүүлийн нислэгүүд</p></div></div>
+    <div id="logList"></div>
+  </div>
+</div>
+
+<div class="lock" id="lock" role="dialog" aria-modal="true" aria-labelledby="lockH">
+  <div class="lbox">
+    <svg width="64" height="42" viewBox="0 0 70 46" fill="none" stroke="var(--ink2)" stroke-width="1.8" aria-hidden="true"><rect x="26" y="18" width="18" height="10" rx="2"/><path d="M26 20 12 10M44 20l14-10M26 26 12 36M44 26l14 10"/><ellipse cx="10" cy="9" rx="9" ry="2.5"/><ellipse cx="60" cy="9" rx="9" ry="2.5"/><ellipse cx="10" cy="37" rx="9" ry="2.5"/><ellipse cx="60" cy="37" rx="9" ry="2.5"/></svg>
+    <h1 id="lockH">Дрон модуль идэвхжүүлээгүй байна</h1>
+    <p>Дроноор бэлчээр, сүргийг агаараас шалгаж, малчинд хэдэн цаг шаардах ажлыг хэдэн минутад хийнэ.</p>
+    <div class="feat"><div><b>Сүрэг тоолох</b><small>AI-аар толгой бүрийг тоолж, бүртгэлтэй тулгана</small></div><div><b>Төөрсөн мал хайх</b><small>Сүүлд харагдсан газраас эргэлдэн хайна</small></div><div><b>Хашаа шалгах</b><small>Хашааны дагуу нисч тасархай олно</small></div><div><b>Бэлчээр үнэлэх</b><small>Хаана өвс их, бага байгааг зураглана</small></div></div>
+    <div class="price"><span style="color:var(--ink2)">Сарын төлбөр</span><b>₮29,000 <small style="font-size:13px;color:var(--ink3)">(жишээ үнэ)</small></b></div>
+    <div class="row"><button class="btn" id="demo">Туршилтаар үзэх</button><button class="btn pri" id="activate">Идэвхжүүлэх</button></div>
+  </div>
+</div>
+<div class="modal" id="modal" hidden role="dialog" aria-modal="true" aria-labelledby="mT"><div class="mbox"><h3 id="mT"></h3><p id="mL"></p><div id="mR"></div><div class="mbtns"><button id="mNo">Болих</button><button class="ok" id="mOk"></button></div></div></div>
+<div class="toast" id="toast" role="status"></div>
+<script>
+(function(){
+"use strict";
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+const pad=n=>String(n).padStart(2,'0'), hm=d=>pad(d.getHours())+':'+pad(d.getMinutes());
+const HL=Object.assign({drone:false,wolf:false,fence:false},window.HL_STATE||{});
+const REDUCED=matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/* ---------- world (metres; x east, y south) — same site as the GPS and fence modules ---------- */
+const POLY=[[95,80],[560,96],[1000,70],[1392,92],[1365,380],[1372,700],[1350,1040],[860,1022],[520,1030],[205,1012],[120,800],[70,600],[110,400],[60,240]];
+const CAMP=[1160,875,135,105], HOME=[1228,850], WELL=[690,560];
+const X0=-150,Y0=-300,SC=0.4, MW=680, MH=600; const mx=x=>(x-X0)*SC, my=y=>(y-Y0)*SC;
+const inPoly=(p)=>{ let c=false; for(let i=0,j=POLY.length-1;i<POLY.length;j=i++){ const [xi,yi]=POLY[i],[xj,yj]=POLY[j]; if(((yi>p[1])!==(yj>p[1]))&&(p[0]<(xj-xi)*(p[1]-yi)/(yj-yi)+xi)) c=!c; } return c; };
+let seed=7; const rnd=()=>{ seed=(seed*16807)%2147483647; return (seed-1)/2147483646; };
+const gauss=()=>{ let s=0; for(let k=0;k<6;k++) s+=rnd(); return (s-3)/1.2; };
+const HERDS=[{k:'sheep',n:'Хонин сүрэг',c:[520,360],r:90,cnt:812,dots:150,col:'#F1ECDD'},{k:'goat',n:'Ямаан сүрэг',c:[930,250],r:80,cnt:356,dots:80,col:'#C9A47A'},{k:'cattle',n:'Үхрийн сүрэг',c:[380,780],r:110,cnt:74,dots:30,col:'#5C4636'},{k:'horse',n:'Адуун сүрэг',c:[1120,330],r:130,cnt:42,dots:20,col:'#9A5A34'}];
+HERDS.forEach(h=>{ h.pts=Array.from({length:h.dots},()=>[h.c[0]+gauss()*h.r*0.6,h.c[1]+gauss()*h.r*0.45]); });
+const LOST=[720,-110]; const BREAK=[690,1026]; const WOLF=[230,470];
+
+/* ---------- state ---------- */
+const S={active:!!HL.drone,mission:'count',alt:60,searchC:[700,-60],speed:30,flying:false,route:[],flown:[],pos:[...HOME],seg:0,segT:0,bat:96,t0:0,dist:0,finds:[],seen:{},heading:0,stage:'idle',overlay:false};
+const MIS={count:{n:'Сүрэг тоолох',d:'Бүх сүргийг тоолж бүртгэлтэй тулгана',ic:'<path d="M4 18h16M7 14v4M12 10v8M17 6v12"/>'},
+  search:{n:'Мал хайх',d:'Газрын зураг дээр дарж хайх цэгээ сонгоно',ic:'<circle cx="11" cy="11" r="6.5"/><path d="m16 16 4 4"/>'},
+  fence:{n:'Хашаа шалгах',d:'Хашааны дагуу нисч тасархай хайна',ic:'<path d="M4 20V8M10 20V6M16 20V8M22 20V6M4 12h18M4 16h18"/>'},
+  pasture:{n:'Бэлчээр үнэлэх',d:'Өвсний нягтыг зураглана',ic:'<path d="M5 20c2-5 3-9 7-14 4 5 5 9 7 14"/><path d="M12 20V10"/>'}};
+const SPEED=12; // m/s cruise
+const cover=()=>S.alt*1.4;
+
+/* ---------- routes ---------- */
+function buildRoute(){ const sp=cover(); let pts=[];
+  if(S.mission==='count'||S.mission==='pasture'){ const xa=110,xb=1360,ya=110,yb=1010; let dir=1; for(let y=ya;y<=yb;y+=sp){ pts.push(dir>0?[xa,y]:[xb,y]); pts.push(dir>0?[xb,y]:[xa,y]); dir*=-1; } if(S.mission==='count'){ /* only rows that pass near a herd */ pts=pts.filter((p,i)=>{ const y=p[1]; return HERDS.some(h=>Math.abs(h.c[1]-y)<h.r*1.2); }); } }
+  if(S.mission==='fence'){ const k=POLY.reduce((b,p,i)=>Math.hypot(p[0]-HOME[0],p[1]-HOME[1])<Math.hypot(POLY[b][0]-HOME[0],POLY[b][1]-HOME[1])?i:b,0); for(let i=0;i<=POLY.length;i++) pts.push(POLY[(k+i)%POLY.length]); }
+  if(S.mission==='search'){ const [cx,cy]=S.searchC; for(let a=0;a<Math.PI*2*4;a+=0.35){ const r=sp*0.55*a/Math.PI; pts.push([cx+Math.cos(a)*r,cy+Math.sin(a)*r]); } }
+  S.route=[HOME,...pts,HOME]; }
+const routeLen=()=>S.route.reduce((a,p,i)=>i?a+Math.hypot(p[0]-S.route[i-1][0],p[1]-S.route[i-1][1]):0,0);
+const estMin=()=>routeLen()/SPEED/60+1.5;
+const estBat=()=>Math.round(estMin()/32*100);
+
+/* ---------- preflight ---------- */
+const windNow=6, windMax=12, sats=18, isNight=()=>{ const h=new Date().getHours(); return h<7||h>=19; };
+function renderPre(){ const b=Math.round(S.bat);
+  const items=[['Салхи',`${windNow} м/с, хязгаар ${windMax}`,windNow<windMax?'ok':'bad'],['Батарей',`${b}%`,b>40?'ok':b>20?'warn':'bad'],['GPS',`${sats} хиймэл дагуул`,'ok'],
+    ['Гэрэлтүүлэг',isNight()?'Шөнө, IR камераар':'Өдөр','ok'],['Цаг агаар','Маргааш 14:00 шуурга','warn']];
+  $('#pre').innerHTML=items.map(([n,v,l])=>`<div class="pc ${l==='ok'?'':l}"><span class="ic">${l==='ok'?'✓':'!'}</span><span><small>${n}</small><b>${v}</b></span></div>`).join(''); }
+
+/* ---------- map ---------- */
+function renderMap(){ const P=p=>`${mx(p[0]).toFixed(1)},${my(p[1]).toFixed(1)}`;
+  let g=`<rect width="${MW}" height="${MH}" fill="var(--land)"/>
+    <path d="M${mx(20)} ${my(-300)} C${mx(70)} ${my(100)},${mx(-10)} ${my(500)},${mx(40)} ${my(1200)}" stroke="#7FA9C0" stroke-width="8" fill="none" opacity=".7"/>
+    <polygon points="${POLY.map(P).join(' ')}" fill="var(--field)" stroke="var(--fence)" stroke-width="3"/>`;
+  if(S.overlay){ for(let x=120;x<1360;x+=80) for(let y=110;y<1010;y+=80){ if(!inPoly([x,y])) continue; const v=0.5+0.5*Math.sin(x/260+1)*Math.cos(y/300); g+=`<rect x="${mx(x)}" y="${my(y)}" width="${80*SC}" height="${80*SC}" fill="${v>0.6?'#3E9B4F':v>0.35?'#C9B13A':'#C0572D'}" opacity=".45"/>`; } }
+  g+=`<rect x="${mx(CAMP[0])}" y="${my(CAMP[1])}" width="${CAMP[2]*SC}" height="${CAMP[3]*SC}" fill="none" stroke="var(--ink2)" stroke-dasharray="4 3"/>
+    <circle cx="${mx(WELL[0])}" cy="${my(WELL[1])}" r="6" fill="#4D8FC0"/>`;
+  HERDS.forEach(h=>{ h.pts.forEach((p,i)=>{ if(i%3) return; g+=`<circle cx="${mx(p[0]).toFixed(1)}" cy="${my(p[1]).toFixed(1)}" r="1.8" fill="${h.col}" stroke="rgba(0,0,0,.35)" stroke-width=".5"/>`; }); });
+  if(S.route.length>1) g+=`<polyline points="${S.route.map(P).join(' ')}" fill="none" stroke="var(--route)" stroke-width="2" stroke-dasharray="6 5" opacity=".9"/>`;
+  if(S.mission==='count'||S.mission==='pasture'){ if(S.flown.length>1) g+=`<polyline points="${S.flown.map(P).join(' ')}" fill="none" stroke="var(--route)" stroke-width="${cover()*SC}" stroke-opacity=".14" stroke-linejoin="round"/>`; }
+  if(S.flown.length>1) g+=`<polyline points="${S.flown.map(P).join(' ')}" fill="none" stroke="var(--ink)" stroke-width="2.4"/>`;
+  if(S.mission==='search') g+=`<g transform="translate(${mx(S.searchC[0])} ${my(S.searchC[1])})"><circle r="9" fill="none" stroke="var(--warn-dot)" stroke-width="2.5"/><path d="M-13 0h-6M13 0h6M0 -13v-6M0 13v6" stroke="var(--warn-dot)" stroke-width="2.5"/></g>`;
+  S.finds.forEach((f,i)=>{ if(!f.at) return; const col=f.l==='alarm'?'var(--danger-dot)':f.l==='warn'?'var(--warn-dot)':'var(--ok)'; g+=`<g transform="translate(${mx(f.at[0])} ${my(f.at[1])})"><circle class="pingc" r="6" fill="none" stroke="${col}" stroke-width="2"/><circle r="5.5" fill="${col}" stroke="var(--surface)" stroke-width="2"/></g>`; });
+  g+=`<g transform="translate(${mx(HOME[0])} ${my(HOME[1])})"><rect x="-11" y="-11" width="22" height="22" rx="5" fill="var(--ink)"/><text y="5" text-anchor="middle" style="font:700 14px var(--f-ui);fill:var(--surface)">⌂</text></g>`;
+  g+=`<g transform="translate(${mx(S.pos[0])} ${my(S.pos[1])}) rotate(${S.heading})"><circle r="16" fill="var(--route)" opacity=".18"/><path d="M0 -11 L8 9 L0 5 L-8 9Z" fill="var(--route)" stroke="var(--surface)" stroke-width="1.5"/></g>`;
+  $('#map').innerHTML=`<svg viewBox="0 0 ${MW} ${MH}" role="img" aria-label="Нислэгийн газрын зураг">${g}</svg>`; }
+$('#map').addEventListener('click',e=>{ if(S.flying||!S.active) return; const r=e.currentTarget.querySelector('svg').getBoundingClientRect(); const x=(e.clientX-r.left)/r.width*MW/SC+X0, y=(e.clientY-r.top)/r.height*MH/SC+Y0;
+  if(S.mission!=='search'){ setMission('search'); } S.searchC=[x,y]; buildRoute(); renderAll(); toast('Хайх цэгийг тэмдэглэлээ'); });
+
+/* ---------- mission panel ---------- */
+function renderMis(){ $('#mis').innerHTML=Object.entries(MIS).map(([k,m])=>`<button data-m="${k}" aria-pressed="${S.mission===k}" ${S.flying?'disabled':''}><svg class="i" viewBox="0 0 24 24">${m.ic}</svg><b>${m.n}</b><small>${m.d}</small></button>`).join('');
+  $('#altTx').textContent=S.alt+' м'; $('#alt').disabled=S.flying;
+  const m=estMin(), b=estBat(), ok=b<=Math.round(S.bat)-20;
+  $('#est').innerHTML=`<div><small>Хугацаа</small><b>≈ ${Math.round(m)} мин</b></div><div class="${ok?'':'warn'}"><small>Батарей</small><b>≈ ${b}%</b></div><div><small>Харах өргөн</small><b>${Math.round(cover())} м</b></div>`;
+  $('#start').hidden=S.flying; $('#rth').hidden=!S.flying; $('#start').disabled=!ok||windNow>=windMax;
+  $('#hint').textContent=!ok?'Батарей хүрэлцэхгүй. Өндрийг нэмж маршрутыг богиносгоно уу.':S.alt>=100?'Өндөр нислэг хурдан ч жижиг мал алдагдаж болзошгүй.':S.alt<=50?'Нам нислэг нарийвчлалтай ч удаан.':'Өндрийг өөрчлөхөд маршрут, хугацаа шууд өөрчлөгдөнө.';
+  $('#mapSub').textContent=S.mission==='search'?'Газрын зураг дээр дарж хайх цэгээ сонгоно':MIS[S.mission].d; }
+function setMission(k){ S.mission=k; S.overlay=false; buildRoute(); renderAll(); }
+$('#mis').addEventListener('click',e=>{ const b=e.target.closest('[data-m]'); if(b&&!S.flying) setMission(b.dataset.m); });
+$('#alt').addEventListener('input',e=>{ S.alt=+e.target.value; buildRoute(); renderMis(); renderMap(); });
+$$('[data-sp]').forEach(b=>b.addEventListener('click',()=>{ S.speed=+b.dataset.sp; $$('[data-sp]').forEach(x=>x.setAttribute('aria-pressed',String(x===b))); }));
+
+/* ---------- telemetry ---------- */
+function renderTele(){ const el=(Date.now()-S.t0)/1000*S.speed; const b=Math.round(S.bat);
+  $('#tele').innerHTML=`<div><small>Өндөр</small><b>${S.flying?Math.round(S.stage==='climb'?S.alt*Math.min(1,S.segT):S.alt):0} м</b></div><div><small>Хурд</small><b>${S.flying?SPEED:0} м/с</b></div>
+    <div><small>Нисэх зай</small><b>${(S.dist/1000).toFixed(1)} км</b></div><div><small>Батарей</small><b>${b}%</b><div class="bat${b<30?' low':''}"><i style="width:${b}%"></i></div></div>`;
+  $('#stDot').className='dot'+(S.flying?' fly':''); $('#stTx').textContent=S.flying?(S.stage==='rth'?'Бааз руу буцаж байна':MIS[S.mission].n+' хийж байна'):'Бааз дээр, '+b+'%'; }
+
+/* ---------- findings ---------- */
+function addFind(f){ if(S.seen[f.key]) return; S.seen[f.key]=1; f.t=new Date(); S.finds.unshift(f); renderFinds(); renderMap(); if(f.l==='alarm') toast(f.x); }
+function renderFinds(){ $('#finds').innerHTML=S.finds.length?S.finds.map((f,i)=>`<button class="fd ${f.l}" data-i="${i}"><span class="ic">${f.l==='alarm'?'!':f.l==='warn'?'!':f.l==='info'?'i':'✓'}</span><span><b>${f.x}</b><small>${hm(f.t)}${f.sub?', '+f.sub:''}</small></span></button>`).join(''):'<p class="empty">Нислэг эхлэхэд илрүүлэлт энд гарна.</p>'; }
+$('#finds').addEventListener('click',e=>{ const b=e.target.closest('[data-i]'); if(!b) return; const f=S.finds[+b.dataset.i]; if(f.at){ S.pos=[...f.at]; renderMap(); drawFeed(); toast('Газрын зураг дээр тэмдэглэв'); } });
+
+/* ---------- aerial feed ---------- */
+const cv=$('#cv'), g=cv.getContext('2d'); const tex=document.createElement('canvas'); tex.width=tex.height=256;
+(()=>{ const t=tex.getContext('2d'); t.fillStyle='#A69A6A'; t.fillRect(0,0,256,256); for(let i=0;i<5000;i++){ t.fillStyle=['rgba(70,80,40,.25)','rgba(200,190,140,.25)','rgba(120,110,60,.3)'][i%3]; t.fillRect(rnd()*256,rnd()*256,2,2); } for(let i=0;i<40;i++){ t.fillStyle='rgba(80,95,50,.25)'; t.beginPath(); t.arc(rnd()*256,rnd()*256,6+rnd()*18,0,7); t.fill(); } })();
+function drawFeed(){ const W=cv.width,H=cv.height, night=isNight(); const mpp=S.alt*1.4/W*1.6; // metres per pixel
+  const [cx,cy]=S.pos; const wx=x=>W/2+(x-cx)/mpp, wy=y=>H/2+(y-cy)/mpp;
+  const pat=g.createPattern(tex,'repeat'); g.save(); g.translate(-((cx/mpp)%256),-((cy/mpp)%256)); g.fillStyle=pat; g.fillRect(0,0,W+512,H+512); g.restore();
+  if(!inPoly([cx,cy])){ g.fillStyle='rgba(120,100,60,.18)'; g.fillRect(0,0,W,H); }
+  g.strokeStyle='#E2B654'; g.lineWidth=3; g.beginPath(); POLY.forEach((p,i)=>i?g.lineTo(wx(p[0]),wy(p[1])):g.moveTo(wx(p[0]),wy(p[1]))); g.closePath(); g.stroke();
+  if(HL.fence){ g.strokeStyle='#A69A6A'; g.lineWidth=6; g.beginPath(); g.moveTo(wx(BREAK[0]-12),wy(BREAK[1])); g.lineTo(wx(BREAK[0]+12),wy(BREAK[1])); g.stroke(); }
+  g.fillStyle='rgba(60,60,60,.6)'; g.fillRect(wx(CAMP[0]),wy(CAMP[1]),CAMP[2]/mpp,CAMP[3]/mpp); g.fillStyle='#4D8FC0'; g.beginPath(); g.arc(wx(WELL[0]),wy(WELL[1]),6/mpp*2,0,7); g.fill();
+  const r=Math.max(2,1.1/mpp*1.4); let boxes=0;
+  HERDS.forEach(h=>h.pts.forEach(p=>{ const x=wx(p[0]),y=wy(p[1]); if(x<-10||x>W+10||y<-10||y>H+10) return; g.fillStyle=h.col; g.beginPath(); g.ellipse(x,y,r*1.4,r,0.5,0,7); g.fill();
+    if(S.flying&&S.mission==='count'&&boxes<60){ boxes++; g.strokeStyle='rgba(120,230,140,.9)'; g.lineWidth=1.2; g.strokeRect(x-r*2,y-r*2,r*4,r*4); } }));
+  const lx=wx(LOST[0]),ly=wy(LOST[1]); if(lx>-20&&lx<W+20&&ly>-20&&ly<H+20){ g.fillStyle='#5C4636'; g.beginPath(); g.ellipse(lx,ly,r*2,r*1.3,0.3,0,7); g.fill(); if(S.flying){ g.strokeStyle='#FFC24A'; g.lineWidth=2; g.strokeRect(lx-r*4,ly-r*4,r*8,r*8); } }
+  if(HL.wolf){ const ox=wx(WOLF[0]+Math.sin(Date.now()/4000)*20),oy=wy(WOLF[1]); if(ox>-20&&ox<W+20){ g.fillStyle='#8A8276'; g.beginPath(); g.ellipse(ox,oy,r*2.2,r*1.1,0.2,0,7); g.fill(); if(S.flying){ g.strokeStyle='#FF4D44'; g.lineWidth=2.5; g.strokeRect(ox-r*5,oy-r*4,r*10,r*8); g.fillStyle='#FF4D44'; g.fillRect(ox-r*5,oy-r*4-16,64,16); g.fillStyle='#fff'; g.font='700 11px Golos Text, sans-serif'; g.fillText('ЧОНО 91%',ox-r*5+4,oy-r*4-4); } } }
+  if(night){ g.fillStyle='rgba(20,40,30,.55)'; g.fillRect(0,0,W,H); g.globalCompositeOperation='saturation'; g.fillStyle='#000'; g.fillRect(0,0,W,H); g.globalCompositeOperation='source-over'; }
+  const v=g.createRadialGradient(W/2,H/2,H*0.35,W/2,H/2,W*0.7); v.addColorStop(0,'rgba(0,0,0,0)'); v.addColorStop(1,'rgba(0,0,0,.35)'); g.fillStyle=v; g.fillRect(0,0,W,H);
+  $('#hud').hidden=!S.flying; $('#idle').hidden=S.flying;
+  $('#hudR').innerHTML=`${S.alt} м<br>${Math.round(S.bat)}%`; $('#hudB').textContent=`${(45.43-(cy/111320)).toFixed(5)}, ${(100.58+cx/78000).toFixed(5)}`; }
+
+/* ---------- flight loop ---------- */
+function start(){ S.flying=true; S.stage='climb'; S.seg=0; S.segT=0; S.flown=[[...HOME]]; S.dist=0; S.t0=Date.now(); S.finds=[]; S.seen={}; S.overlay=false; renderAll(); toast(`${MIS[S.mission].n} эхэллээ`); }
+function rth(){ if(!S.flying) return; S.stage='rth'; S.route=[...S.flown.slice(-1),HOME]; S.seg=0; S.segT=0; renderMis(); toast('Бааз руу буцаж байна'); }
+function land(){ S.flying=false; S.stage='idle'; S.pos=[...HOME];
+  if(S.mission==='count'){ const tot=HERDS.reduce((a,h)=>a+h.cnt,0); addFind({key:'sum',l:'warn',x:`Нийт ${(tot-6).toLocaleString('en-US').replace(',',' ')} / ${tot.toLocaleString('en-US').replace(',',' ')} толгой тоолов`,sub:'6 толгой илрээгүй. «Мал хайх» даалгавар өгөхийг зөвлөж байна'}); }
+  if(S.mission==='fence'&&!HL.fence) addFind({key:'fok',l:'ok',x:'Хашаа бүтэн, гэмтэл илрээгүй',sub:'3.6 км шалгав'});
+  if(S.mission==='pasture'){ S.overlay=true; addFind({key:'past',l:'info',x:'Бэлчээрийн зураглал бэлэн',sub:'Баруун хойд хэсэг их идэгдсэн. Сүргийг зүүн тийш шилжүүлэхийг зөвлөж байна'}); }
+  if(S.mission==='search'&&!S.seen.lost) addFind({key:'nl',l:'info',x:'Энэ хэсэгт мал илрээгүй',sub:'Өөр цэг сонгож дахин хайна уу'});
+  LOGS.unshift({t:new Date(),m:MIS[S.mission].n,dist:S.dist,dur:(Date.now()-S.t0)/1000*S.speed/60,res:S.finds[0]?S.finds[0].x:'Илрүүлэлтгүй'});
+  S.bat=Math.max(15,S.bat); buildRoute(); renderAll(); toast('Дрон бааз руу буулаа'); }
+let last=performance.now();
+function loop(t){ const dt=Math.min(.1,(t-last)/1000); last=t;
+  if(S.flying){ const sim=dt*S.speed;
+    if(S.stage==='climb'){ S.segT+=sim/12; if(S.segT>=1){ S.stage='fly'; S.segT=0; } }
+    else { let move=SPEED*sim; while(move>0&&S.seg<S.route.length-1){ const a=S.route[S.seg], b=S.route[S.seg+1], L=Math.hypot(b[0]-a[0],b[1]-a[1])||1; const rem=L*(1-S.segT); if(move>=rem){ move-=rem; S.dist+=rem; S.seg++; S.segT=0; } else { S.segT+=move/L; S.dist+=move; move=0; } }
+      if(S.seg>=S.route.length-1){ land(); } else { const a=S.route[S.seg], b=S.route[S.seg+1]; S.pos=[a[0]+(b[0]-a[0])*S.segT,a[1]+(b[1]-a[1])*S.segT]; S.heading=Math.atan2(b[0]-a[0],-(b[1]-a[1]))*180/Math.PI; const lastF=S.flown[S.flown.length-1]; if(Math.hypot(S.pos[0]-lastF[0],S.pos[1]-lastF[1])>15) S.flown.push([...S.pos]); } }
+    S.bat=Math.max(5,S.bat-sim/60/32*100);
+    const near=(p,d)=>Math.hypot(S.pos[0]-p[0],S.pos[1]-p[1])<d;
+    if(S.mission==='count') HERDS.forEach(h=>{ if(near(h.c,h.r+cover()/2)) addFind({key:h.k,l:'ok',x:`${h.n}: ${h.cnt-(h.k==='cattle'?6:0)} толгой`,sub:`Бүртгэлд ${h.cnt}`,at:h.c}); });
+    if(S.mission==='fence'&&HL.fence&&near(BREAK,90)) addFind({key:'br',l:'alarm',x:'Урд хашаа тасарсан',sub:'Худгийн ард, зураг авлаа',at:BREAK});
+    if(near(LOST,cover())) { addFind({key:'lost',l:'warn',x:'Ү-0312 олдлоо',sub:'Хойд хашаанаас 190 м гадна, бэлчиж байна',at:LOST}); S.seen.lost=1; }
+    if(HL.wolf&&near(WOLF,cover()*1.4)) addFind({key:'wolf',l:'alarm',x:'Чоно харагдлаа',sub:'Баруун тал, хонин сүргээс ≈ 300 м',at:WOLF});
+    if(S.bat<25&&S.stage!=='rth') { rth(); toast('Батарей бага тул бааз руу буцлаа'); }
+    renderMap(); drawFeed(); }
+  requestAnimationFrame(loop); }
+setInterval(()=>{ if(S.flying){ renderTele(); renderPre(); } },250);
+
+/* ---------- confirm, tabs, schedule, log ---------- */
+function confirmBox(o){ $('#mT').textContent=o.t; $('#mL').textContent=o.l; $('#mR').innerHTML=o.r.map(r=>`<div class="mrow${r[2]?' r':''}"><span>${r[0]}</span><b>${r[1]}</b></div>`).join(''); $('#mOk').textContent=o.ok; $('#modal').hidden=false; $('#mOk').focus();
+  $('#mOk').onclick=()=>{ $('#modal').hidden=true; o.yes(); }; $('#mNo').onclick=()=>{ $('#modal').hidden=true; }; }
+$('#start').addEventListener('click',()=>confirmBox({t:`${MIS[S.mission].n} эхлүүлэх үү?`,l:'Дрон баазаас хөөрч маршрутаар нисээд өөрөө буцаж буух болно.',
+  r:[['Маршрут',`${(routeLen()/1000).toFixed(1)} км, ${S.alt} м өндөрт`],['Хугацаа',`≈ ${Math.round(estMin())} мин`],['Батарей',`≈ ${estBat()}%, буцахад ${Math.max(0,Math.round(S.bat)-estBat())}% үлдэнэ`],['Анхаар','Мал дрононос үргэж болзошгүй тул 40 м-ээс доош бууна',1],['Буцаах','Хүссэн үедээ «Бааз руу буцах» дарна']],
+  ok:'Хөөрөх',yes:start}));
+$('#rth').addEventListener('click',rth);
+function setTab(t){ $$('.pnav [data-tab]').forEach(b=>b.setAttribute('aria-current',String(b.dataset.tab===t))); $('#tabFly').hidden=t!=='fly'; $('#tabPlan').hidden=t!=='plan'; $('#tabLog').hidden=t!=='log'; if(t==='log') renderLog(); }
+$$('.pnav [data-tab]').forEach(b=>b.addEventListener('click',()=>setTab(b.dataset.tab)));
+const SCHED=[['Өглөө бүр сүрэг тоолох','Өдөр бүр 08:30, 60 м өндөрт',true],['Хашаа шалгах','Даваа, пүрэв 10:00',true],['Бэлчээр үнэлэх','7 хоног бүр бямба 11:00',false],['Шөнийн эргүүл (IR)','Чоно илэрсэн шөнө 02:00',false]];
+function renderSched(){ $('#sched').innerHTML=SCHED.map((s,i)=>`<div class="lst"><div class="t"><b>${s[0]}</b><small>${s[1]}${i===0?'. Маргааш шуурганы улмаас 08:30-ын нислэг хийгдэнэ, 14:00-с хойш нислэггүй':''}</small></div><span class="sw"><input type="checkbox" data-s="${i}" ${s[2]?'checked':''} aria-label="${s[0]}"></span></div>`).join(''); }
+$('#sched').addEventListener('change',e=>{ const i=e.target.dataset.s; if(i==null) return; SCHED[+i][2]=e.target.checked; toast(`${SCHED[+i][0]}: ${e.target.checked?'асаалаа':'унтраалаа'}`); });
+const LOGS=[{t:new Date(Date.now()-864e5),m:'Сүрэг тоолох',dist:9400,dur:14,res:'1 284 / 1 284 толгой'},{t:new Date(Date.now()-2*864e5),m:'Хашаа шалгах',dist:3600,dur:6,res:'Гэмтэлгүй'},{t:new Date(Date.now()-4*864e5),m:'Мал хайх',dist:2100,dur:5,res:'Я-1187 олдлоо'}];
+function renderLog(){ $('#logList').innerHTML=LOGS.map(l=>`<div class="lst"><div class="t"><b>${l.m}</b><small>${l.t.getMonth()+1}/${l.t.getDate()} ${hm(l.t)}, ${(l.dist/1000).toFixed(1)} км, ${Math.round(l.dur)} мин</small></div><span style="font-weight:600;text-align:right">${l.res}</span></div>`).join(''); }
+function toast(m){ const t=$('#toast'); t.textContent=m; t.classList.add('show'); clearTimeout(t._t); t._t=setTimeout(()=>t.classList.remove('show'),2600); }
+addEventListener('keydown',e=>{ if(e.key==='Escape') $('#modal').hidden=true; });
+
+/* ---------- activation ---------- */
+function unlock(){ S.active=true; $('#lock').classList.add('off'); setTimeout(()=>$('#lock').hidden=true,REDUCED?0:500); $('#app').removeAttribute('aria-hidden'); }
+if(S.active){ $('#lock').hidden=true; } else { $('#app').setAttribute('aria-hidden','true'); }
+$('#demo').addEventListener('click',()=>{ unlock(); toast('Туршилтын горим: бодит дрон холбогдоогүй'); });
+$('#activate').addEventListener('click',()=>confirmBox({t:'Дрон модулийг идэвхжүүлэх үү?',l:'Бэлчээр, сүргийг агаараас шалгана.',
+  r:[['Сарын төлбөр','₮29,000 (жишээ үнэ), дараагийн нэхэмжлэлд нэмэгдэнэ'],['Шаардлагатай','Дрон ба буух талбай тусдаа худалдаж авна',1],['Эхлэх','Одоо, туршилтын горимоор'],['Буцаах','Дараа сараас цуцалж болно']],
+  ok:'Идэвхжүүлэх',yes:()=>{ unlock(); toast('Дрон модуль идэвхжлээ'); try{ parent.postMessage('hl:drone-on','*'); }catch(_){} }}));
+
+function renderAll(){ renderPre(); renderMis(); renderMap(); renderTele(); renderFinds(); drawFeed(); }
+buildRoute(); renderSched(); renderAll(); requestAnimationFrame(t=>{ last=t; loop(t); });
+})();
+</script>
+</body>
+</html>

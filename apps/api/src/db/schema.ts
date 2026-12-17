@@ -50,8 +50,51 @@ export const animals = sqliteTable('animals', {
   birthYear: integer('birth_year'),
   name: text('name'),
   note: text('note'),
+  breed: text('breed'),
+  color: text('color'),
+  eid: text('eid'),
+  birthDate: ts('birth_date'),
+  damId: text('dam_id'),
+  sireId: text('sire_id'),
   createdAt: ts('created_at').notNull(),
 }, (t) => [uniqueIndex('animals_farm_tag').on(t.farmId, t.tag)]);
+
+/* GPS collars and their position fixes */
+export const collars = sqliteTable('collars', {
+  id: text('id').primaryKey(),
+  farmId: text('farm_id').notNull().references(() => farms.id, { onDelete: 'cascade' }),
+  animalId: text('animal_id').references(() => animals.id, { onDelete: 'set null' }),
+  serial: text('serial').notNull(),
+  herd: text('herd').notNull(),
+  battery: integer('battery').notNull(),
+  createdAt: ts('created_at').notNull(),
+}, (t) => [index('collars_farm').on(t.farmId)]);
+
+export const gpsFixes = sqliteTable('gps_fixes', {
+  collarId: text('collar_id').notNull().references(() => collars.id, { onDelete: 'cascade' }),
+  ts: ts('ts').notNull(),
+  lat: real('lat').notNull(),
+  lng: real('lng').notNull(),
+}, (t) => [primaryKey({ columns: [t.collarId, t.ts] })]);
+
+/* cameras and what they detected */
+export const cameras = sqliteTable('cameras', {
+  id: integer('id').notNull(),
+  farmId: text('farm_id').notNull().references(() => farms.id, { onDelete: 'cascade' }),
+  name: text('name').notNull(),
+  scene: text('scene').notNull(),
+  online: integer('online', { mode: 'boolean' }).notNull().default(true),
+}, (t) => [primaryKey({ columns: [t.farmId, t.id] })]);
+
+export const cameraEvents = sqliteTable('camera_events', {
+  id: text('id').primaryKey(),
+  farmId: text('farm_id').notNull().references(() => farms.id, { onDelete: 'cascade' }),
+  cameraId: integer('camera_id').notNull(),
+  ts: ts('ts').notNull(),
+  level: text('level', { enum: ['info', 'warn', 'alarm'] }).notNull(),
+  text: text('text').notNull(),
+  confidence: integer('confidence').notNull(),
+}, (t) => [index('camera_events_farm').on(t.farmId, t.ts)]);
 
 export const devices = sqliteTable('devices', {
   id: text('id').primaryKey(),

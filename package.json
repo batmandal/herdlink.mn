@@ -7,7 +7,7 @@
     "apps/*"
   ],
   "scripts": {
-    "dev": "npm run dev --workspace @herdlink/api",
+    "dev": "npm run dev --workspace @herdlink/api & npm run dev --workspace @herdlink/web & wait",
     "build": "npm run build --workspace @herdlink/web",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "test": "npm run test --workspaces --if-present",

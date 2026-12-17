@@ -2,12 +2,13 @@ import { Hono, type Context } from 'hono';
 import { getCookie, setCookie, deleteCookie } from 'hono/cookie';
 import { HTTPException } from 'hono/http-exception';
 import { drizzle } from 'drizzle-orm/d1';
-import { and, desc, eq, gt, isNull, like, or, sql } from 'drizzle-orm';
+import { and, desc, eq, gt, gte, isNull, like, or, sql } from 'drizzle-orm';
 import type { z } from 'zod';
 import {
   registerInput, loginInput, animalInput, memberInput, thresholdsInput, alertPatch, commandInput, ingestInput,
   DEFAULT_MODULES, METRICS, isMetric,
   type Alert, type Animal, type Me, type Member, type ModuleId, type Overview, type Role, type Thresholds,
+  type RegistryAnimal, type GpsCollar, type Camera, type CameraEvent,
 } from '@herdlink/shared';
 import * as t from './db/schema';
 import { hashPassword, verifyPassword, DUMMY_HASH, newToken, sha256, SESSION_COOKIE, SESSION_TTL_MS } from './auth';
@@ -181,7 +182,7 @@ app.get('/farms/:farmId/readings', async (c) => {
 });
 
 /* ---------------- registry ---------------- */
-const toAnimal = (a: typeof t.animals.$inferSelect): Animal => ({
+const toAnimal = (a: Pick<typeof t.animals.$inferSelect, 'id' | 'tag' | 'species' | 'sex' | 'birthYear' | 'name' | 'note' | 'createdAt'>): Animal => ({
   id: a.id, tag: a.tag, species: a.species, sex: a.sex, birthYear: a.birthYear, name: a.name, note: a.note, createdAt: a.createdAt,
 });
 
@@ -192,6 +193,38 @@ app.get('/farms/:farmId/animals', async (c) => {
     : eq(t.animals.farmId, c.var.farmId);
   const rows = await db(c).select().from(t.animals).where(where).orderBy(desc(t.animals.createdAt)).limit(200);
   return c.json(rows.map(toAnimal));
+});
+
+/* everything the registry module needs, without the 200-row limit of the list above */
+app.get('/farms/:farmId/registry', async (c) => {
+  const rows = await db(c).select().from(t.animals).where(eq(t.animals.farmId, c.var.farmId)).orderBy(t.animals.tag).limit(5000);
+  return c.json(rows.map((a): RegistryAnimal => ({ ...toAnimal(a), breed: a.breed, color: a.color, eid: a.eid, birthDate: a.birthDate, damId: a.damId, sireId: a.sireId })));
+});
+
+/* GPS collars with the last 24 h of position fixes */
+app.get('/farms/:farmId/gps', async (c) => {
+  const d = db(c), since = Date.now() - 24 * 3600_000;
+  const cols = await d.select({ c: t.collars, tag: t.animals.tag }).from(t.collars)
+    .leftJoin(t.animals, eq(t.animals.id, t.collars.animalId)).where(eq(t.collars.farmId, c.var.farmId));
+  const fixes = await d.select({ id: t.gpsFixes.collarId, ts: t.gpsFixes.ts, lat: t.gpsFixes.lat, lng: t.gpsFixes.lng }).from(t.gpsFixes)
+    .innerJoin(t.collars, eq(t.collars.id, t.gpsFixes.collarId))
+    .where(and(eq(t.collars.farmId, c.var.farmId), gte(t.gpsFixes.ts, since))).orderBy(t.gpsFixes.ts);
+  const by = new Map<string, GpsCollar['fixes']>();
+  for (const f of fixes) { const l = by.get(f.id) ?? []; l.push([f.ts, f.lat, f.lng]); by.set(f.id, l); }
+  return c.json(cols.map(({ c: k, tag }): GpsCollar => ({ id: k.id, serial: k.serial, herd: k.herd, battery: k.battery, animalTag: tag, fixes: by.get(k.id) ?? [] })));
+});
+
+/* cameras and the last 24 h of detections */
+app.get('/farms/:farmId/cameras', async (c) => {
+  const d = db(c), since = Date.now() - 24 * 3600_000;
+  const [cams, evs] = await Promise.all([
+    d.select().from(t.cameras).where(eq(t.cameras.farmId, c.var.farmId)).orderBy(t.cameras.id),
+    d.select().from(t.cameraEvents).where(and(eq(t.cameraEvents.farmId, c.var.farmId), gte(t.cameraEvents.ts, since))).orderBy(t.cameraEvents.ts),
+  ]);
+  return c.json({
+    cameras: cams.map((k): Camera => ({ id: k.id, name: k.name, scene: k.scene, online: k.online })),
+    events: evs.map((e): CameraEvent => ({ id: e.id, cameraId: e.cameraId, ts: e.ts, level: e.level, text: e.text, confidence: e.confidence })),
+  });
 });
 
 app.post('/farms/:farmId/animals', async (c) => {
