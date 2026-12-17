@@ -91,7 +91,7 @@ function step() {
   s.fence = o.scenario === 'fence-cut' ? 1.2 + Math.random() * 0.3 : 8.2 + (Math.random() - 0.5) * 0.2;
 }
 
-let first = true;
+let first = true, lastGps = 0;
 async function tick() {
   step();
   const body = {
@@ -101,7 +101,8 @@ async function tick() {
       { metric: 'hay_days', value: s.hay },
     ],
     acks,
-    gps: collars.length ? gpsAt([Date.now()]) : undefined,
+    // a collar reports every 5 minutes (also keeps D1 writes low: 20 collars ≈ 5 800 rows a day)
+    gps: collars.length && Date.now() - lastGps >= 5 * 60_000 ? (lastGps = Date.now(), gpsAt([Date.now()])) : undefined,
     cameras: CAMS.length && first ? CAMS : undefined,
     detections: CAMS.length && Math.random() < 0.05 ? [detection(Date.now())] : undefined,
   };
