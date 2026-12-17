@@ -6,7 +6,8 @@ import { and, desc, eq, gt, gte, inArray, isNull, like, or, sql } from 'drizzle-
 import type { BatchItem } from 'drizzle-orm/batch';
 import type { z } from 'zod';
 import {
-  registerInput, loginInput, animalInput, animalPatch, parseEid, memberInput, thresholdsInput, alertPatch, commandInput, ingestInput,
+  registerInput, loginInput, animalInput, animalPatch, parseEid, memberInput, modItemInput, modLogInput, STORE_MODULES,
+  type StoreModule, type ModItem, type ModLog, type ModSensor, type ModData, thresholdsInput, alertPatch, commandInput, ingestInput,
   DEFAULT_MODULES, METRICS, MODULES, isMetric,
   type Alert, type Animal, type Me, type Member, type ModuleId, type Overview, type Role, type Thresholds,
   type RegistryAnimal, type RfidRead, type GpsCollar, type Camera, type CameraEvent,
@@ -95,7 +96,7 @@ app.post('/auth/logout', async (c) => {
 
 /* everything below needs a session, except the gateway endpoint */
 app.use('*', async (c, next) => {
-  if (c.req.path.startsWith('/api/auth/') || c.req.path.startsWith('/api/ingest')) return next();
+  if (c.req.path.startsWith('/api/auth/') || c.req.path.startsWith('/api/ingest') || c.req.path.startsWith('/api/gateway/')) return next();
   const tok = getCookie(c, SESSION_COOKIE);
   if (!tok) fail(401, 'Нэвтрээгүй байна');
   const [s] = await db(c).select({ userId: t.sessions.userId }).from(t.sessions)
@@ -296,6 +297,77 @@ app.delete('/farms/:farmId/animals/:id', async (c) => {
   return c.json({ ok: true });
 });
 
+/* ---------------- module pages: set-up, journal, sensors ---------------- */
+const MOD_KEEP_MS = 30 * 24 * 3600_000;
+function storeModule(c: C): StoreModule {
+  const m = c.req.param('module') ?? '';
+  if (!(STORE_MODULES as readonly string[]).includes(m)) fail(404, 'Ийм модуль алга');
+  return m as StoreModule;
+}
+const parseData = (s: string): Record<string, unknown> => { try { return JSON.parse(s) as Record<string, unknown>; } catch { return {}; } };
+const toLog = (r: typeof t.modLogs.$inferSelect): ModLog => ({ id: r.id, kind: r.kind, item: r.item, ts: r.ts, data: parseData(r.data), by: r.by });
+
+app.get('/farms/:farmId/mod/:module', async (c) => {
+  const module = storeModule(c), farmId = c.var.farmId, d = db(c), now = Date.now();
+  const hours = Math.max(1, Math.min(24 * 14, Number(c.req.query('hours')) || 48));
+  const days = Math.max(1, Math.min(30, Number(c.req.query('days')) || 30));
+  const [items, logs, rows] = await d.batch([
+    d.select().from(t.modItems).where(and(eq(t.modItems.farmId, farmId), eq(t.modItems.module, module))).orderBy(t.modItems.id),
+    d.select().from(t.modLogs).where(and(eq(t.modLogs.farmId, farmId), eq(t.modLogs.module, module), gt(t.modLogs.ts, now - days * 864e5))).orderBy(desc(t.modLogs.ts)).limit(2000),
+    d.select().from(t.sensor5m).where(and(eq(t.sensor5m.farmId, farmId), like(t.sensor5m.key, `${module}.%`), gt(t.sensor5m.bucket, now - hours * 3600_000))).orderBy(t.sensor5m.bucket),
+  ]);
+  const sensors: Record<string, ModSensor> = {};
+  let gateway: number | null = null;
+  for (const r of rows) {
+    const k = (sensors[r.key] ??= { v: r.last, ts: r.lastTs, h: [] });
+    k.h.push([r.bucket, Math.round((r.sum / r.n) * 1000) / 1000, r.min, r.max]);
+    if (r.lastTs >= k.ts) { k.v = r.last; k.ts = r.lastTs; }
+    if (gateway == null || r.lastTs > gateway) gateway = r.lastTs;
+  }
+  return c.json({
+    module, sensors, gateway,
+    items: items.map((i): ModItem => ({ id: i.id, kind: i.kind, data: parseData(i.data), updatedAt: i.updatedAt })),
+    logs: logs.map(toLog),
+  } satisfies ModData);
+});
+
+app.put('/farms/:farmId/mod/:module/items/:id', async (c) => {
+  const module = storeModule(c), farmId = c.var.farmId, id = c.req.param('id'), d = db(c);
+  if (!/^[A-Za-z0-9_-]{1,40}$/.test(id)) fail(400, 'Буруу дугаар');
+  const inp = await body(c, modItemInput);
+  const [cnt] = await d.select({ n: sql<number>`count(*)` }).from(t.modItems).where(and(eq(t.modItems.farmId, farmId), eq(t.modItems.module, module)));
+  if ((cnt?.n ?? 0) >= 300) {
+    const [has] = await d.select({ id: t.modItems.id }).from(t.modItems).where(and(eq(t.modItems.farmId, farmId), eq(t.modItems.module, module), eq(t.modItems.id, id)));
+    if (!has) fail(400, 'Нэг модульд 300-аас олон зүйл бүртгэх боломжгүй');
+  }
+  const row = { farmId, module, id, kind: inp.kind, data: JSON.stringify(inp.data), updatedAt: Date.now() };
+  await d.insert(t.modItems).values(row).onConflictDoUpdate({ target: [t.modItems.farmId, t.modItems.module, t.modItems.id], set: { kind: row.kind, data: row.data, updatedAt: row.updatedAt } });
+  return c.json({ id, kind: row.kind, data: inp.data, updatedAt: row.updatedAt } satisfies ModItem);
+});
+
+app.delete('/farms/:farmId/mod/:module/items/:id', async (c) => {
+  const module = storeModule(c);
+  ownerOnly(c);
+  await db(c).delete(t.modItems).where(and(eq(t.modItems.farmId, c.var.farmId), eq(t.modItems.module, module), eq(t.modItems.id, c.req.param('id'))));
+  return c.json({ ok: true });
+});
+
+app.post('/farms/:farmId/mod/:module/logs', async (c) => {
+  const module = storeModule(c), inp = await body(c, modLogInput), now = Date.now();
+  const ts = inp.ts ?? now;
+  if (ts > now + 5 * 60_000 || ts < now - 365 * 864e5) fail(400, 'Огноо буруу байна');
+  const [u] = await db(c).select({ name: t.users.name }).from(t.users).where(eq(t.users.id, c.var.userId));
+  const row = { id: crypto.randomUUID(), farmId: c.var.farmId, module, kind: inp.kind, item: inp.item ?? null, ts, data: JSON.stringify(inp.data), by: u?.name ?? null };
+  await db(c).insert(t.modLogs).values(row);
+  return c.json(toLog(row), 201);
+});
+
+app.delete('/farms/:farmId/mod/:module/logs/:id', async (c) => {
+  const module = storeModule(c);
+  await db(c).delete(t.modLogs).where(and(eq(t.modLogs.farmId, c.var.farmId), eq(t.modLogs.module, module), eq(t.modLogs.id, c.req.param('id'))));
+  return c.json({ ok: true });
+});
+
 /* ---------------- members ---------------- */
 app.get('/farms/:farmId/members', async (c) => c.json(await members(c, c.var.farmId)));
 
@@ -407,10 +479,35 @@ async function ingestModules(c: C, farmId: string, inp: z.output<typeof ingestIn
       .bind(farmId, JSON.stringify(reads.map((r) => [r.eid, r.ts, r.source]))));
     fixStmts.push(c.env.DB.prepare('DELETE FROM rfid_reads WHERE farm_id = ?1 AND ts < ?2').bind(farmId, now - KEEP_FIXES_MS));
   }
+  // sensors: fold into 5-minute buckets (sum/n so repeated posts within a bucket average out)
+  const sb = new Map<string, [string, number, number, number, number, number, number, number]>();
+  for (const r of inp.sensors ?? []) {
+    const ts = r.ts ?? now; if (!ok(ts)) continue;
+    const bucket = Math.floor(ts / 300_000) * 300_000, k = r.key + '|' + bucket, e = sb.get(k);
+    if (!e) sb.set(k, [r.key, bucket, r.value, 1, r.value, r.value, r.value, ts]);
+    else { e[2] += r.value; e[3]++; e[4] = Math.min(e[4], r.value); e[5] = Math.max(e[5], r.value); if (ts >= e[7]) { e[6] = r.value; e[7] = ts; } }
+  }
+  if (sb.size) {
+    for (const [key] of sb.values()) turnOn.push(key.split('.')[0] as ModuleId);
+    fixStmts.push(c.env.DB.prepare(`INSERT INTO sensor_5m (farm_id, key, bucket, sum, n, min, max, last, last_ts)
+      SELECT ?1, value->>0, value->>1, value->>2, value->>3, value->>4, value->>5, value->>6, value->>7 FROM json_each(?2) WHERE true
+      ON CONFLICT (farm_id, key, bucket) DO UPDATE SET sum = sum + excluded.sum, n = n + excluded.n, min = min(min, excluded.min), max = max(max, excluded.max),
+        last = CASE WHEN excluded.last_ts >= last_ts THEN excluded.last ELSE last END, last_ts = max(last_ts, excluded.last_ts)`)
+      .bind(farmId, JSON.stringify([...sb.values()])));
+    if (Math.random() < 0.02) fixStmts.push(c.env.DB.prepare('DELETE FROM sensor_5m WHERE farm_id = ?1 AND bucket < ?2').bind(farmId, now - MOD_KEEP_MS));
+  }
+  const evs = (inp.events ?? []).filter((e) => ok(e.ts));
+  if (evs.length) {
+    evs.forEach((e) => turnOn.push(e.module as ModuleId));
+    // one statement, the rows as a JSON array (D1 allows 100 bound values per statement)
+    fixStmts.push(c.env.DB.prepare(`INSERT INTO mod_logs (id, farm_id, module, kind, item, ts, data, by)
+      SELECT value->>0, ?1, value->>1, value->>2, value->>3, value->>4, value->>5, NULL FROM json_each(?2)`)
+      .bind(farmId, JSON.stringify(evs.map((e) => [crypto.randomUUID(), e.module, e.kind, e.item ?? null, e.ts, JSON.stringify(e.data ?? {})]))));
+  }
   const det = (inp.detections ?? []).filter((e) => ok(e.ts));
   if (det.length) stmts.push(d.insert(t.cameraEvents).values(det.map((e) => ({ id: crypto.randomUUID(), farmId, cameraId: e.camera, ts: e.ts, level: e.level, text: e.text, confidence: e.confidence }))));
   const active = new Set((await d.select({ m: t.farmModules.moduleId }).from(t.farmModules).where(and(eq(t.farmModules.farmId, farmId), eq(t.farmModules.active, true)))).map((r) => r.m));
-  const add = turnOn.filter((m) => !active.has(m));
+  const add = [...new Set(turnOn)].filter((m) => !active.has(m) && m in MODULES);
   for (const m of add) stmts.push(d.insert(t.farmModules).values({ farmId, moduleId: m, active: true }).onConflictDoUpdate({ target: [t.farmModules.farmId, t.farmModules.moduleId], set: { active: true } }));
   if (stmts.length) await d.batch(stmts as [BatchItem<'sqlite'>, ...BatchItem<'sqlite'>[]]);
   if (fixStmts.length) await c.env.DB.batch(fixStmts);
@@ -425,8 +522,30 @@ app.post('/ingest', async (c) => {
   if (!dev) fail(401, 'Токен буруу');
   const inp = await body(c, ingestInput);
   const farmId = dev!.farmId;
-  if (inp.gps?.length || inp.cameras?.length || inp.detections?.length || inp.rfid?.length) await ingestModules(c, farmId, inp);
-  return c.json(await hub(c, farmId).ingest(farmId, inp));
+  if (inp.gps?.length || inp.cameras?.length || inp.detections?.length || inp.rfid?.length || inp.sensors?.length || inp.events?.length) await ingestModules(c, farmId, inp);
+  const res = await hub(c, farmId).ingest(farmId, inp);
+  return c.json({ ...res, modCommands: await takeModCommands(c, farmId) });
+});
+
+/* module commands (open gate, start drone mission, curtain, snapshot…) the farmer asked for in the last 24 h that no
+   gateway has collected yet: handed out once, marked sent */
+async function takeModCommands(c: C, farmId: string) {
+  const { results } = await c.env.DB.prepare(`UPDATE mod_logs SET data = json_set(data, '$.sent', ?2)
+    WHERE farm_id = ?1 AND kind = 'command' AND ts > ?3 AND json_extract(data, '$.sent') IS NULL
+    RETURNING id, module, item, ts, data, by`).bind(farmId, Date.now(), Date.now() - 864e5).all<{ id: string; module: string; item: string | null; ts: number; data: string; by: string | null }>();
+  return results.map((r) => ({ id: r.id, module: r.module, item: r.item, ts: r.ts, data: parseData(r.data), by: r.by }));
+}
+
+/* what the farmer set up in the module pages (gates, zones, schedules, collar interval…), for the gateway */
+app.get('/gateway/config', async (c) => {
+  const auth = c.req.header('authorization') ?? '';
+  const token = auth.startsWith('Bearer ') ? auth.slice(7) : '';
+  const [dev] = token ? await db(c).select({ farmId: t.devices.farmId }).from(t.devices).where(eq(t.devices.tokenHash, await sha256(token))) : [];
+  if (!dev) fail(401, 'Токен буруу');
+  const items = await db(c).select().from(t.modItems).where(eq(t.modItems.farmId, dev!.farmId));
+  const out: Record<string, ModItem[]> = {};
+  for (const i of items) (out[i.module] ??= []).push({ id: i.id, kind: i.kind, data: parseData(i.data), updatedAt: i.updatedAt });
+  return c.json({ modules: out });
 });
 
 app.notFound((c) => c.json({ error: 'Олдсонгүй' }, 404));

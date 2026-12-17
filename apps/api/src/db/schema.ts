@@ -156,3 +156,36 @@ export const readings5m = sqliteTable('readings_5m', {
   max: real('max').notNull(),
   n: integer('n').notNull(),
 }, (t) => [primaryKey({ columns: [t.farmId, t.metric, t.bucket] })]);
+
+/* module pages: the farmer's set-up (tanks, fence lines, gates, barns, feeds…), a journal, sensor aggregates */
+export const modItems = sqliteTable('mod_items', {
+  farmId: text('farm_id').notNull().references(() => farms.id, { onDelete: 'cascade' }),
+  module: text('module').notNull(),
+  id: text('id').notNull(),
+  kind: text('kind').notNull(),
+  data: text('data').notNull(),
+  updatedAt: ts('updated_at').notNull(),
+}, (t) => [primaryKey({ columns: [t.farmId, t.module, t.id] })]);
+
+export const modLogs = sqliteTable('mod_logs', {
+  id: text('id').primaryKey(),
+  farmId: text('farm_id').notNull().references(() => farms.id, { onDelete: 'cascade' }),
+  module: text('module').notNull(),
+  kind: text('kind').notNull(),
+  item: text('item'),
+  ts: ts('ts').notNull(),
+  data: text('data').notNull(),
+  by: text('by'),
+}, (t) => [index('mod_logs_farm').on(t.farmId, t.module, t.ts)]);
+
+export const sensor5m = sqliteTable('sensor_5m', {
+  farmId: text('farm_id').notNull().references(() => farms.id, { onDelete: 'cascade' }),
+  key: text('key').notNull(),
+  bucket: ts('bucket').notNull(),
+  sum: real('sum').notNull(),
+  n: integer('n').notNull(),
+  min: real('min').notNull(),
+  max: real('max').notNull(),
+  last: real('last').notNull(),
+  lastTs: ts('last_ts').notNull(),
+}, (t) => [primaryKey({ columns: [t.farmId, t.key, t.bucket] })]);

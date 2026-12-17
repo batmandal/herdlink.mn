@@ -273,16 +273,25 @@ pre{margin:8px 0 0;padding:12px;border-radius:6px;background:var(--surface-2);bo
   .top-in{gap:8px 16px}
   .top{position:static}
 }
+.fgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px 16px}
+.fld{display:grid;gap:4px;font-size:12.5px;color:var(--muted)}
+.fld input{padding:6px 9px;border:1px solid var(--line-strong);border-radius:6px;background:var(--surface);color:var(--fg);font-family:var(--font-mono);font-size:13px;min-width:0}
+.fld.chk{display:flex;align-self:end;padding-bottom:6px;color:var(--fg)}
+.pts{align-items:center}
+.note-f{display:flex;gap:8px;flex-wrap:wrap;padding:10px 16px;border-bottom:1px solid var(--line)}
+.note-f .fld{flex:1 1 160px}
+@media (max-width:640px){.fgrid{grid-template-columns:minmax(0,1fr)}}
 @media (prefers-reduced-motion:reduce){.alarm-sum.flash,.alist li.unack .prio,svg .unack{animation:none}}
 </style>
 
 <header class="top">
   <div class="top-in gut">
     <div class="site">
-      <h1>Худгийн усны станц</h1>
-      <span>Мал усалгааны цэг · KH-01</span>
+      <h1 id="siteName">Худгийн усны станц</h1>
+      <span id="siteSub">Мал усалгааны цэг · KH-01</span>
     </div>
-    <div class="stat"><span class="badge-sim">Симуляц</span></div>
+    <div class="tabs pts" id="ptTabs" hidden></div>
+    <div class="stat" id="simBadge"><span class="badge-sim">Симуляц</span></div>
     <div class="stat"><i class="led" id="commLed"></i><span id="commText">RTU-01 холбогдсон</span></div>
     <div class="stat">Шинэчлэгдсэн <b class="mono" id="ageText">0 с өмнө</b></div>
     <div class="stat">Цаг <b class="mono" id="clockText">--:--:--</b></div>
@@ -316,7 +325,29 @@ pre{margin:8px 0 0;padding:12px;border-radius:6px;background:var(--surface-2);bo
 </section>
 
 <main class="gut" id="app">
-  <section class="kpis" aria-label="Гол үзүүлэлт">
+  <section class="card" id="setupCard" hidden>
+    <div class="card-h"><h2 id="setupTitle">Усны цэг нэмэх</h2><span class="note">Худаг, нөөцийн сав, онгоцны мэдээлэл</span></div>
+    <div class="card-b" style="display:grid;gap:12px">
+      <p class="prose" id="setupEmpty" hidden>Энэ фермд усны цэг бүртгэгдээгүй байна. Худаг, сав, онгоцоо нэмбэл мэдрэгчийн өгөгдөл, дохио, тушаал энд харагдана.</p>
+      <div class="fgrid">
+        <label class="fld">Нэр<input id="fName" maxlength="40" placeholder="Худгийн усны станц"></label>
+        <label class="fld">Код<input id="fCode" maxlength="20" placeholder="KH-01"></label>
+        <label class="fld">Контроллер (RTU)<input id="fRtu" maxlength="20" placeholder="RTU-01"></label>
+        <label class="fld">Савны багтаамж, л<input id="fTank" type="number" min="0" max="200000" step="50" placeholder="5000"></label>
+        <label class="fld">Онгоцны багтаамж, л<input id="fTrough" type="number" min="0" max="20000" step="10" placeholder="400"></label>
+        <label class="fld">Насосны хүчин чадал, л/мин<input id="fPump" type="number" min="0" max="1000" step="1" placeholder="30"></label>
+        <label class="chk fld"><span>Савны халаагчтай</span><input type="checkbox" id="fHeat" checked></label>
+      </div>
+      <div class="row-btn" id="setupBtns">
+        <button type="button" class="btn sm pri" id="sSave">Сав нэмэх</button>
+        <button type="button" class="btn sm" id="sCancel">Болих</button>
+        <button type="button" class="btn sm danger" id="sDel">Устгах</button>
+      </div>
+      <div class="confirm" id="sConfirm" hidden><span id="sConfirmTxt">Энэ усны цэгийг устгах уу?</span><button type="button" class="btn sm pri" id="sYes">Батлах</button><button type="button" class="btn sm" id="sNo">Болих</button></div>
+      <div class="cmdstat" id="stSetup"></div>
+    </div>
+  </section>
+  <section class="kpis" id="kpiSec" aria-label="Гол үзүүлэлт">
     <article class="card kpi" id="kTank">
       <div class="k-h"><span>Савны түвшин</span><span class="tag">LT-101</span></div>
       <div class="k-v"><b id="kTankV">--</b><small>%</small></div>
@@ -355,7 +386,7 @@ pre{margin:8px 0 0;padding:12px;border-radius:6px;background:var(--surface-2);bo
     </article>
   </section>
 
-  <section class="g-main">
+  <section class="g-main" id="mainSec">
     <div class="col">
     <article class="card" id="mimicCard">
       <div class="card-h">
@@ -392,7 +423,7 @@ pre{margin:8px 0 0;padding:12px;border-radius:6px;background:var(--surface-2);bo
   <!-- RTU -->
   <rect class="equip" x="560" y="30" width="160" height="58" rx="6"/>
   <circle id="rtuLed" class="led-ok" cx="580" cy="50" r="5"/>
-  <text class="tagt" x="592" y="54">RTU-01</text>
+  <text class="tagt" id="rtuTag" x="592" y="54">RTU-01</text>
   <text class="lbl" id="rtuText" x="575" y="76">Холбогдсон</text>
 
   <!-- ambient -->
@@ -415,7 +446,7 @@ pre{margin:8px 0 0;padding:12px;border-radius:6px;background:var(--surface-2);bo
   <g id="tankScale"></g>
   <g class="abadge" id="tankBadge" style="display:none"><rect x="238" y="98" width="30" height="18" rx="3"/><text x="253" y="111" text-anchor="middle">LL</text></g>
   <text class="tagt" x="320" y="380" text-anchor="middle">T-101 Нөөцийн сав</text>
-  <text class="lbl" x="320" y="395" text-anchor="middle">5,000 L</text>
+  <text class="lbl" id="tankCapTxt" x="320" y="395" text-anchor="middle">5,000 L</text>
   <!-- LT-101 -->
   <line class="lead" x1="380" y1="74" x2="380" y2="90"/>
   <circle class="bubble" id="lt101b" cx="380" cy="58" r="16"/><text class="tagt" x="380" y="62" text-anchor="middle">LT</text>
@@ -457,7 +488,7 @@ pre{margin:8px 0 0;padding:12px;border-radius:6px;background:var(--surface-2);bo
   <circle class="bubble" id="lt102b" cx="860" cy="308" r="16"/><text class="tagt" x="860" y="312" text-anchor="middle">LT</text>
   <text class="lbl" x="838" y="302" text-anchor="end">LT-102</text>
   <text class="val" id="lt102v" x="838" y="318" text-anchor="end">--</text>
-  <text class="tagt" x="932" y="442" text-anchor="end">T-102 Онгоц · 400 л</text>
+  <text class="tagt" id="troughCapTxt" x="932" y="442" text-anchor="end">T-102 Онгоц · 400 л</text>
   <text class="lbl" id="floatTxt" x="932" y="457" text-anchor="end">LS-102 хөвүүр нээлттэй</text>
   <g id="herd"></g>
   <text class="tagt" x="566" y="410">Сүрэг</text><text class="lbl" id="herdTxt" x="566" y="456">Хэрэглээ --</text>
@@ -558,7 +589,7 @@ pre{margin:8px 0 0;padding:12px;border-radius:6px;background:var(--surface-2);bo
           <div class="cmdstat" id="stPump"></div>
         </section>
 
-        <section>
+        <section id="heatSec">
           <h3>Савны халаагч <span class="tag">EH-101 · 1.5 кВт</span></h3>
           <div class="seg" role="group" aria-label="Халаагчийн горим">
             <button type="button" id="hAuto" aria-pressed="true">Автомат</button>
@@ -584,20 +615,25 @@ pre{margin:8px 0 0;padding:12px;border-radius:6px;background:var(--surface-2);bo
   </section>
 
 
-  <section class="g-even">
+  <section class="g-even" id="logSec">
     <article class="card">
       <div class="card-h"><h2>Үйл явдлын бүртгэл</h2><span class="note">Хэрэглэгчийн үйлдэл, системийн үйл явдал, дохио</span></div>
+      <div class="note-f" id="noteForm" hidden>
+        <label class="fld">Тэмдэглэл<input id="nText" maxlength="200" placeholder="Онгоц цэвэрлэсэн, ус зөөж нэмсэн…"></label>
+        <label class="fld" style="flex:0 1 120px">Ус нэмсэн, л<input id="nLit" type="number" min="0" max="100000" step="10"></label>
+        <button type="button" class="btn sm pri" id="nAdd" style="align-self:end;margin-bottom:2px">Тэмдэглэх</button>
+      </div>
       <ul class="log" id="log"></ul>
     </article>
   </section>
 
-  <section class="g-even">
+  <section class="g-even" id="dataSec">
     <article class="card">
       <div class="card-h"><h2>Өгөгдлийн холболт</h2><span class="note">Бодит контроллерээс шаардагдах өгөгдөл</span></div>
       <div class="card-b" style="display:grid;gap:10px">
-        <p class="prose">Хуудас секунд тутам нэг телеметрийн мессеж уншиж, тушаал буцааж илгээнэ. Симуляцид дотоод загвар хариулна. Бодит станцад <code>SimSource</code> -ийг ижил JSON илгээж, ижил тушаал хүлээн авдаг gateway adapter-аар (WebSocket дээрх MQTT эсвэл REST) солино.</p>
+        <p class="prose" id="dataProse">Хуудас секунд тутам нэг телеметрийн мессеж уншиж, тушаал буцааж илгээнэ. Симуляцид дотоод загвар хариулна. Бодит станцад <code>SimSource</code> -ийг ижил JSON илгээж, ижил тушаал хүлээн авдаг gateway adapter-аар (WebSocket дээрх MQTT эсвэл REST) солино.</p>
         <details id="jsonDetails"><summary>Шууд телеметрийн мессеж</summary><pre id="jsonOut">{}</pre></details>
-        <details><summary>Тушаалын формат</summary><pre>{ "cmd": "valve",    "value": 60 }
+        <details><summary>Тушаалын формат</summary><pre id="cmdFmt">{ "cmd": "valve",    "value": 60 }
 { "cmd": "mode",     "value": "auto" | "manual" }
 { "cmd": "pump",     "value": true | false }
 { "cmd": "pumpAuto", "value": true | false }
@@ -609,7 +645,7 @@ Reply: { "ok": true }  or  { "ok": false, "error": "..." }</pre></details>
       </div>
     </article>
   </section>
-  <section>
+  <section id="simSec">
     <article class="card sim-card">
       <div class="card-h"><h2>Симуляцийн оролт</h2><span class="note">Зөвхөн туршилтад. Бодит RTU холбогдоход устгана.</span></div>
       <div class="card-b sim-grid">
@@ -639,7 +675,12 @@ Reply: { "ok": true }  or  { "ok": false, "error": "..." }</pre></details>
 const $=id=>document.getElementById(id);
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const reduced=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-const CFG={tankCap:5000,troughCap:400,maxFlow:40,pumpRate:30,herdPeak:9};
+const CFG={tankCap:5000,troughCap:400,maxFlow:40,pumpRate:30,herdPeak:9,heater:true};
+/* Inside the HerdLink app (HLM.real) the page shows the farm's own water points (items kind 'point') and their sensors
+   'water.<measure>:<pointId>'; standalone it runs the simulation below. */
+const REAL=!!(window.HLM&&HLM.real);
+const STALE_MS=30*60e3, GAP=REAL?11*60e3:180000, NC='Мэдрэгч холбогдоогүй';
+const R={pid:null,last:null,localEv:[]};
 
 /* =====================================================================
    PROCESS MODEL + CONTROLLER (stands in for RTU-01 in simulation mode)
@@ -745,7 +786,26 @@ const SimSource={
     });
   }
 };
-const Source=SimSource;
+/* Real adapter (HerdLink app): commands are written to the farm journal (HLM.log 'command') for the gateway to pick up;
+   pump on/off also goes to the farm command API. Nothing is applied locally: the state changes when the device reports. */
+const RealSource={
+  async send(cmd,label){
+    if(!REAL||!R.pid)throw new Error('усны цэг сонгоогүй');
+    if(HLM.gateway==null)throw new Error('төхөөрөмж холбогдоогүй');
+    if(cmd.cmd==='pump'){
+      let r;
+      try{r=await fetch('/api/farms/'+encodeURIComponent(HLM.farmId)+'/commands',{method:'POST',credentials:'same-origin',headers:{'content-type':'application/json'},body:JSON.stringify({kind:cmd.value?'pump_on':'pump_off'})});}
+      catch(e){throw new Error('сүлжээнд холбогдож чадсангүй');}
+      if(!r.ok){const d=await r.json().catch(()=>({}));throw new Error(d.error||'алдаа '+r.status);}
+    }
+    if(cmd.cmd==='setpoint'){const it=HLM.item(R.pid);if(it){const d=Object.assign({},it.data);d.sp=Object.assign({},SP0,d.sp,{[cmd.key]:+cmd.value});await HLM.save('point',R.pid,d);}}
+    const data={cmd:cmd.cmd,value:cmd.value,label};if(cmd.key)data.key=cmd.key;
+    await HLM.log('command',data,{item:R.pid});
+  }
+};
+const SP0={troughStart:60,troughStop:92,pumpStart:30,pumpStop:95,heaterSp:4};
+const LIM0={tankL:25,tankLL:10,troughL:20,troughLL:8,freeze:2};
+const Source=REAL?RealSource:SimSource;
 
 /* =====================================================================
    DASHBOARD
@@ -759,7 +819,7 @@ const p2=n=>String(n).padStart(2,'0');
 const hhmm=ms=>{const d=new Date(ms);return p2(d.getHours())+':'+p2(d.getMinutes());};
 const hhmmss=ms=>{const d=new Date(ms);return hhmm(ms)+':'+p2(d.getSeconds());};
 function dur(min){if(!isFinite(min)||min<0)return '--';if(min>=1440){const hr=Math.round(min/60);return hr<100?hr+' ц':Math.round(min/1440)+' хоног';}if(min>=60)return Math.floor(min/60)+' ц '+p2(Math.round(min%60))+' мин';return Math.round(min)+' мин';}
-const simNow=()=>T?Date.parse(T.ts):ctrl.t;
+const simNow=()=>REAL?Date.now():T?Date.parse(T.ts):ctrl.t;
 
 function pushHist(s){
   const t=Date.parse(s.ts);
@@ -772,6 +832,7 @@ function pushHist(s){
 /* ---------- event log ---------- */
 const logEl=$('log');
 function addLog(t,src,msg){
+  if(REAL){R.localEv.push({t,src,msg});renderLog();return;}
   const li=document.createElement('li');li.dataset.k=src;
   li.innerHTML='<time></time><span class="src"></span><span></span>';
   li.children[0].textContent=hhmm(t);li.children[1].textContent=({System:'Систем',Operator:'Хэрэглэгч',Alarm:'Дохио'})[src]||src;li.children[2].textContent=msg;
@@ -784,27 +845,28 @@ const alarms=new Map(); let discSince=null;
 const lvl=()=>T&&T.tank.quality==='good'?T.tank.level_pct:null;
 const hy=(id,cond,clear)=>alarms.get(id)&&alarms.get(id).active?!clear:cond; // 1% deadband before clearing
 const DEFS=[
-  {id:'COMM',p:1,tag:'RTU-01',msg:()=>'Контроллертой холболт тасарлаа',test:()=>staleSec()>10},
+  {id:'COMM',p:1,tag:'RTU-01',msg:()=>'Контроллертой холболт тасарлаа',test:()=>REAL?R.last!=null&&isStale():staleSec()>10},
   {id:'LT101',p:2,tag:'LT-101',msg:()=>'Савны түвшний мэдрэгч гэмтэлтэй',test:()=>T.tank.quality==='bad'},
   {id:'TANK_LL',p:1,tag:'LT-101',msg:()=>'Савны түвшин маш бага: '+fmt(lvl(),1)+'% (хязгаар '+LIM.tankLL+'%)',test:()=>lvl()!=null&&hy('TANK_LL',lvl()<=LIM.tankLL,lvl()>LIM.tankLL+1)},
   {id:'TANK_L',p:3,tag:'LT-101',msg:()=>'Савны түвшин бага: '+fmt(lvl(),1)+'% (хязгаар '+LIM.tankL+'%)',test:()=>lvl()!=null&&lvl()>LIM.tankLL&&hy('TANK_L',lvl()<=LIM.tankL,lvl()>LIM.tankL+1)},
-  {id:'TR_LL',p:1,tag:'LT-102',msg:()=>'Онгоц хоосрох дөхлөө: '+fmt(T.trough.level_pct,1)+'%',test:()=>hy('TR_LL',T.trough.level_pct<=LIM.troughLL,T.trough.level_pct>LIM.troughLL+1)},
-  {id:'TR_L',p:3,tag:'LT-102',msg:()=>'Онгоцны түвшин бага: '+fmt(T.trough.level_pct,1)+'% (хязгаар '+LIM.troughL+'%)',test:()=>T.trough.level_pct>LIM.troughLL&&hy('TR_L',T.trough.level_pct<=LIM.troughL,T.trough.level_pct>LIM.troughL+1)},
+  {id:'TR_LL',p:1,tag:'LT-102',msg:()=>'Онгоц хоосрох дөхлөө: '+fmt(T.trough.level_pct,1)+'%',test:()=>T.trough.level_pct!=null&&hy('TR_LL',T.trough.level_pct<=LIM.troughLL,T.trough.level_pct>LIM.troughLL+1)},
+  {id:'TR_L',p:3,tag:'LT-102',msg:()=>'Онгоцны түвшин бага: '+fmt(T.trough.level_pct,1)+'% (хязгаар '+LIM.troughL+'%)',test:()=>T.trough.level_pct!=null&&T.trough.level_pct>LIM.troughLL&&hy('TR_L',T.trough.level_pct<=LIM.troughL,T.trough.level_pct>LIM.troughL+1)},
   {id:'FROZEN',p:1,tag:'TT-101',msg:()=>'Ус хөлдсөн: '+fmt(T.water_temp_c,1)+' °C, тэжээл хаагдсан',test:()=>T.frozen},
-  {id:'FREEZE',p:2,tag:'TT-101',msg:()=>'Ус хөлдөх дөхсөн: '+fmt(T.water_temp_c,1)+' °C',test:()=>!T.frozen&&T.water_temp_c<=LIM.freeze},
+  {id:'FREEZE',p:2,tag:'TT-101',msg:()=>'Ус хөлдөх дөхсөн: '+fmt(T.water_temp_c,1)+' °C',test:()=>T.water_temp_c!=null&&!T.frozen&&T.water_temp_c<=LIM.freeze},
   {id:'XV_DISC',p:2,tag:'XV-101',msg:()=>'Хавхлага тушаалыг дагахгүй байна (тушаал '+T.valve.cmd_pct+'%, байрлал '+T.valve.pos_pct+'%)',test:()=>discSince!=null&&simNow()-discSince>30000}
 ];
-function staleSec(){return lastRx?(performance.now()-lastRx)/1000:0;}
+function staleSec(){if(REAL)return R.last?Math.max(0,(Date.now()-R.last)/1000):Infinity;return lastRx?(performance.now()-lastRx)/1000:0;}
+function isStale(){return REAL?staleSec()*1000>STALE_MS:staleSec()>3;}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!ctrl.faults.comm)lastRx=performance.now();});
 function evalAlarms(){
   if(!T)return;
-  if(Math.abs(T.valve.cmd_pct-T.valve.pos_pct)>10){if(discSince==null)discSince=simNow();}else discSince=null;
-  const now=staleSec()>3?simNow()+staleSec()*1000*SimSource.speed:simNow();
+  if(T.valve.cmd_pct!=null&&T.valve.pos_pct!=null&&Math.abs(T.valve.cmd_pct-T.valve.pos_pct)>10){if(discSince==null)discSince=simNow();}else discSince=null;
+  const now=REAL?Date.now():isStale()?simNow()+staleSec()*1000*SimSource.speed:simNow();
   for(const d of DEFS){
     let act=false; try{act=!!d.test();}catch(e){act=false;}
     const a=alarms.get(d.id);
     if(act){
-      if(!a){alarms.set(d.id,{id:d.id,p:d.p,tag:d.tag,msg:d.msg(),since:now,active:true,acked:false});addLog(now,'Alarm','P'+d.p+' '+d.tag+' · '+d.msg());}
+      if(!a){const since=REAL?sinceOf(d.id):now;alarms.set(d.id,{id:d.id,p:d.p,tag:d.tag,msg:d.msg(),since,active:true,acked:REAL&&wasAcked(d.id,since)});addLog(since,'Alarm','P'+d.p+' '+d.tag+' · '+d.msg());}
       else{a.msg=d.msg();if(!a.active){a.active=true;a.acked=false;a.since=now;addLog(now,'Alarm','P'+d.p+' '+d.tag+' · '+a.msg);}}
     }else if(a&&a.active){
       a.active=false;addLog(now,'System','Арилсан: '+d.tag+' · '+a.msg);
@@ -812,7 +874,7 @@ function evalAlarms(){
     }
   }
 }
-function ack(id){const a=alarms.get(id);if(!a||a.acked)return;a.acked=true;addLog(simNow(),'Operator','Хүлээн авсан '+a.tag+' · '+a.msg);if(!a.active)alarms.delete(id);renderAlarms();}
+function ack(id){const a=alarms.get(id);if(!a||a.acked)return;a.acked=true;if(REAL)HLM.log('ack',{alarm:id,label:'Хүлээн авсан '+a.tag+' · '+a.msg},{item:R.pid}).catch(e=>{a.acked=false;renderAlarms();alert(e.message);});else addLog(simNow(),'Operator','Хүлээн авсан '+a.tag+' · '+a.msg);if(!a.active)alarms.delete(id);renderAlarms();}
 $('ackAll').addEventListener('click',()=>{[...alarms.keys()].forEach(ack);});
 $('alarmSum').addEventListener('click',()=>$('alarmCard').scrollIntoView({behavior:reduced?'auto':'smooth',block:'center'}));
 const alist=$('alist');
@@ -845,36 +907,40 @@ function rateOver(key,minutes){
 }
 function avgOver(key,minutes){if(!hist.length)return null;const tgt=hist[hist.length-1].t-minutes*60000;let s=0,n=0;for(let i=hist.length-1;i>=0&&hist[i].t>=tgt;i--){if(hist[i][key]!=null){s+=hist[i][key];n++;}}return n?s/n:null;}
 function setSev(el,p){el.dataset.sev=p||0;}
+const pc=v=>v==null?'--':Math.round(v);
+const heatTxt=()=>T.heater.on==null?'--':T.heater.on?'асаалттай':'унтраастай';
+const pumpTxt=()=>T.pump.running==null?'--':T.pump.running?'АЖИЛЛАЖ · '+fmt(T.pump.current_a,1)+' A':'ЗОГССОН';
 function renderKPIs(){
   const tp=T.tank.level_pct, tb=T.trough.level_pct;
   const kT=$('kTank'); kT.classList.toggle('q-bad',T.tank.quality!=='good');
-  $('kTankV').textContent=tp==null?'BAD':fmt(tp,1);
+  $('kTankV').textContent=tp==null?(T.tank.quality==='none'?'--':'BAD'):fmt(tp,1);
   $('kTankBar').style.width=(tp||0)+'%';
   $('kTankL').style.left=LIM.tankL+'%';$('kTankLL').style.left=LIM.tankLL+'%';
   const rT=rateOver('tank',60);
-  $('kTankS').textContent=tp==null?'Мэдрэгч гэмтэлтэй, утга алга':fmt(T.tank.volume_l)+' / '+fmt(T.tank.capacity_l)+' л'+(rT!=null?' · '+fmtSigned(rT)+' %/ц':'');
+  $('kTankS').textContent=tp==null?(T.tank.quality==='none'?NC:'Мэдрэгч гэмтэлтэй, утга алга'):fmt(T.tank.volume_l)+' / '+fmt(T.tank.capacity_l)+' л'+(rT!=null?' · '+fmtSigned(rT)+' %/ц':'');
   const at=topAlarmFor(['TANK_LL','TANK_L','LT101']); setSev(kT,at&&at.p);
-  $('kTroughV').textContent=fmt(tb,1);$('kTroughBar').style.width=tb+'%';
+  $('kTroughV').textContent=fmt(tb,1);$('kTroughBar').style.width=(tb||0)+'%';
   $('kTroughL').style.left=LIM.troughL+'%';$('kTroughLL').style.left=LIM.troughLL+'%';
-  $('kTroughS').textContent=fmt(T.trough.volume_l)+' / '+fmt(T.trough.capacity_l)+' л · '+(T.float_closed?'хөвүүр хаалттай':(T.valve.pos_pct>0?'filling':'дүүргэхгүй байна'));
+  $('kTroughS').textContent=tb==null?NC:fmt(T.trough.volume_l)+' / '+fmt(T.trough.capacity_l)+' л · '+(T.float_closed?'хөвүүр хаалттай':(T.valve.pos_pct>0?(REAL?'дүүргэж байна':'filling'):'дүүргэхгүй байна'));
   const ar=topAlarmFor(['TR_LL','TR_L']); setSev($('kTrough'),ar&&ar.p);
   $('kFlowV').textContent=fmt(T.flow_lpm,1);
-  $('kFlowS').textContent='Нийт '+fmt(T.flow_total_l)+' л';
+  $('kFlowS').textContent=T.flow_lpm==null?NC:'Нийт '+fmt(T.flow_total_l)+' л';
   setSev($('kFlow'),topAlarmFor(['XV_DISC'])?2:0);
   $('kTempV').textContent=fmt(T.water_temp_c,1);
-  $('kTempS').textContent='Агаар '+fmt(T.air_temp_c,1)+' °C · халаагч '+(T.heater.on?'асаалттай':'унтраастай');
+  $('kTempS').textContent=T.water_temp_c==null?NC:'Агаар '+fmt(T.air_temp_c,1)+' °C'+(CFG.heater?' · халаагч '+heatTxt():'');
   const atp=topAlarmFor(['FROZEN','FREEZE']);setSev($('kTemp'),atp&&atp.p);
   const avg=avgOver('flow',360), pumpNet=T.pump.running?CFG.pumpRate-(T.flow_lpm||0):0;
   let ev='--',es='';
   if(T.tank.volume_l==null){ev='--';es='LT-101-ийн зөв утга шаардлагатай';}
   else if(T.pump.running&&pumpNet>0){ev=dur((T.tank.capacity_l-T.tank.volume_l)/pumpNet);es='Дүүргэж байна · дүүрэх хугацаа';}
   else if(avg&&avg>0.05){ev=dur(T.tank.volume_l/avg);es='Дуусах хүртэл, 6 цагийн дундаж хэрэглээ '+fmt(avg,1)+' л/мин';}
+  else if(REAL&&avg==null){ev='--';es='Урсгал хэмжигч (FT-101) холбогдоогүй';}
   else{ev='Тогтвортой';es='Сүүлийн 6 цагт хэрэглээгүй';}
   $('kEtaV').textContent=ev;$('kEtaS').textContent=es;
   const em=(!T.pump.running&&avg&&T.tank.volume_l!=null)?T.tank.volume_l/avg:Infinity;
   setSev($('kEta'),em<180?1:em<720?3:0);
   $('kConsV').textContent=fmt(T.consumption.today_l);
-  $('kConsS').textContent='Өчигдөр '+fmt(T.consumption.yesterday_l)+' л · одоо '+fmt(T.herd_draw_lpm,1)+' л/мин';
+  $('kConsS').textContent=T.consumption.today_l==null&&T.herd_draw_lpm==null?NC:'Өчигдөр '+fmt(T.consumption.yesterday_l)+' л · одоо '+fmt(T.herd_draw_lpm,1)+' л/мин';
 }
 
 /* ---------- colours from tokens ---------- */
@@ -915,7 +981,7 @@ trendCv.addEventListener('pointerleave',()=>{hoverX=null;drawTrend();});
 function niceStep(range,count){const raw=range/count,mag=Math.pow(10,Math.floor(Math.log10(raw))),n=raw/mag;return (n<1.5?1:n<3?2:n<7?5:10)*mag;}
 function drawTrend(){
   const p=prep(trendCv);if(!p)return;const {g,w,h}=p,cfg=TR[trTab];
-  const end=hist.length?hist[hist.length-1].t:Date.now(),start=end-trRange*3600e3;
+  const end=REAL||!hist.length?Date.now():hist[hist.length-1].t,start=end-trRange*3600e3;
   const pts=hist.filter(d=>d.t>=start);
   const L=44,R=12,Tp=10,B=26,pw=w-L-R,ph=h-Tp-B;
   let lo,hi;
@@ -933,14 +999,15 @@ function drawTrend(){
   for(let t=first;t<=end;t+=xStep*60000){const x=Math.round(X(t))+.5;g.strokeStyle=C['--line'];g.beginPath();g.moveTo(x,Tp);g.lineTo(x,Tp+ph);g.stroke();g.fillStyle=C['--muted'];g.fillText(hhmm(t),x,Tp+ph+7);}
   cfg.lims().forEach(([v,col,lab])=>{if(v<lo||v>hi)return;const y=Math.round(Y(v))+.5;g.setLineDash([5,4]);g.strokeStyle=C[col];g.beginPath();g.moveTo(L,y);g.lineTo(w-R,y);g.stroke();g.setLineDash([]);g.fillStyle=C[col];g.textAlign='right';g.textBaseline='bottom';g.fillText(lab,w-R-2,y-2);});
   cfg.series.forEach(([k,,col])=>{g.strokeStyle=C[col];g.lineWidth=1.8;g.beginPath();let prev=null;
-    pts.forEach(d=>{if(d[k]==null){prev=null;return;}const x=X(d.t),y=Y(d[k]);if(prev&&d.t-prev.t<=180000)g.lineTo(x,y);else g.moveTo(x,y);prev=d;});g.stroke();
+    pts.forEach(d=>{if(d[k]==null){prev=null;return;}const x=X(d.t),y=Y(d[k]);if(prev&&d.t-prev.t<=GAP)g.lineTo(x,y);else g.moveTo(x,y);prev=d;});g.stroke();
     let lastP=null;for(let i=pts.length-1;i>=0;i--)if(pts[i][k]!=null){lastP=pts[i];break;}
     if(lastP){g.fillStyle=C[col];g.beginPath();g.arc(X(lastP.t),Y(lastP[k]),3.2,0,7);g.fill();}});
+  if(REAL&&!pts.some(d=>cfg.series.some(s=>d[s[0]]!=null))){g.fillStyle=C['--muted'];g.font='13px "IBM Plex Sans", sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillText(R.last?'Энэ хугацаанд хэмжилт алга':'Мэдрэгч холбогдоогүй. Хэмжилт ирэхэд график энд гарна.',L+pw/2,Tp+ph/2);}
   if(hoverX!=null&&hoverX>=L&&hoverX<=w-R&&pts.length){
     const tt=start+(hoverX-L)/pw*(end-start);let best=pts[0];for(const d of pts)if(Math.abs(d.t-tt)<Math.abs(best.t-tt))best=d;
     const x=Math.round(X(best.t))+.5;g.strokeStyle=C['--muted'];g.setLineDash([2,3]);g.beginPath();g.moveTo(x,Tp);g.lineTo(x,Tp+ph);g.stroke();g.setLineDash([]);
     const lines=[hhmm(best.t)].concat(cfg.series.map(s=>s[1]+': '+(best[s[0]]==null?'өгөгдөлгүй':cfg.fmt(best[s[0]]))));
-    if(cfg.band)lines.push('Насос: '+(best.pump?'running':'stopped'));
+    if(cfg.band)lines.push('Насос: '+(best.pump?(REAL?'ажиллаж байна':'running'):(REAL?'зогссон':'stopped')));
     g.font='11.5px "IBM Plex Mono", monospace';const bw=Math.max(...lines.map(l=>g.measureText(l).width))+18,bh=lines.length*17+10;
     let bx=x+10;if(bx+bw>w-R)bx=x-10-bw;const by=Tp+6;
     g.fillStyle=C['--surface'];g.strokeStyle=C['--line'];g.lineWidth=1;g.beginPath();g.rect(bx,by,bw,bh);g.fill();g.stroke();
@@ -952,7 +1019,8 @@ function drawTrend(){
 
 /* ---------- devices ---------- */
 function renderDevices(){
-  const st=staleSec()>3,q=(cls,txt)=>'<span class="q '+cls+'"><i></i>'+txt+'</span>',g=txt=>q(st?'off':'',st?'Сүүлд мэдэгдсэн':txt);
+  if(REAL){realDevices();return;}
+  const st=isStale(),q=(cls,txt)=>'<span class="q '+cls+'"><i></i>'+txt+'</span>',g=txt=>q(st?'off':'',st?'Сүүлд мэдэгдсэн':txt);
   const disc=alarms.get('XV_DISC');
   const rows=[
     ['RTU-01','Талбайн контроллер · fw '+T.device.fw,String(T.device.rssi_dbm).replace('-','−')+' dBm · '+fmt(T.device.battery_v,1)+' V',st?q('bad','Холболтгүй'):q('','Холбогдсон')],
@@ -983,24 +1051,24 @@ function wavePath(x0,x1,yTop,yBot,amp,phase,k,closed){
 }
 function clsT(el,a){el.classList.remove('t-1','t-2','t-3');if(a)el.classList.add('t-'+a.p);}
 function renderMimicStatic(){
-  const tp=T.tank.level_pct,bad=T.tank.quality!=='good';
-  $('tankBig').textContent=bad?'BAD':fmt(tp,1)+'%';
-  $('tankMid').textContent=bad?'LT-101 гэмтэл':fmt(T.tank.volume_l)+' л';
-  $('lt101v').textContent=bad?'BAD':fmt(tp,1)+' %';
+  const tp=T.tank.level_pct,none=T.tank.quality==='none',bad=T.tank.quality==='bad';
+  $('tankBig').textContent=none?'--%':bad?'BAD':fmt(tp,1)+'%';
+  $('tankMid').textContent=none?NC:bad?'LT-101 гэмтэл':fmt(T.tank.volume_l)+' л';
+  $('lt101v').textContent=none?'--':bad?'BAD':fmt(tp,1)+' %';
   $('lt102v').textContent=fmt(T.trough.level_pct,1)+' %';
   $('tt101v').textContent=fmt(T.water_temp_c,1)+' °C';
   $('airVal').textContent=fmt(T.air_temp_c,1)+' °C';
   $('ft101v').textContent=fmt(T.flow_lpm,1)+' л/мин';
-  $('valvePos').textContent='Байрлал '+T.valve.pos_pct+'%';$('valveCmd').textContent='Тушаал '+T.valve.cmd_pct+'%';
-  $('pumpState').textContent=T.pump.running?'АЖИЛЛАЖ':'ЗОГССОН';$('pumpAmp').textContent=fmt(T.pump.current_a,1)+' A · '+(T.pump.auto?'автомат':'гараар');
+  $('valvePos').textContent='Байрлал '+pc(T.valve.pos_pct)+'%';$('valveCmd').textContent='Тушаал '+pc(T.valve.cmd_pct)+'%';
+  $('pumpState').textContent=T.pump.running==null?'--':T.pump.running?'АЖИЛЛАЖ':'ЗОГССОН';$('pumpAmp').textContent=fmt(T.pump.current_a,1)+' A · '+(T.pump.auto==null?'--':T.pump.auto?'автомат':'гараар');
   $('pumpBody').classList.toggle('run',T.pump.running);$('pumpTri').style.fill=T.pump.running?'var(--surface)':'';
-  $('heater').classList.toggle('on',T.heater.on);$('heaterLbl').textContent='EH-101 '+(T.heater.on?'асаалттай':T.heater.mode==='auto'?'бэлэн':'унтраастай');
+  $('heater').classList.toggle('on',T.heater.on);$('heaterLbl').textContent='EH-101 '+(T.heater.on==null?'--':T.heater.on?'асаалттай':T.heater.mode==='auto'?'бэлэн':'унтраастай');
   $('valveBody').classList.toggle('run',T.valve.pos_pct>0);
-  $('floatTxt').textContent='LS-102 хөвүүр '+(T.float_closed?'хаалттай':'нээлттэй');
-  $('herdTxt').textContent='Хэрэглээ '+fmt(T.herd_draw_lpm,1)+' л/мин';
-  const st=staleSec()>3;
+  $('floatTxt').textContent='LS-102 хөвүүр '+(T.float_closed==null?'--':T.float_closed?'хаалттай':'нээлттэй');
+  $('herdTxt').textContent='Хэрэглээ '+fmt(T.herd_draw_lpm,1)+' л/мин'+(REAL&&heads()?' · '+fmt(heads())+' толгой':'');
+  const st=isStale();
   $('rtuLed').setAttribute('class',st?'led-bad':'led-ok');
-  $('rtuText').textContent=st?'Холболтгүй · '+Math.round(staleSec())+' s':'Холбогдсон · '+String(T.device.rssi_dbm).replace('-','−')+' dBm';
+  $('rtuText').textContent=REAL&&R.last==null?'Холбогдоогүй':st?(REAL?'Сүүлд '+ago(R.last):'Холболтгүй · '+Math.round(staleSec())+' s'):(T.device.rssi_dbm==null?'Холбогдсон':'Холбогдсон · '+String(Math.round(T.device.rssi_dbm)).replace('-','−')+' dBm');
   const sp=T.setpoints,ty=v=>358-266*v/100,ry=v=>420-58*v/100;
   [['tankSpStart',T.pump.auto?sp.pumpStart:null,ty],['tankSpStop',T.pump.auto?sp.pumpStop:null,ty],['trSpStart',T.mode==='auto'?sp.troughStart:null,ry],['trSpStop',T.mode==='auto'?sp.troughStop:null,ry]].forEach(([id,v,f])=>{const el=$(id);if(v==null){el.style.display='none';}else{el.style.display='';el.setAttribute('y1',f(v));el.setAttribute('y2',f(v));}});
   $('tankLims').innerHTML='<line class="lim3" x1="404" x2="416" y1="'+ty(LIM.tankL)+'" y2="'+ty(LIM.tankL)+'"/><text class="limt3" x="446" y="'+(ty(LIM.tankL)+4)+'">L</text><line class="lim1" x1="404" x2="416" y1="'+ty(LIM.tankLL)+'" y2="'+ty(LIM.tankLL)+'"/><text class="limt1" x="446" y="'+(ty(LIM.tankLL)+4)+'">LL</text>';
@@ -1025,7 +1093,7 @@ function animate(now){
     const tp=T.tank.level_pct==null?Math.max(0,disp.tank)*100:T.tank.level_pct;
     if(disp.tank<0){disp.tank=tp/100;disp.trough=T.trough.level_pct/100;}
     disp.tank+=(tp/100-disp.tank)*Math.min(1,dt*3);disp.trough+=(T.trough.level_pct/100-disp.trough)*Math.min(1,dt*3);
-    const live=staleSec()<=3, still=T.frozen||!live;
+    const live=!isStale(), still=T.frozen||!live;
     ph+=dt*(still?0:1.6);
     const tAmp=still?0:1.4+(T.pump.running?1.6:0), rAmp=still?0:1+(T.flow_lpm>0.5?1.4:0)+(T.herd_draw_lpm>0.5?.6:0);
     const ty=358-266*disp.tank, ry=420-58*disp.trough;
@@ -1053,8 +1121,8 @@ function setStat(id,cls,txt){const el=$(id);el.className='cmdstat '+(cls||'');el
 function sendCmd(statId,cmd,label){
   if(busy[statId])return;
   busy[statId]=true;setStat(statId,'pend','Илгээж байна: '+label+'…');
-  addLog(simNow(),'Operator',label);
-  Source.send(cmd).then(()=>{setStat(statId,'ok','RTU-01 баталгаажуулсан: '+hhmmss(simNow()));},e=>{setStat(statId,'err','Хэрэгжээгүй: '+e.message);addLog(simNow(),'System','Тушаал амжилтгүй: '+label+', '+e.message);}).finally(()=>{busy[statId]=false;});
+  if(!REAL)addLog(simNow(),'Operator',label);
+  Source.send(cmd,label).then(()=>{setStat(statId,'ok',REAL?'Илгээсэн '+hhmmss(Date.now())+' · төхөөрөмжийн хариуг хүлээж байна':'RTU-01 баталгаажуулсан: '+hhmmss(simNow()));},e=>{setStat(statId,'err','Хэрэгжээгүй: '+e.message);if(!REAL)addLog(simNow(),'System','Тушаал амжилтгүй: '+label+', '+e.message);}).finally(()=>{busy[statId]=false;});
 }
 const userTouch={};
 function bindSetpoint(id,outId,key,fmtv,statId,label){
@@ -1079,36 +1147,37 @@ function askPump(on){pPending=on;$('pConfirmTxt').textContent=on?'P-101-ийг �
 $('pStartBtn').onclick=()=>askPump(true);$('pStopBtn').onclick=()=>askPump(false);
 $('pNo').onclick=()=>{$('pConfirm').hidden=true;$('pBtns').hidden=false;};
 $('pYes').onclick=()=>{$('pConfirm').hidden=true;$('pBtns').hidden=false;sendCmd('stPump',{cmd:'pump',value:pPending},pPending?'Насос P-101 асаах (гараар)':'Насос P-101 зогсоох (гараар)');};
-$('pAuto').addEventListener('change',e=>{userTouch.pAuto=performance.now();sendCmd('stPump',{cmd:'pumpAuto',value:e.target.checked},'Насосны автомат дүүргэлт '+(e.target.checked?'enabled':'disabled'));});
+$('pAuto').addEventListener('change',e=>{userTouch.pAuto=performance.now();sendCmd('stPump',{cmd:'pumpAuto',value:e.target.checked},'Насосны автомат дүүргэлт '+(e.target.checked?(REAL?'асаасан':'enabled'):(REAL?'унтраасан':'disabled')));});
 $('hAuto').onclick=()=>{if(T&&T.heater.mode!=='auto')sendCmd('stHeat',{cmd:'heater',value:'auto'},'Халаагч EH-101: Автомат');};
 $('hOff').onclick=()=>{if(T&&T.heater.mode!=='off')sendCmd('stHeat',{cmd:'heater',value:'off'},'Халаагч EH-101 унтраасан');};
 function bindLimit(id,outId,key,label){const el=$(id);el.addEventListener('input',()=>{LIM[key]=+el.value;$(outId).textContent=el.value+'%';
   if(key==='tankLL'&&LIM.tankL<=LIM.tankLL){LIM.tankL=LIM.tankLL+1;$('aTL').value=LIM.tankL;$('aTLO').textContent=LIM.tankL+'%';}
   if(key==='tankL'&&LIM.tankLL>=LIM.tankL){LIM.tankLL=LIM.tankL-1;$('aTLL').value=LIM.tankLL;$('aTLLO').textContent=LIM.tankLL+'%';}
-  evalAlarms();refresh();});el.addEventListener('change',()=>addLog(simNow(),'Operator',label+' дохиоллын хязгаар: '+el.value+'%'));}
+  evalAlarms();refresh();});el.addEventListener('change',()=>{if(REAL)saveLim(label+' дохиоллын хязгаар: '+el.value+'%');else addLog(simNow(),'Operator',label+' дохиоллын хязгаар: '+el.value+'%');});}
 bindLimit('aTL','aTLO','tankL','Сав бага');bindLimit('aTLL','aTLLO','tankLL','Сав маш бага');bindLimit('aRL','aRLO','troughL','Онгоц бага');
 
 function syncControls(){
   const now=performance.now(),fresh=id=>!(userTouch[id]&&now-userTouch[id]<4000)&&document.activeElement!==$(id);
-  const off=staleSec()>3, man=T.mode==='manual';
+  const off=isStale(), man=T.mode==='manual';
   $('lockNote').style.display=off?'':'none';
-  $('modeAuto').setAttribute('aria-pressed',String(!man));$('modeMan').setAttribute('aria-pressed',String(man));
+  if(REAL)$('lockNote').textContent=R.last==null?'Төхөөрөмж холбогдоогүй тул тушаал илгээх боломжгүй. Gateway мэдээлэл илгээж эхлэхэд идэвхжинэ.':rtuName()+' '+ago(R.last)+' мэдээлэл илгээгээгүй. Холболт сэргэх хүртэл тушаал хүрэхгүй.';
+  $('modeAuto').setAttribute('aria-pressed',String(T.mode==='auto'));$('modeMan').setAttribute('aria-pressed',String(man));
   $('modeExplain').textContent=man?'Хавхлага таны тохируулсан хэмжээгээр нээлттэй байна. Дүүргэлтийн хязгаарыг үл тооно.':'Хавхлага эхлэх түвшнээс доош нээгдэж, зогсох түвшинд хаагдана.';
-  $('vFb').textContent=T.valve.cmd_pct+'% / '+T.valve.pos_pct+'%';
+  $('vFb').textContent=pc(T.valve.cmd_pct)+'% / '+pc(T.valve.pos_pct)+'%';
   vR.disabled=!man||off;$('vClose').disabled=!man||off;$('vOpen').disabled=!man||off;
-  if(fresh('vRange')){vR.value=T.valve.cmd_pct;$('vOut').textContent=T.valve.cmd_pct+'%';$('vApply').disabled=true;}
+  if(fresh('vRange')){vR.value=T.valve.cmd_pct||0;$('vOut').textContent=pc(T.valve.cmd_pct)+'%';$('vApply').disabled=true;}
   if(!man||off)$('vApply').disabled=true;
   const sp=T.setpoints;
   [['fStart','fStartO',sp.troughStart,'%'],['fStop','fStopO',sp.troughStop,'%'],['pStart','pStartO',sp.pumpStart,'%'],['pStop','pStopO',sp.pumpStop,'%'],['hSp','hSpO',sp.heaterSp,' °C']].forEach(([id,o,v,u])=>{if(fresh(id)){$(id).value=v;$(o).textContent=v+u;}});
   $('fStart').disabled=$('fStop').disabled=off||man;
-  $('pState').textContent=T.pump.running?'АЖИЛЛАЖ · '+fmt(T.pump.current_a,1)+' A':'ЗОГССОН';$('pState').classList.toggle('on',T.pump.running);
-  if(fresh('pAuto'))$('pAuto').checked=T.pump.auto;$('pAuto').disabled=off;
+  $('pState').textContent=pumpTxt();$('pState').classList.toggle('on',T.pump.running);
+  if(fresh('pAuto'))$('pAuto').checked=!!T.pump.auto;$('pAuto').disabled=off;
   $('pStart').disabled=$('pStop').disabled=off||!T.pump.auto;
   $('pStartBtn').disabled=off||T.pump.running;$('pStopBtn').disabled=off||!T.pump.running;
   $('hAuto').setAttribute('aria-pressed',String(T.heater.mode==='auto'));$('hOff').setAttribute('aria-pressed',String(T.heater.mode==='off'));
   $('hAuto').disabled=$('hOff').disabled=off;$('hSp').disabled=off||T.heater.mode!=='auto';
   $('modeAuto').disabled=$('modeMan').disabled=off;
-  $('hState').textContent=T.heater.on?'АСААЛТТАЙ · 1,500 Вт':'УНТРААСТАЙ';$('hState').classList.toggle('on',T.heater.on);
+  $('hState').textContent=T.heater.on==null?'--':T.heater.on?'АСААЛТТАЙ · 1,500 Вт':'УНТРААСТАЙ';$('hState').classList.toggle('on',T.heater.on);
 }
 
 /* ---------- simulation panel ---------- */
@@ -1127,13 +1196,20 @@ function syncSim(){const now=performance.now();[['simTank','simTankO',ctrl.tank]
 function drawAll(){if(!T)return;drawTrend();spark('spFlow','flow',C['--s1'],180);spark('spTemp','wt',C['--s1'],360);spark('spTank','tank',C['--s1'],360,[0,100]);spark('spCons','cons',C['--s2'],360);}
 function refresh(){
   if(!T)return;
-  const age=staleSec(),st=age>3;
-  $('app').classList.toggle('stale-veil',st);$('staleAge').textContent=Math.round(age)+' s';
+  const age=staleSec(),st=REAL?isStale():age>3;
+  $('app').classList.toggle('stale-veil',st);if(!REAL)$('staleAge').textContent=Math.round(age)+' s';
+  if(REAL){
+    $('commLed').className='led'+(R.last==null?' stale':st?' bad':'');
+    $('commText').textContent=R.last==null?'Төхөөрөмж холбогдоогүй':st?rtuName()+' мэдээлэл илгээхгүй байна':rtuName()+' холбогдсон';
+    $('ageText').textContent=R.last?ago(R.last):'--';
+    $('staleBanner').textContent=R.last==null?NC+'. Gateway '+R.pid+' цэгийн түлхүүрээр (доорх "Өгөгдлийн холболт") хэмжилт илгээхэд энд шууд харагдана.':'Өгөгдөл хуучирсан. '+rtuName()+' сүүлд '+fmtDT(R.last)+'-д мэдээлэл илгээсэн. Сүүлд мэдэгдсэн төлөвийг харуулж байна.';
+  }else{
   $('commLed').className='led'+(st?(age>10?' гэмтэлтэй':' хуучирсан'):'');
   $('commText').textContent=st?'RTU-01 мэдээлэл илгээхгүй байна':'RTU-01 холбогдсон';
   $('ageText').textContent=Math.round(age)+' с өмнө';
+  }
   $('clockText').textContent=hhmmss(simNow());
-  renderKPIs();renderMimicStatic();renderAlarms();renderDevices();syncControls();syncSim();drawAll();
+  renderKPIs();renderMimicStatic();renderAlarms();renderDevices();syncControls();if(!REAL)syncSim();drawAll();
   if(window.__upd3D)window.__upd3D();
   if($('jsonDetails').open)$('jsonOut').textContent=JSON.stringify(T,null,2);
 }
@@ -1383,16 +1459,16 @@ function init3D(){
       t.el.style.setProperty('--lead',lead.toFixed(0)+'px');
       t.el.style.transform='translate('+t.ax.toFixed(1)+'px,'+top.toFixed(1)+'px)';});}
   function setTag(el,txt,a,extra){el.lastChild.textContent=txt;el.dataset.level=extra||(a?'p'+a.p:'');}
-  window.__upd3D=function(){if(!T)return;const st=staleSec()>3;
+  window.__upd3D=function(){if(!T)return;const st=isStale();
     stage.classList.toggle('stale',st);
     const lA=topAlarmFor(['TANK_LL','TANK_L','LT101']),rA=topAlarmFor(['TR_LL','TR_L']),tA=topAlarmFor(['FROZEN','FREEZE']),vA=topAlarmFor(['XV_DISC']);
-    setTag($('g3Tank'),T.tank.level_pct==null?'BAD':fmt(T.tank.level_pct,1)+'% · '+fmt(T.tank.volume_l)+' л',lA);
-    setTag($('g3Temp'),fmt(T.water_temp_c,1)+' °C · халаагч '+(T.heater.on?'асаалттай':'унтраастай'),tA,T.frozen?'ice':'');
-    setTag($('g3Valve'),'Байрлал '+T.valve.pos_pct+'% · тушаал '+T.valve.cmd_pct+'%',vA);
+    setTag($('g3Tank'),T.tank.level_pct==null?(T.tank.quality==='none'?'--':'BAD'):fmt(T.tank.level_pct,1)+'% · '+fmt(T.tank.volume_l)+' л',lA);
+    setTag($('g3Temp'),fmt(T.water_temp_c,1)+' °C'+(CFG.heater?' · халаагч '+heatTxt():''),tA,T.frozen?'ice':'');
+    setTag($('g3Valve'),'Байрлал '+pc(T.valve.pos_pct)+'% · тушаал '+pc(T.valve.cmd_pct)+'%',vA);
     setTag($('g3Flow'),fmt(T.flow_lpm,1)+' л/мин',null);
     setTag($('g3Trough'),fmt(T.trough.level_pct,1)+'% · '+fmt(T.trough.volume_l)+' л',rA);
-    setTag($('g3Pump'),(T.pump.running?'АЖИЛЛАЖ · '+fmt(T.pump.current_a,1)+' A':'ЗОГССОН')+' · '+(T.pump.auto?'автомат':'гараар'),null);
-    $('heroState').textContent=st?'RTU-01 мэдээлэл илгээхгүй · сүүлд мэдэгдсэн төлөв':'RTU-01-ээс шууд · '+hhmm(simNow());
+    setTag($('g3Pump'),pumpTxt()+' · '+(T.pump.auto==null?'--':T.pump.auto?'автомат':'гараар'),null);
+    $('heroState').textContent=REAL?(R.last==null?NC:st?rtuName()+' · сүүлд '+fmtDT(R.last):rtuName()+'-ээс · '+hhmm(R.last)):st?'RTU-01 мэдээлэл илгээхгүй · сүүлд мэдэгдсэн төлөв':'RTU-01-ээс шууд · '+hhmm(simNow());
   };
 
   /* per-frame update */
@@ -1403,7 +1479,7 @@ function init3D(){
     const dt=Math.min(.05,(now-lastT)/1000);lastT=now;t+=dt;
     if(!visible||document.hidden)return;
     if(T){
-      const live=staleSec()<=3;
+      const live=!isStale();
       const tp=T.tank.level_pct==null?Math.max(0,disp.tank):T.tank.level_pct/100,bp=T.trough.level_pct/100;
       if(disp.tank<0){disp.tank=tp;disp.trough=bp;}
       disp.tank+=(tp-disp.tank)*Math.min(1,dt*3);disp.trough+=(bp-disp.trough)*Math.min(1,dt*3);
@@ -1426,7 +1502,7 @@ function init3D(){
       M.waterBody.opacity=T.tank.quality==='good'?.8:.35;
       // inlet stream
       inStream.visible=pumping&&disp.tank<.985;if(inStream.visible){const top=4.05,bot=TB+th,len=top-bot;inStream.scale.set(1,len,1);inStream.position.set(-3.65,bot+len/2,0);inStreamMat.opacity=.55+.25*Math.abs(Math.sin(t*9));}
-      heaterMat.emissiveIntensity=T.heater.on?1.6+Math.sin(t*3)*.3:0;
+      heaterMat.emissiveIntensity=T.heater.on&&CFG.heater?1.6+Math.sin(t*3)*.3:0;
       // beacon = worst active alarm overall
       let worst=0;alarms.forEach(a=>{if(a.active&&(!worst||a.p<worst))worst=a.p;});
       const bc=!live?'#f1b23b':worst===1?'#ff3b2a':worst===2?'#f08a3a':worst===3?'#f1b23b':'#5bd39d';
@@ -1435,7 +1511,7 @@ function init3D(){
       rtuLedMat.emissive.set(live?'#3fd18a':'#ff3b2a');rtuLedMat.emissiveIntensity=live?(Math.sin(t*4)>0?2.4:.6):(pulse>.5?2.4:.2);
       pumpLedMat.emissiveIntensity=pumping?2.4:0;
       // thermometer
-      const ty=tempToY(T.water_temp_c),base=-.68,len=Math.max(.02,ty-base);thLiq.scale.y=len;thLiq.position.y=base+len/2;
+      const ty=tempToY(T.water_temp_c==null?-35:T.water_temp_c),base=-.68,len=Math.max(.02,ty-base);thLiq.scale.y=len;thLiq.position.y=base+len/2;
       const k=clamp((T.water_temp_c+20)/50,0,1);k<.5?tmpC.copy(TC0).lerp(TC1,k*2):tmpC.copy(TC1).lerp(TC2,(k-.5)*2);thLiqMat.color.copy(tmpC);thLiqMat.emissive.copy(tmpC);
       // valve + meter
       indicator.rotation.y+=((T.valve.pos_pct/100)*Math.PI/2-indicator.rotation.y)*Math.min(1,dt*5);
@@ -1475,7 +1551,194 @@ function init3D(){
   requestAnimationFrame(frame);
 }
 
-/* ---------- boot: backfill 24 h of history, then go live ---------- */
+/* =====================================================================
+   REAL MODE (HerdLink app): water points, sensors, journal from HLM
+   ===================================================================== */
+const esc=v=>String(v==null?'':v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
+const heads=()=>{const h=(REAL&&HLM.heads)||{};return Object.values(h).reduce((a,b)=>a+(+b||0),0);};
+const pt=()=>R.pid?HLM.item(R.pid):null;
+const rtuName=()=>{const it=pt();return (it&&it.data.rtu)||'RTU';};
+const sk=m=>'water.'+m+':'+R.pid;
+function ago(ms){const m=Math.max(0,(Date.now()-ms)/60000);if(m<1)return 'дөнгөж сая';if(m<60)return Math.round(m)+' мин өмнө';if(m<1440)return Math.round(m/60)+' цагийн өмнө';return Math.round(m/1440)+' хоногийн өмнө';}
+function fmtDT(ms){const d=new Date(ms),n=new Date();return (d.toDateString()===n.toDateString()?'':(d.getMonth()+1)+'/'+d.getDate()+' ')+hhmm(ms);}
+/* measures a gateway sends per water point: water.<measure>:<pointId> */
+const MEAS={tank:'tank',trough:'trough',temp:'wt',air:'at',flow:'flow',draw:'draw',pump:'pump'};
+function rebuild(){
+  const it=pt(),now=Date.now();if(!it){T=null;return;}
+  let last=null;HLM.sensors('water.').filter(k=>k.endsWith(':'+R.pid)).forEach(k=>{const s=HLM.sensor(k);if(s&&(last==null||s.ts>last))last=s.ts;});
+  R.last=last;
+  const live=last!=null&&now-last<=STALE_MS;
+  // while the device is live, a measure that stopped reporting counts as not connected; when it is not, show the last known state
+  const g=m=>{const s=HLM.sensor(sk(m));if(!s)return null;if(live&&now-s.ts>STALE_MS)return null;return s.v;};
+  const b=m=>{const v=g(m);return v==null?null:v>=.5;};
+  const r1=v=>v==null?null:Math.round(v*10)/10;
+  // history rows from the 5-minute aggregates
+  hist.length=0;const rows=new Map();
+  for(const m in MEAS){const s=HLM.sensor(sk(m));if(!s)continue;s.h.forEach(h=>{let r=rows.get(h[0]);if(!r){r={t:h[0],tank:null,trough:null,wt:null,at:null,flow:null,draw:null,pump:0,cons:null};rows.set(h[0],r);}r[MEAS[m]]=m==='pump'?(h[1]>0?1:0):h[1];});}
+  [...rows.values()].sort((a,c)=>a.t-c.t).forEach(r=>hist.push(r));
+  // drinking: herd draw sensor if there is one, else what flowed into the trough
+  const hasDraw=hist.some(r=>r.draw!=null),hasFlow=hist.some(r=>r.flow!=null),key=hasDraw?'draw':hasFlow?'flow':null;
+  const d0=new Date();d0.setHours(0,0,0,0);const today=d0.getTime(),yest=today-864e5;
+  let ct=null,cy=null,acc=0,day=null;
+  if(key)hist.forEach(r=>{const dk=new Date(r.t).toDateString();if(dk!==day){day=dk;acc=0;}if(r[key]!=null)acc+=r[key]*5;r.cons=acc;if(r.t>=today)ct=acc;else if(r.t>=yest)cy=acc;});
+  if(key&&ct==null)ct=0;
+  const d=it.data,tank=g('tank'),trough=g('trough'),wt=g('temp'),m=g('mode'),hm=g('heater_mode');
+  T={ts:new Date(last||now).toISOString(),site:d.code||'',rtu:rtuName(),
+    tank:{level_pct:r1(tank),volume_l:tank==null?null:Math.round(tank/100*CFG.tankCap),capacity_l:CFG.tankCap,quality:tank==null?'none':'good'},
+    trough:{level_pct:r1(trough),volume_l:trough==null?null:Math.round(trough/100*CFG.troughCap),capacity_l:CFG.troughCap,quality:trough==null?'none':'good'},
+    water_temp_c:r1(wt),air_temp_c:r1(g('air')),flow_lpm:r1(g('flow')),flow_total_l:g('total')==null?null:Math.round(g('total')),herd_draw_lpm:r1(g('draw')),
+    valve:{cmd_pct:g('valve_cmd')==null?null:Math.round(g('valve_cmd')),pos_pct:g('valve')==null?null:Math.round(g('valve'))},
+    mode:m==null?null:m>=.5?'auto':'manual',
+    pump:{running:b('pump'),auto:b('pump_auto'),current_a:r1(g('pump_a')),run_hours:r1(g('run_h'))},
+    heater:{mode:hm==null?null:hm>=.5?'auto':'off',on:CFG.heater?b('heater'):null,power_w:b('heater')?1500:0},
+    float_closed:b('float'),frozen:wt!=null&&wt<=0,
+    setpoints:Object.assign({},SP0,d.sp),
+    consumption:{today_l:ct==null?null:Math.round(ct),yesterday_l:cy==null?null:Math.round(cy)},
+    device:{rssi_dbm:g('rssi'),battery_v:r1(g('batt')),fw:d.fw||null}};
+}
+/* when did an alarm condition start: walk the history back */
+const APRED={TANK_LL:['tank',v=>v<=LIM.tankLL],TANK_L:['tank',v=>v<=LIM.tankL],TR_LL:['trough',v=>v<=LIM.troughLL],TR_L:['trough',v=>v<=LIM.troughL],FREEZE:['wt',v=>v<=LIM.freeze],FROZEN:['wt',v=>v<=0]};
+function sinceOf(id){
+  if(id==='COMM')return R.last+STALE_MS;
+  let s=R.last||Date.now();const p=APRED[id];
+  if(p)for(let i=hist.length-1;i>=0;i--){const v=hist[i][p[0]];if(v==null)continue;if(p[1](v))s=hist[i].t;else break;}
+  return s;
+}
+function wasAcked(id,since){return HLM.logs('ack',R.pid).some(l=>l.data&&l.data.alarm===id&&l.ts>=since-60000);}
+function realDevices(){
+  const st=isStale(),q=(cls,txt)=>'<span class="q '+cls+'"><i></i>'+txt+'</span>',g=txt=>q(st?'off':'',st?'Сүүлд мэдэгдсэн':txt),nc=q('off','Холбогдоогүй');
+  const row=(tag,name,val,state)=>[tag,name,val==null?'--':val,val==null?nc:state];
+  const disc=alarms.get('XV_DISC');
+  const rows=[
+    [esc(rtuName()),'Талбайн контроллер'+(T.device.fw?' · fw '+esc(T.device.fw):''),R.last==null?'--':(T.device.rssi_dbm!=null?String(Math.round(T.device.rssi_dbm)).replace('-','−')+' dBm · ':'')+(T.device.battery_v!=null?fmt(T.device.battery_v,1)+' V':'сүүлд '+fmtDT(R.last)),R.last==null?nc:st?q('bad','Холболтгүй'):q('','Холбогдсон')],
+    row('LT-101','Түвшний мэдрэгч, сав',T.tank.level_pct==null?null:fmt(T.tank.level_pct,1)+' %',g('Хэвийн')),
+    row('LT-102','Түвшний мэдрэгч, онгоц',T.trough.level_pct==null?null:fmt(T.trough.level_pct,1)+' %',g('Хэвийн')),
+    row('TT-101','Усны хэмийн мэдрэгч',T.water_temp_c==null?null:fmt(T.water_temp_c,1)+' °C',T.frozen?q('bad','Хөлдсөн'):T.water_temp_c<=LIM.freeze?q('warn','Хөлдөх дөхсөн'):g('Хэвийн')),
+    row('TT-102','Агаарын хэм',T.air_temp_c==null?null:fmt(T.air_temp_c,1)+' °C',g('Хэвийн')),
+    row('FT-101','Урсгал хэмжигч',T.flow_lpm==null?null:fmt(T.flow_lpm,1)+' л/мин',g('Хэвийн')),
+    row('XV-101','Тэжээлийн хавхлага',T.valve.pos_pct==null?null:'Тушаал '+pc(T.valve.cmd_pct)+'% · Байрлал '+T.valve.pos_pct+'%',disc&&disc.active?q('bad','Дагахгүй байна'):g('Хэвийн')),
+    row('P-101','Худгийн насос',T.pump.running==null?null:(T.pump.running?'Ажиллаж байна'+(T.pump.current_a!=null?' · '+fmt(T.pump.current_a,1)+' A':''):'Зогссон')+(T.pump.run_hours!=null?' · '+fmt(T.pump.run_hours,0)+' ц':''),g(T.pump.auto==null?'Хэвийн':T.pump.auto?'Автомат':'Гараар')),
+    row('LS-102','Хөвүүрт хавхлага, онгоц',T.float_closed==null?null:T.float_closed?'Хаалттай (дүүрсэн)':'Нээлттэй',g('Хэвийн'))
+  ];
+  if(CFG.heater)rows.splice(8,0,row('EH-101','Усны халаагч',T.heater.on==null?null:T.heater.on?'Асаалттай':'Унтраастай',g(T.heater.mode==null?'Хэвийн':T.heater.mode==='auto'?'Автомат':'Идэвхгүй')));
+  $('devBody').innerHTML=rows.map(r=>'<tr><td class="mono">'+r[0]+'</td><td>'+r[1]+'</td><td class="mono">'+r[2]+'</td><td>'+r[3]+'</td></tr>').join('');
+}
+/* journal: farmer's commands, acks, notes and the gateway's events for this water point, plus alarm changes seen here */
+const EVK={pump_start:'Насос асав',pump_stop:'Насос зогсов',fill_start:'Онгоц дүүргэж эхлэв',fill_stop:'Онгоц дүүргэлт зогсов',heater_on:'Халаагч асав',heater_off:'Халаагч унтарлаа',alarm:'Төхөөрөмжийн дохио',refill:'Ус нэмсэн',note:'Тэмдэглэл',command:'Тушаал',setting:'Тохиргоо',ack:'Дохио хүлээн авсан'};
+const OPK={command:1,ack:1,note:1,refill:1,setting:1};
+function logText(l){const d=l.data||{};let t;
+  if(l.kind==='refill')t='Ус нэмсэн'+(d.liters?': '+fmt(+d.liters)+' л':'')+(d.text?' · '+d.text:'');
+  else t=d.label||d.text||d.msg||EVK[l.kind]||l.kind;
+  if(l.kind==='alarm'&&d.tag)t=(d.p?'P'+d.p+' ':'')+d.tag+' · '+t;
+  return OPK[l.kind]&&l.by?t+' · '+l.by:t;}
+function renderLog(){
+  if(!REAL)return;
+  const rows=HLM.logs().filter(l=>l.item===R.pid||l.item==null).map(l=>({t:l.ts,src:OPK[l.kind]?'Operator':l.kind==='alarm'?'Alarm':'System',msg:logText(l)}))
+    .concat(R.localEv).sort((a,b)=>b.t-a.t).slice(0,150);
+  logEl.innerHTML='';
+  if(!rows.length){const li=document.createElement('li');li.innerHTML='<time></time><span class="src"></span><span style="color:var(--muted)">Бүртгэл хоосон. Тушаал, дохио, тэмдэглэл энд харагдана.</span>';logEl.appendChild(li);return;}
+  const today=new Date().toDateString();
+  rows.forEach(r=>{const li=document.createElement('li');li.dataset.k=r.src;li.innerHTML='<time></time><span class="src"></span><span></span>';
+    const d=new Date(r.t);li.children[0].textContent=d.toDateString()===today?hhmm(r.t):(d.getMonth()+1)+'/'+d.getDate();li.children[0].title=d.toLocaleString();
+    li.children[1].textContent=({System:'Систем',Operator:'Хэрэглэгч',Alarm:'Дохио'})[r.src];li.children[2].textContent=r.msg;logEl.appendChild(li);});
+}
+let limTimer=null,limLabels=[];
+function saveLim(label){
+  limLabels.push(label);clearTimeout(limTimer);
+  limTimer=setTimeout(async()=>{const it=pt();if(!it)return;const labels=limLabels;limLabels=[];
+    const d=Object.assign({},it.data,{lim:{tankL:LIM.tankL,tankLL:LIM.tankLL,troughL:LIM.troughL}});
+    try{await HLM.save('point',R.pid,d);await HLM.log('setting',{label:labels[labels.length-1]},{item:R.pid});}catch(e){alert(e.message);}},600);
+}
+function applyCfg(){
+  const it=pt();if(!it)return;const d=it.data;
+  CFG.tankCap=+d.tankCap||0;CFG.troughCap=+d.troughCap||0;CFG.pumpRate=+d.pumpRate||0;CFG.heater=d.heater!==false;
+  Object.assign(LIM,LIM0,d.lim);
+  [['aTL','aTLO','tankL'],['aTLL','aTLLO','tankLL'],['aRL','aRLO','troughL']].forEach(([id,o,k])=>{$(id).value=LIM[k];$(o).textContent=LIM[k]+'%';});
+  $('siteName').textContent=d.name||'Усны цэг';$('siteSub').textContent='Мал усалгааны цэг'+(d.code?' · '+d.code:'')+(HLM.farmName?' · '+HLM.farmName:'');
+  $('tankCapTxt').textContent=fmt(CFG.tankCap)+' L';$('troughCapTxt').textContent='T-102 Онгоц · '+fmt(CFG.troughCap)+' л';
+  $('rtuTag').textContent=rtuName();
+  document.querySelector('aside .card-h .note').textContent='Тушаал '+rtuName()+' рүү илгээгдэнэ';
+  ['heater','heaterLbl'].forEach(id=>$(id).style.display=CFG.heater?'':'none');$('heatSec').hidden=!CFG.heater;
+  $('dataProse').innerHTML='Gateway энэ цэгийн хэмжилтийг <code>POST /api/ingest</code>-ээр <code>water.&lt;хэмжигдэхүүн&gt;:'+esc(R.pid)+'</code> түлхүүрээр илгээнэ: <code>tank</code>, <code>trough</code> (%), <code>temp</code>, <code>air</code> (°C), <code>flow</code>, <code>draw</code> (л/мин), <code>total</code> (л), <code>pump</code>, <code>pump_auto</code>, <code>mode</code>, <code>heater</code>, <code>heater_mode</code>, <code>float</code> (0/1), <code>valve</code>, <code>valve_cmd</code> (%), <code>pump_a</code> (A), <code>run_h</code> (ц), <code>rssi</code> (dBm), <code>batt</code> (V). Нүүр хуудсанд зориулж <code>readings</code>-д <code>water_level</code>-ийг давхар илгээнэ.';
+  $('cmdFmt').textContent='Тушаал фермийн бүртгэлд (module "water", kind "command", item "'+R.pid+'") бичигдэнэ:\n{ "cmd": "valve",    "value": 60 }\n{ "cmd": "mode",     "value": "auto" | "manual" }\n{ "cmd": "pump",     "value": true | false }   + POST /api/farms/:id/commands { "kind": "pump_on" | "pump_off" }\n{ "cmd": "pumpAuto", "value": true | false }\n{ "cmd": "heater",   "value": "auto" | "off" }\n{ "cmd": "setpoint", "key": "troughStart", "value": 60 }\n   keys: troughStart, troughStop, pumpStart, pumpStop, heaterSp\n\nГүйцэтгэлийг төхөөрөмж events-ээр мэдээлнэ: pump_start, pump_stop, fill_start, fill_stop, heater_on, heater_off, alarm';
+}
+/* set-up form */
+let editing=null; // null: closed, 'new', or an id
+function openSetup(mode){
+  editing=mode;const it=mode==='new'?null:HLM.item(mode),d=it?it.data:{};
+  $('fName').value=d.name||'';$('fCode').value=d.code||'';$('fRtu').value=d.rtu||'';
+  $('fTank').value=d.tankCap||'';$('fTrough').value=d.troughCap||'';$('fPump').value=d.pumpRate||'';$('fHeat').checked=it?d.heater!==false:true;
+  $('setupTitle').textContent=it?'Усны цэг засах':'Усны цэг нэмэх';$('sSave').textContent=it?'Хадгалах':'Сав нэмэх';
+  $('sDel').hidden=!it||HLM.role!=='owner';$('sCancel').hidden=!HLM.items('point').length;$('sConfirm').hidden=true;$('setupBtns').hidden=false;setStat('stSetup','','');
+  layout();if(!$('setupCard').hidden)$('fName').focus();
+}
+function closeSetup(){editing=null;layout();}
+$('sCancel').onclick=closeSetup;
+$('sSave').onclick=async()=>{
+  const name=$('fName').value.trim(),num=(id,def)=>{const v=$(id).value.trim();return v===''?def:+v;};
+  if(!name){setStat('stSetup','err','Нэрээ оруулна уу');$('fName').focus();return;}
+  const tankCap=num('fTank',5000),troughCap=num('fTrough',400),pumpRate=num('fPump',30);
+  if(![tankCap,troughCap,pumpRate].every(v=>isFinite(v)&&v>=0)){setStat('stSetup','err','Багтаамж, хүчин чадал эерэг тоо байна');return;}
+  const id=editing==='new'||!editing?HLM.newId('w'):editing,old=HLM.item(id),base=old?old.data:{sp:Object.assign({},SP0),lim:{tankL:LIM0.tankL,tankLL:LIM0.tankLL,troughL:LIM0.troughL}};
+  const data=Object.assign({},base,{name,code:$('fCode').value.trim(),rtu:$('fRtu').value.trim(),tankCap,troughCap,pumpRate,heater:$('fHeat').checked});
+  $('sSave').disabled=true;setStat('stSetup','pend','Хадгалж байна…');
+  try{await HLM.save('point',id,data);R.pid=id;editing=null;setStat('stSetup','','');sync();}
+  catch(e){setStat('stSetup','err',e.message);}finally{$('sSave').disabled=false;}
+};
+$('sDel').onclick=()=>{const it=HLM.item(editing);if(!it)return;$('sConfirmTxt').textContent='"'+(it.data.name||'')+'" усны цэгийг устгах уу? Мэдрэгчийн түүх, бүртгэл хадгалагдана.';$('sConfirm').hidden=false;$('setupBtns').hidden=true;};
+$('sNo').onclick=()=>{$('sConfirm').hidden=true;$('setupBtns').hidden=false;};
+$('sYes').onclick=async()=>{const id=editing;setStat('stSetup','pend','Устгаж байна…');
+  try{await HLM.remove(id);if(R.pid===id)R.pid=null;editing=null;setStat('stSetup','','');sync();}catch(e){setStat('stSetup','err',e.message);$('sConfirm').hidden=true;$('setupBtns').hidden=false;}};
+/* journal entry by hand */
+$('nAdd').onclick=async()=>{
+  const text=$('nText').value.trim(),lit=$('nLit').value.trim();
+  if(!text&&!lit){$('nText').focus();return;}
+  if(lit&&!(+lit>0)){$('nLit').focus();return;}
+  $('nAdd').disabled=true;
+  try{await HLM.log(lit?'refill':'note',lit?{liters:+lit,text}:{text},{item:R.pid});$('nText').value='';$('nLit').value='';}
+  catch(e){alert(e.message);}finally{$('nAdd').disabled=false;}
+};
+$('nText').addEventListener('keydown',e=>{if(e.key==='Enter')$('nAdd').click();});
+/* water point picker in the status bar */
+function renderPts(){
+  const box=$('ptTabs'),pts=HLM.items('point');box.hidden=false;box.innerHTML='';
+  const mk=(txt,pressed,fn,label)=>{const b=document.createElement('button');b.type='button';b.textContent=txt;if(pressed!=null)b.setAttribute('aria-pressed',String(pressed));if(label)b.setAttribute('aria-label',label);b.onclick=fn;box.appendChild(b);};
+  if(pts.length>1)pts.forEach(p=>mk(p.data.name||p.id,p.id===R.pid,()=>{if(R.pid!==p.id){R.pid=p.id;editing=null;sync();}}));
+  if(pts.length){mk('Засах',null,()=>openSetup(R.pid),'Усны цэгийн тохиргоо засах');mk('+ Нэмэх',null,()=>openSetup('new'),'Усны цэг нэмэх');}
+}
+function layout(){
+  const empty=!R.pid;
+  $('setupCard').hidden=!(empty||editing);$('setupEmpty').hidden=!empty;
+  ['hero','kpiSec','mainSec','logSec','dataSec'].forEach(id=>$(id).hidden=empty);
+  $('app').style.marginTop=empty?'0':'';
+  if(empty){$('siteName').textContent='Усны цэг';$('siteSub').textContent='Мал усалгааны цэг'+(HLM.farmName?' · '+HLM.farmName:'');$('commLed').className='led stale';$('commText').textContent='Төхөөрөмж холбогдоогүй';$('ageText').textContent='--';$('clockText').textContent=hhmmss(Date.now());}
+}
+let shown=null;
+function sync(){
+  const pts=HLM.items('point');
+  if(!pts.some(p=>p.id===R.pid))R.pid=pts.length?pts[0].id:null;
+  if(shown!==R.pid){shown=R.pid;alarms.clear();R.localEv=[];discSince=null;disp.tank=disp.trough=-1;}
+  if(!R.pid&&editing!=='new')openSetup('new');
+  if(editing&&editing!=='new'&&!HLM.item(editing))editing=null;
+  renderPts();layout();
+  if(R.pid){applyCfg();rebuild();evalAlarms();refresh();start3D();}
+  renderLog();
+}
+function initReal(){
+  ['simBadge','simSec'].forEach(id=>$(id).hidden=true);$('noteForm').hidden=false;
+  HLM.on(sync);sync();
+  setInterval(()=>{if(!document.hidden)$('clockText').textContent=hhmmss(Date.now());},1000);
+  setInterval(()=>{if(!document.hidden&&R.pid&&T){rebuild();evalAlarms();refresh();}},15000);
+}
+
+/* ---------- boot ---------- */
+let did3D=false;
+function start3D(){if(did3D)return;did3D=true;try{init3D();}catch(e){console.error(e);$('heroMsg').textContent='3D харагдац эхэлсэнгүй. Доорх процессын схем ижил шууд өгөгдлийг харуулна.';$('heroMsg').hidden=false;}}
+new ResizeObserver(()=>drawAll()).observe($('trend'));
+if(REAL){
+  initReal();
+}else{
+/* sample mode: backfill 24 h of history, then go live */
 const nowReal=Date.now();
 while(ctrl.t<nowReal){simStep(10);if(ctrl.t>nowReal-26*3600e3&&ctrl.t-lastHistT>=60000)pushHist(snapshot());}
 while(ctrlEvents.length&&ctrlEvents[0].t<nowReal-12*3600e3)ctrlEvents.shift();
@@ -1483,11 +1746,11 @@ flushCtrlEvents();
 addLog(ctrl.t,'System','Самбар RTU-01-д холбогдлоо (симуляц)');
 T=snapshot();lastRx=performance.now();evalAlarms();
 Source.onTelemetry(s=>{T=s;lastRx=performance.now();pushHist(s);flushCtrlEvents();evalAlarms();refresh();});
-setInterval(()=>{if(document.hidden)return;if(staleSec()>3){flushCtrlEvents();evalAlarms();refresh();}},1000);
-new ResizeObserver(()=>drawAll()).observe($('trend'));
+setInterval(()=>{if(document.hidden)return;if(isStale()){flushCtrlEvents();evalAlarms();refresh();}},1000);
 refresh();
 Source.start();
+start3D();
+}
 requestAnimationFrame(animate);
-try{init3D();}catch(e){console.error(e);$('heroMsg').textContent='3D харагдац эхэлсэнгүй. Доорх процессын схем ижил шууд өгөгдлийг харуулна.';$('heroMsg').hidden=false;}
 })();
 </script>

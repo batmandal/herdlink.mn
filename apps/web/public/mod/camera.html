@@ -136,7 +136,7 @@ select.sel{border:1px solid var(--line);background:var(--surface2);border-radius
 .tl .tip{position:absolute;top:2px;transform:translateX(-50%);background:var(--ink);color:var(--surface);font:600 12px var(--f-m);border-radius:6px;padding:2px 6px;pointer-events:none;white-space:nowrap}
 
 /* events tab */
-.events{flex:1;min-height:0;overflow:auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px;align-content:start}
+.events{flex:1;min-height:0;overflow:auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px;align-content:start;grid-auto-rows:max-content}
 .evc{display:flex;flex-direction:column;border:1px solid var(--line);background:var(--surface);border-radius:16px;overflow:hidden;cursor:pointer;text-align:left;padding:0;color:var(--ink)}
 .evc:hover{border-color:var(--line2)}
 .evc .thumb{position:relative;aspect-ratio:16/9;background:var(--feed)}
@@ -146,6 +146,42 @@ select.sel{border:1px solid var(--line);background:var(--surface2);border-radius
 .evc.alarm b{color:var(--danger-ink)} .evc.warn b{color:var(--warn-ink)}
 .toast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,20px);opacity:0;background:var(--ink);color:var(--surface);padding:10px 14px;border-radius:10px;font-size:14px;transition:.3s;pointer-events:none;z-index:9}
 .toast.show{opacity:1;transform:translate(-50%,0)}
+
+/* platform mode: no video stream, farmer's settings, zones and views */
+.offmsg .rinfo{display:block;margin-top:4px;font-size:13.5px;line-height:1.45}
+body.real .feed .offmsg>span{background:rgba(10,12,14,.72);border-radius:10px;padding:8px 14px;margin:0 10px}
+.zn{position:absolute;border:1.5px dashed rgba(255,255,255,.6);border-radius:4px;font:600 11px var(--f-ui);color:#E9EEE9;padding:2px 5px;pointer-events:none;text-shadow:0 1px 2px rgba(0,0,0,.8);overflow:hidden;white-space:nowrap}
+.zn.ign{border-color:rgba(255,255,255,.28);color:#A9B0B8}
+.zn.new{border-style:solid;border-color:var(--rec)}
+.empty{flex:1;min-height:0;display:grid;place-items:center;text-align:center;background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:24px;color:var(--ink2);font-size:14.5px}
+.empty b{display:block;font-size:17px;color:var(--ink);margin-bottom:6px}
+.empty span{max-width:440px}
+.tree .note{color:var(--ink3);font-size:13.5px;padding:6px 10px;margin:0}
+.btn{border:1px solid var(--line2);background:var(--surface);color:var(--ink);border-radius:10px;padding:8px 12px;font-weight:600;font-size:14px;cursor:pointer;white-space:nowrap}
+.btn.pri{background:var(--pri);color:var(--on-pri);border-color:var(--pri)}
+.btn.del{color:var(--danger-ink)}
+.btn:disabled{opacity:.5;cursor:default}
+.evc .meta .btn{margin-top:8px;padding:6px 10px;font-size:13.5px}
+.evc .meta .ack{display:block;margin-top:6px;color:var(--ok);font-size:13px}
+dialog.dlg{border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:18px;padding:0;width:min(480px,calc(100vw - 24px));max-height:calc(100vh - 24px)}
+dialog.dlg::backdrop{background:rgba(0,0,0,.4)}
+.dlg form{display:flex;flex-direction:column;gap:12px;padding:16px 18px 18px}
+.dlg h3{margin:0;font-size:17px;font-weight:600}
+.dlg h4{margin:4px 0 0;font-size:15px;font-weight:600}
+.dlg p{margin:0;color:var(--ink3);font-size:13.5px}
+.dlg label.f{display:flex;flex-direction:column;gap:5px;font-size:13.5px;color:var(--ink2)}
+.dlg input[type=text],.dlg select{border:1px solid var(--line);background:var(--surface2);border-radius:10px;padding:9px 12px;font-size:14px;color:var(--ink);width:100%}
+.dlg .two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.dlg .row{display:flex;gap:8px;align-items:center}
+.dlg .row .sp{flex:1}
+.dlg .chk{display:flex;align-items:center;gap:8px;font-size:14px;padding:3px 0}
+.dlg .chks{display:flex;flex-direction:column;max-height:200px;overflow:auto;border:1px solid var(--line);border-radius:10px;padding:6px 10px;background:var(--surface2)}
+.dlg .zl{display:flex;flex-direction:column;gap:4px}
+.dlg .zl div{display:flex;align-items:center;gap:8px;font-size:14px;border:1px solid var(--line);border-radius:10px;padding:4px 4px 4px 10px}
+.dlg .zl div span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dlg .zl small{color:var(--ink3)}
+.zbox{position:relative;aspect-ratio:16/9;background:var(--feed);border-radius:11px;overflow:hidden;touch-action:none;cursor:crosshair;user-select:none}
+.zbox .offmsg{font-size:13px}
 
 @media (max-width:1100px){ .side{width:250px} }
 @media (max-width:820px){
@@ -158,6 +194,7 @@ select.sel{border:1px solid var(--line);background:var(--surface2);border-radius
   .zoom,.lay,#prevEv,#nextEv,#cal{display:none!important} .ctl{flex-wrap:wrap} .ctl .mid{justify-content:flex-start;flex:none} select.sel{min-width:0;max-width:150px}
   .alert{flex-wrap:wrap} .alert .go{margin-left:42px}
 }
+@media (max-width:820px){ body.real .th .tb[data-act="set"]{display:grid} }
 @media (prefers-reduced-motion:reduce){ .recdot{animation:none} .flash{transition:none} }
 </style>
 </head>
@@ -177,8 +214,8 @@ select.sel{border:1px solid var(--line);background:var(--surface2);border-radius
       <div class="tree" id="tree"></div>
     </aside>
     <main class="main">
-      <div class="vbar"><div class="vtabs" id="vtabs" role="tablist"></div><span class="sp"></span></div>
-      <div class="alert" id="alert" hidden><span class="ic">!</span><span><b>Камер 2: чоно илэрлээ</b><small id="alertSub"></small></span><button class="go" id="alertGo">Бичлэг үзэх</button></div>
+      <div class="vbar"><div class="vtabs" id="vtabs" role="tablist"></div><span class="sp"></span><button class="live" id="viewEdit" hidden><svg class="i" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg>Харагдац засах</button></div>
+      <div class="alert" id="alert" hidden><span class="ic">!</span><span><b id="alertTx">Камер 2: чоно илэрлээ</b><small id="alertSub"></small></span><button class="go" id="alertGo">Бичлэг үзэх</button><button class="go" id="alertAck" style="margin-left:0" hidden>Танилцсан</button></div>
       <section class="grid focus" id="grid" aria-label="Камерын дүрс"></section>
       <section class="events" id="events" hidden aria-label="Илрүүлэлтүүд"></section>
       <section class="pb" id="pb" aria-label="Бичлэг тоглуулах">
@@ -210,6 +247,7 @@ select.sel{border:1px solid var(--line);background:var(--surface2);border-radius
   </div>
 </div>
 <div class="toast" id="toast" role="status"></div>
+<dialog class="dlg" id="dlg"><form method="dialog" id="dlgF"></form></dialog>
 <script>
 (function(){
 "use strict";
@@ -225,23 +263,45 @@ const DAYS=['Ням','Даваа','Мягмар','Лхагва','Пүрэв','Б
 /* ---------- cameras ---------- */
 /* HerdLink platform: the farm's cameras and today's detections arrive as window.HL_DATA; without it the sample set below */
 const HLD=window.HL_DATA;
-const CAMS=HLD&&HLD.cameras&&HLD.cameras.length?HLD.cameras.map(c=>({id:c.id,name:c.name,scene:c.scene,off:!c.online})):[
+/* real mode (inside the app): cameras + 24 h detections from GET /farms/:id/cameras (created by the gateway),
+   the farmer's set-up in the module store: items camsettings (id cam<N>), zone, view, prefs; logs ack, command */
+const REAL=!!(window.HLM&&HLM.real);
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+let RAW=REAL?{cameras:(HLD&&HLD.cameras)||[],events:(HLD&&HLD.events)||[]}:null;
+let CAMS=REAL?[]:HLD&&HLD.cameras&&HLD.cameras.length?HLD.cameras.map(c=>({id:c.id,name:c.name,scene:c.scene,off:!c.online})):[
   {id:1,name:'Хашаа',scene:'pen'},{id:2,name:'Баруун тал',scene:'steppe'},{id:3,name:'Худаг',scene:'well'},
   {id:4,name:'Гол хаалга',scene:'gate'},{id:5,name:'Өвөлжөөний зам',scene:'road'},{id:6,name:'Тэжээлийн агуулах',scene:'barn'},
   {id:7,name:'Хаваржааны хашаа',scene:'pen',off:true},{id:8,name:'Хаваржааны худаг',scene:'well',off:true}];
 const cam=id=>CAMS.find(c=>c.id===id);
-const VIEWS=[{id:'v1',name:'Харагдац 1',cams:[1,2,3,4,5,6]},{id:'v2',name:'Харагдац 2',cams:[2,3,4]},{id:'ov',name:'Өвөлжөө',cams:[1,4,5,6]},{id:'hv',name:'Хаваржаа',cams:[7,8]}].map(v=>({...v,cams:v.cams.filter(id=>CAMS.some(c=>c.id===id))}));
+let VIEWS=[{id:'v1',name:'Харагдац 1',cams:[1,2,3,4,5,6]},{id:'v2',name:'Харагдац 2',cams:[2,3,4]},{id:'ov',name:'Өвөлжөө',cams:[1,4,5,6]},{id:'hv',name:'Хаваржаа',cams:[7,8]}].map(v=>({...v,cams:v.cams.filter(id=>CAMS.some(c=>c.id===id))}));
 let view='v1', layout='single', solo=1, tab='live';
 
 /* ---------- time: live vs playback ---------- */
 let live=true, playing=true, T=Date.now(), lastTick=performance.now(), span=6;
 const dayStart=()=>{ const d=new Date(); d.setHours(0,0,0,0); return d.getTime(); };
-const EVENTS=HLD&&HLD.events?HLD.events.map(e=>({t:e.ts,cam:e.cameraId,l:e.level,x:e.text,c:e.confidence})).filter(e=>e.t<=Date.now()).sort((a,b)=>a.t-b.t):(()=>{ const d0=dayStart(), at=(h,m)=>d0+(h*60+m)*60e3;
+let EVENTS=REAL?[]:HLD&&HLD.events?HLD.events.map(e=>({t:e.ts,cam:e.cameraId,l:e.level,x:e.text,c:e.confidence})).filter(e=>e.t<=Date.now()).sort((a,b)=>a.t-b.t):(()=>{ const d0=dayStart(), at=(h,m)=>d0+(h*60+m)*60e3;
   const L=[{t:at(6,42),cam:4,l:'info',x:'Хүн илэрлээ',c:97},{t:at(8,10),cam:1,l:'info',x:'Мал хашаанаас гарлаа',c:92},{t:at(11,25),cam:3,l:'info',x:'Мал усалж байна',c:88},
     {t:at(13,2),cam:6,l:'info',x:'Хүн илэрлээ',c:95},{t:at(14,48),cam:1,l:'warn',x:'Төллөх шинжтэй хонь',c:81},{t:at(18,40),cam:4,l:'info',x:'Мал хашаанд орлоо',c:90}];
   if(ST.wolf) L.push({t:Date.now()-2*60e3,cam:2,l:'alarm',x:'Чоно илэрлээ',c:94});
   return L.filter(e=>e.t<=Date.now()).sort((a,b)=>a.t-b.t); })();
-const wolfEv=EVENTS.find(e=>e.l==='alarm');
+let wolfEv=REAL?null:EVENTS.find(e=>e.l==='alarm');
+/* ---------- real mode: build cameras, detections and views from the platform ---------- */
+const LV={info:0,warn:1,alarm:2}, LVTX={info:'Мэдээлэл',warn:'Анхааруулга',alarm:'Аюул'};
+const camSet=id=>{ const it=REAL&&HLM.item('cam'+id); return it&&it.kind==='camsettings'?it.data:{}; };
+const zonesOf=id=>REAL?HLM.items('zone').filter(z=>z.data.cam===id):[];
+/* an ack log points at the detection by id, or (gateway-posted / older) by camera + detection time */
+const ackOf=e=>REAL?HLM.logs('ack').find(l=>l.data&&((e.id&&l.data.det===e.id)||(l.item==='cam'+e.cam&&l.data.ts===e.t)))||null:null;
+const alertMin=c=>{ const a=(c&&c.alertLv)||'alarm'; return a==='off'?9:LV[a]; };
+const camAlarm=id=>REAL?EVENTS.some(e=>e.cam===id&&LV[e.l]>=Math.max(1,alertMin(cam(id)))&&!ackOf(e)):false;
+function buildReal(){
+  CAMS=(RAW.cameras||[]).map(c=>{ const s=camSet(c.id); return {id:c.id,name:s.label||c.name,gname:c.name,scene:c.scene,off:!c.online,place:s.place||'',alertLv:s.alert||'alarm'}; });
+  const ids=CAMS.map(c=>c.id);
+  EVENTS=(RAW.events||[]).map(e=>({id:e.id,t:e.ts,cam:e.cameraId,l:e.level,x:e.text,c:e.confidence})).filter(e=>e.t<=Date.now()+5*60e3&&ids.includes(e.cam)).sort((a,b)=>a.t-b.t);
+  VIEWS=[{id:'all',name:'Бүх камер',cams:ids}].concat(HLM.items('view').sort((a,b)=>(a.data.order||0)-(b.data.order||0)||String(a.data.name).localeCompare(String(b.data.name)))
+    .map(i=>({id:i.id,name:i.data.name||'Харагдац',cams:(i.data.cams||[]).filter(id=>ids.includes(id)),saved:true})));
+  if(!VIEWS.some(v=>v.id===view)) view='all';
+  wolfEv=[...EVENTS].reverse().find(e=>LV[e.l]>=alertMin(cam(e.cam))&&LV[e.l]>=1&&!ackOf(e))||null;
+}
 const GAPS=(()=>{ const d0=dayStart(), g=[]; let s=1; const r=()=>{ s=(s*16807)%2147483647; return (s-1)/2147483646; };
   for(let k=0;k<7;k++){ const st=d0+r()*86400e3; g.push([st,st+(4+r()*16)*60e3]); } return g; })();
 const recording=t=>!GAPS.some(([a,b])=>t>=a&&t<b);
@@ -298,14 +358,21 @@ function paint(cv,c,t,opts={}){
 
 /* ---------- tree ---------- */
 const OPEN={v1:true,v2:false,bu:true,ov:false,hv:false};
-const camNode=(c,l2)=>{ const al=ST.wolf&&c.id===2; return `<button class="tnode cam${l2?' l2':''}" data-cam="${c.id}" aria-current="${solo===c.id}"><span class="st${c.off?' off':''}${al?' alarm':''}"></span><span class="nm">КАМ ${pad(c.id)} / ${c.name}</span></button>`; };
+const camNode=(c,l2)=>{ const al=REAL?camAlarm(c.id):ST.wolf&&c.id===2; return `<button class="tnode cam${l2?' l2':''}" data-cam="${c.id}" aria-current="${solo===c.id}"><span class="st${c.off?' off':''}${al?' alarm':''}"></span><span class="nm">КАМ ${pad(c.id)} / ${esc(c.name)}</span></button>`; };
 function renderTree(){ const q=$('#q').value.trim().toLowerCase(); const match=c=>!q||(`кам ${pad(c.id)} ${c.name}`).toLowerCase().includes(q);
-  const grp=(key,name,ids,icon,l2,cnt)=>{ const list=ids.map(cam).filter(match); if(q&&!list.length) return '';
-    return `<button class="tnode" data-grp="${key}" aria-expanded="${q?true:OPEN[key]}">${icon}<span class="nm">${name}</span>${cnt?`<span class="cnt">${cnt}</span>`:''}<svg class="i chev" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></button>
+  const grp=(key,name,ids,icon,l2,cnt)=>{ if(OPEN[key]===undefined) OPEN[key]=key==='all'; const list=ids.map(cam).filter(match); if(q&&!list.length) return '';
+    return `<button class="tnode" data-grp="${esc(key)}" aria-expanded="${q?true:OPEN[key]}">${icon}<span class="nm">${name}</span>${cnt?`<span class="cnt">${cnt}</span>`:''}<svg class="i chev" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></button>
       <div class="tgrp"${q||OPEN[key]?'':' hidden'}>${list.map(c=>camNode(c,l2)).join('')}</div>`; };
   const mon='<svg class="i" viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="12" rx="2"/><path d="M9 20h6M12 16.5V20"/></svg>';
   const folder='<svg class="i" viewBox="0 0 24 24"><path d="M3.5 7.5a2 2 0 0 1 2-2h4l2 2h7a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/></svg>';
   const camp='<svg class="i" viewBox="0 0 24 24"><path d="M4 11 12 5l8 6v8H4z"/><path d="M10 19v-5h4v5"/></svg>';
+  if(REAL){ if(!CAMS.length){ $('#tree').innerHTML='<p class="note">Камер холбогдоогүй байна. Камерыг gateway-д холбоход энд автоматаар гарч ирнэ.</p>'; return; }
+    const places=[...new Set(CAMS.map(c=>c.place).filter(Boolean))].sort();
+    let h=VIEWS.map(v=>grp(v.id,esc(v.name),v.cams,mon,false,v.saved?String(v.cams.length):'')).join('');
+    if(places.length){ if(OPEN.bu===undefined) OPEN.bu=true;
+      h+=`<button class="tnode" data-grp="bu" aria-expanded="${OPEN.bu||!!q}">${folder}<span class="nm">Бууц</span><svg class="i chev" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></button><div class="tgrp"${OPEN.bu||q?'':' hidden'}>`+
+        places.map(p=>{ const ids=CAMS.filter(c=>c.place===p).map(c=>c.id), off=ids.every(id=>cam(id).off); return grp('p:'+p,esc(p),ids,camp,true,off?'унтраалттай':String(ids.length)).replace('class="tnode"','class="tnode" style="padding-left:30px"'); }).join('')+'</div>'; }
+    $('#tree').innerHTML=h; return; }
   $('#tree').innerHTML=grp('v1','Харагдац 1',VIEWS[0].cams,mon,false)+grp('v2','Харагдац 2',VIEWS[1].cams,mon,false)+
     `<button class="tnode" data-grp="bu" aria-expanded="${OPEN.bu||!!q}">${folder}<span class="nm">Бууц</span><svg class="i chev" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></button><div class="tgrp"${OPEN.bu||q?'':' hidden'}>`+
     grp('ov','Өвөлжөө',VIEWS[2].cams,camp,true,'4').replace('class="tnode"','class="tnode" style="padding-left:30px"')+grp('hv','Хаваржаа',VIEWS[3].cams,camp,true,'унтраалттай').replace('class="tnode"','class="tnode" style="padding-left:30px"')+`</div>`; }
@@ -315,13 +382,22 @@ $('#tree').addEventListener('click',e=>{ const g=e.target.closest('[data-grp]'),
 $('#q').addEventListener('input',renderTree);
 
 /* ---------- views & grid ---------- */
-function renderTabs(){ $('#vtabs').innerHTML=VIEWS.map(v=>`<button role="tab" data-view="${v.id}" aria-current="${v.id===view}" aria-selected="${v.id===view}"><svg class="i" viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="12" rx="2"/><path d="M9 20h6M12 16.5V20"/></svg>${v.name}</button>`).join(''); }
+function renderTabs(){ $('#vtabs').innerHTML=VIEWS.map(v=>`<button role="tab" data-view="${v.id}" aria-current="${v.id===view}" aria-selected="${v.id===view}"><svg class="i" viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="12" rx="2"/><path d="M9 20h6M12 16.5V20"/></svg>${esc(v.name)}</button>`).join(''); if(REAL) $('#viewEdit').hidden=!VIEWS.some(v=>v.id===view&&v.saved); }
 $('#vtabs').addEventListener('click',e=>{ const b=e.target.closest('[data-view]'); if(b) setView(b.dataset.view); });
-function setView(id){ view=id; solo=VIEWS.find(v=>v.id===id).cams[0]; renderTabs(); renderGrid(); renderTree(); renderSel(); renderTL(); }
+function setView(id){ view=id; solo=VIEWS.find(v=>v.id===id).cams[0]; renderTabs(); renderGrid(); renderTree(); renderSel(); renderTL(); savePrefs(); }
+/* real mode: the farmer's last view/layout/camera is kept as item prefs */
+let prefT=null; function savePrefs(){ if(!REAL||!CAMS.length) return; clearTimeout(prefT); prefT=setTimeout(()=>{ const p=HLM.item('prefs'), d={view,layout,cam:solo||null};
+  if(p&&p.data.view===d.view&&p.data.layout===d.layout&&p.data.cam===d.cam) return; HLM.save('prefs','prefs',d).catch(()=>{}); },1500); }
 let tiles=[];
 function gridClass(n){ if(layout==='single') return 'single'; if(layout==='even') return n<=2?'duo':'even'; return n>=5?'focus':n===2?'duo':'focus3'; }
 function renderGrid(){ const v=VIEWS.find(x=>x.id===view); let ids=[...v.cams]; solo=solo&&ids.includes(solo)?solo:ids[0]; ids=[solo]; /* only the selected camera */
   const grid=$('#grid'); grid.className='grid '+gridClass(ids.length);
+  if(REAL){ $('#pb').hidden=tab==='events'||!CAMS.length;
+    if(!CAMS.length){ grid.className='grid single'; tiles=[]; grid.innerHTML=`<div class="empty"><span><b>Камер холбогдоогүй байна</b>Камерууд аж ахуйн gateway-ээр холбогдоно. Gateway-г Тохиргоо → Төхөөрөмж хэсгээс холбоод, камераа gateway-д нэмэхэд энд автоматаар гарч ирнэ. Илрүүлэлт (чоно, хүн, мал) ирэхэд Илрүүлэлт хэсэгт хадгалагдана.</span></div>`; return; }
+    if(!solo){ grid.className='grid single'; tiles=[]; grid.innerHTML=`<div class="empty"><span><b>Энэ харагдацад камер алга</b>Харагдац засах товчоор камер нэмнэ үү.</span></div>`; return; }
+    grid.innerHTML=ids.map((id,i)=>realTile(cam(id),i)).join('');
+    tiles=[...grid.querySelectorAll('.tile')].map(el=>({el,c:cam(+el.dataset.id),info:el.querySelector('.rinfo'),tx:''}));
+    drawAll(true); return; }
   grid.innerHTML=ids.map((id,i)=>{ const c=cam(id), al=ST.wolf&&id===2&&!c.off;
     return `<article class="tile${al?' alarm':''}${layout==='single'&&i===0?' solo':''}" data-id="${id}">
       <div class="th"><button class="cn" data-act="focus" aria-label="КАМ ${pad(id)} ${c.name}, томруулах"><svg class="i" viewBox="0 0 24 24"><path d="M4 9.5 15 5l2.5 6L6.5 15.5z"/><path d="M17.5 11 20 10v4l-3 1M9 15.5V19H5"/></svg><span>КАМ ${pad(id)} / ${c.name}</span></button>
@@ -336,14 +412,32 @@ new ResizeObserver(()=>{ sizeCanvases(); drawAll(true); }).observe($('#grid'));
 function focusCam(id){ solo=id; if(layout!=='single') layout=layout==='even'?'focus':layout; renderGrid(); renderTree(); setLayBtns(); }
 $('#grid').addEventListener('click',e=>{ const b=e.target.closest('[data-act]'); if(!b) return; const tile=b.closest('.tile'), id=+tile.dataset.id, c=cam(id);
   if(b.dataset.act==='focus'){ focusCam(id); }
+  if(REAL&&b.dataset.act==='snap'){ if(c.off){ toast(`КАМ ${pad(id)} офлайн тул зураг авах боломжгүй`); return; }
+    HLM.log('command',{cam:id,action:'snapshot'},{item:'cam'+id}).then(()=>toast(`КАМ ${pad(id)}: зураг авах хүсэлтийг gateway руу илгээлээ`),err=>toast(err.message)); return; }
+  if(REAL&&b.dataset.act==='set'){ openCamSettings(id); return; }
   if(b.dataset.act==='full'){ try{ const f=tile.querySelector('.feed'); (f.requestFullscreen||f.webkitRequestFullscreen).call(f); }catch(_){} }
   if(b.dataset.act==='snap'){ const f=tile.querySelector('.flash'); f.classList.add('on'); requestAnimationFrame(()=>requestAnimationFrame(()=>f.classList.remove('on'))); toast(`КАМ ${pad(id)}: зураг хадгаллаа, ${hm(new Date(T))}`); }
   if(b.dataset.act==='set') toast(`КАМ ${pad(id)} ${c.name}: тохиргоо`); });
 function setLayBtns(){ $$('[data-lay]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.lay===layout))); }
-$$('[data-lay]').forEach(b=>b.addEventListener('click',()=>{ layout=b.dataset.lay; if(layout==='single'&&!solo) solo=VIEWS.find(v=>v.id===view).cams[0]; renderGrid(); setLayBtns(); }));
+$$('[data-lay]').forEach(b=>b.addEventListener('click',()=>{ layout=b.dataset.lay; if(layout==='single'&&!solo) solo=VIEWS.find(v=>v.id===view).cams[0]; renderGrid(); setLayBtns(); savePrefs(); }));
+/* real mode tile: there is no video stream on the platform, the tile says so and shows what the camera reported */
+function realTile(c,i){ const al=camAlarm(c.id), z=zonesOf(c.id);
+  return `<article class="tile${al?' alarm':''}${layout==='single'&&i===0?' solo':''}" data-id="${c.id}">
+    <div class="th"><button class="cn" data-act="focus" aria-label="КАМ ${pad(c.id)} ${esc(c.name)}, томруулах"><svg class="i" viewBox="0 0 24 24"><path d="M4 9.5 15 5l2.5 6L6.5 15.5z"/><path d="M17.5 11 20 10v4l-3 1M9 15.5V19H5"/></svg><span>КАМ ${pad(c.id)} / ${esc(c.name)}</span>${c.place?`<small>${esc(c.place)}</small>`:''}</button>
+      <button class="tb" data-act="snap" aria-label="Зураг авах хүсэлт илгээх"${c.off?' disabled title="Камер офлайн"':''}><svg class="i" viewBox="0 0 24 24"><path d="M4 8.5A1.5 1.5 0 0 1 5.5 7H8l1.5-2h5L16 7h2.5A1.5 1.5 0 0 1 20 8.5v9A1.5 1.5 0 0 1 18.5 19h-13A1.5 1.5 0 0 1 4 17.5z"/><circle cx="12" cy="13" r="3.2"/></svg></button>
+      <button class="tb" data-act="set" aria-label="Камерын тохиргоо"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19 12a7 7 0 0 0-.1-1.2l2-1.5-2-3.4-2.3.9a7 7 0 0 0-2.1-1.2L14 3h-4l-.5 2.6a7 7 0 0 0-2.1 1.2l-2.3-.9-2 3.4 2 1.5A7 7 0 0 0 5 12c0 .4 0 .8.1 1.2l-2 1.5 2 3.4 2.3-.9c.6.5 1.3.9 2.1 1.2L10 21h4l.5-2.6c.8-.3 1.5-.7 2.1-1.2l2.3.9 2-3.4-2-1.5c.1-.4.1-.8.1-1.2z"/></svg></button></div>
+    <div class="feed">${zoneHtml(z)}<div class="offmsg"><span><b>Видео дамжуулалт холбогдоогүй</b><span class="rinfo"></span></span></div><span class="badge"><i style="background:${c.off?'#8A919C':'#5CC48A'}"></i><span>${c.off?'Офлайн':'Онлайн'}</span></span></div></article>`; }
+const zoneHtml=z=>z.map(x=>{ const r=x.data.r||[0,0,0,0]; return `<span class="zn${x.data.type==='ignore'?' ign':''}" style="left:${r[0]*100}%;top:${r[1]*100}%;width:${r[2]*100}%;height:${r[3]*100}%">${esc(x.data.name)}</span>`; }).join('');
+const evLine=e=>`${hm(new Date(e.t))}, ${esc(e.x)} (${e.c}%)`;
+function realInfo(c){ const ev=EVENTS.filter(e=>e.cam===c.id);
+  if(live){ const last=ev[ev.length-1]; return `${c.off?'Камер офлайн':'Камер онлайн'}<br>${last?'Сүүлийн илрүүлэлт: '+evLine(last):'Сүүлийн 24 цагт илрүүлэлт алга'}`; }
+  const near=ev.filter(e=>Math.abs(e.t-T)<=10*60e3).sort((a,b)=>Math.abs(a.t-T)-Math.abs(b.t-T))[0];
+  return `Бичлэг хадгалагдаагүй, ${hm(new Date(T))}<br>${near?'Энэ үед: '+evLine(near):'Энэ үед илрүүлэлт алга'}`; }
 
 /* ---------- drawing loop ---------- */
-function drawAll(force){ const d=new Date(T); tiles.forEach(t=>{ if(!t.cv) return;
+function drawAll(force){ const d=new Date(T);
+  if(REAL){ tiles.forEach(t=>{ const h=realInfo(t.c); if(h!==t.tx){ t.tx=h; t.info.innerHTML=h; } }); return; }
+  tiles.forEach(t=>{ if(!t.cv) return;
     const rec=live||recording(T); paint(t.cv,t.c,T,{wolf:ST.wolf&&t.c.id===2&&(!wolfEv||T>=wolfEv.t-60e3)});
     if(!rec){ const g=t.cv.getContext('2d'); g.fillStyle='rgba(8,10,12,.82)'; g.fillRect(0,0,t.cv.width,t.cv.height); g.fillStyle='#C9CED6'; g.font=`600 ${Math.max(12,t.cv.height/14)}px Golos Text, system-ui`; g.textAlign='center'; g.fillText('Энэ үед бичлэг байхгүй',t.cv.width/2,t.cv.height/2); g.textAlign='left'; }
     t.ov.textContent=`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())} ${hms(d)}`;
@@ -358,7 +452,7 @@ function tick(now){ const dt=now-lastTick; lastTick=now;
 function renderClock(){ const d=new Date(T); $('#dateTx').textContent=`${DAYS[d.getDay()]}, ${MONTHS[d.getMonth()]}ын ${d.getDate()}`; $('#timeTx').textContent=hm(d); }
 const win=()=>{ const now=Date.now(), w=span*3600e3; const end=Math.max(now+w*0.12,Math.min(T+w*0.5,now+w*0.12)); return [end-w,end]; };
 const xOf=(t,[a,b])=>(t-a)/(b-a)*100;
-function renderSel(){ const ids=VIEWS.find(v=>v.id===view).cams; $('#camSel').innerHTML=`<option value="all">Бүх камер</option>`+ids.map(id=>`<option value="${id}">КАМ ${pad(id)} / ${cam(id).name}</option>`).join(''); }
+function renderSel(){ const ids=VIEWS.find(v=>v.id===view).cams, was=$('#camSel').value; $('#camSel').innerHTML=`<option value="all">Бүх камер</option>`+ids.map(id=>`<option value="${id}">КАМ ${pad(id)} / ${esc(cam(id).name)}</option>`).join(''); if(REAL&&ids.includes(+was)) $('#camSel').value=was; }
 $('#camSel').addEventListener('change',renderTL);
 function renderTL(){ const W=win(), [a,b]=W, now=Date.now(), sel=$('#camSel').value, onCam=sel==='all'?VIEWS.find(v=>v.id===view).cams:[+sel];
   const anyOff=onCam.every(id=>cam(id).off);
@@ -366,9 +460,9 @@ function renderTL(){ const W=win(), [a,b]=W, now=Date.now(), sel=$('#camSel').va
   const d0=new Date(a); d0.setMinutes(Math.ceil(d0.getMinutes()/step)*step%60,0,0); if(step>=60){ d0.setMinutes(0); d0.setHours(d0.getHours()+1); }
   for(let t=d0.getTime(); t<b; t+=step*60e3){ const x=xOf(t,W); if(x>3&&x<97) h+=`<span style="left:${x}%">${hm(new Date(t))}</span>`; }
   $('#hrs').innerHTML=h;
-  let segs=''; if(!anyOff){ let s=a, inRec=recording(a); const stepMs=60e3; for(let t=a;t<=Math.min(b,now);t+=stepMs){ const r=recording(t); if(r!==inRec||t+stepMs>Math.min(b,now)){ if(inRec){ const x1=xOf(s,W), x2=xOf(Math.min(t,now),W); segs+=`<div class="seg" style="left:${x1}%;width:${Math.max(.2,x2-x1)}%"></div><div class="seg thin" style="left:${x1}%;width:${Math.max(.2,x2-x1)}%"></div>`; } s=t; inRec=r; } } }
+  let segs=''; if(!anyOff&&!REAL){ /* real mode: the platform keeps no recordings */ let s=a, inRec=recording(a); const stepMs=60e3; for(let t=a;t<=Math.min(b,now);t+=stepMs){ const r=recording(t); if(r!==inRec||t+stepMs>Math.min(b,now)){ if(inRec){ const x1=xOf(s,W), x2=xOf(Math.min(t,now),W); segs+=`<div class="seg" style="left:${x1}%;width:${Math.max(.2,x2-x1)}%"></div><div class="seg thin" style="left:${x1}%;width:${Math.max(.2,x2-x1)}%"></div>`; } s=t; inRec=r; } } }
   $('#lane').innerHTML=segs; $('#future').style.left=Math.max(0,xOf(now,W))+'%';
-  $('#evs').innerHTML=EVENTS.filter(e=>onCam.includes(e.cam)&&e.t>=a&&e.t<=b).map(e=>`<span class="ev ${e.l}" style="left:${xOf(e.t,W)}%" title="${hm(new Date(e.t))} КАМ ${pad(e.cam)}: ${e.x}"></span>`).join('');
+  $('#evs').innerHTML=EVENTS.filter(e=>onCam.includes(e.cam)&&e.t>=a&&e.t<=b).map(e=>`<span class="ev ${e.l}" style="left:${xOf(e.t,W)}%" title="${hm(new Date(e.t))} КАМ ${pad(e.cam)}: ${esc(e.x)}"></span>`).join('');
   moveHead(); }
 function moveHead(){ const W=win(); const x=xOf(T,W); if(x<2||x>98){ renderTLsoon(); } $('#head').style.left=x+'%'; const tip=$('#tip'); tip.style.left=Math.min(94,Math.max(6,x))+'%'; tip.textContent=hm(new Date(T)); $('#tl').setAttribute('aria-valuetext',(live?'Шууд, ':'Бичлэг, ')+hm(new Date(T))); }
 let tlT=null; function renderTLsoon(){ clearTimeout(tlT); tlT=setTimeout(renderTL,60); }
@@ -390,26 +484,96 @@ const evIn=()=>{ const sel=$('#camSel').value, ids=sel==='all'?VIEWS.find(v=>v.i
 $('#prevEv').addEventListener('click',()=>{ const e=[...evIn()].reverse().find(e=>e.t<T-30e3); if(e){ seek(e.t-15e3); focusCam(e.cam); } else toast('Өмнө үйл явдал алга'); });
 $('#nextEv').addEventListener('click',()=>{ const e=evIn().find(e=>e.t>T+30e3); if(e){ seek(e.t-15e3); focusCam(e.cam); } else { goLive(); toast('Шууд дүрс рүү буцлаа'); } });
 $('#liveBtn').addEventListener('click',goLive);
-$('#cal').addEventListener('click',()=>toast('Өөр өдрийн бичлэг сонгох цонх энд нээгдэнэ'));
-$('#addCam').addEventListener('click',()=>toast('Шинэ камерыг QR кодоор холбоно'));
+$('#cal').addEventListener('click',()=>toast(REAL?'Сүүлийн 24 цагийн илрүүлэлт хадгалагдана':'Өөр өдрийн бичлэг сонгох цонх энд нээгдэнэ'));
+$('#addCam').addEventListener('click',()=>{ if(!REAL){ toast('Шинэ камерыг QR кодоор холбоно'); return; }
+  if(!CAMS.length){ toast('Камер gateway-ээр холбогдоно: Тохиргоо → Төхөөрөмж'); return; } openView(null); });
+$('#viewEdit').addEventListener('click',()=>openView(view));
 
 /* ---------- page tabs ---------- */
 function setTab(t){ tab=t; $$('.pnav [data-tab]').forEach(b=>b.setAttribute('aria-current',String(b.dataset.tab===t)));
-  const ev=t==='events'; $('#grid').hidden=ev; $('#events').hidden=!ev; $('#pb').hidden=ev; if(ev) renderEvents(); else { sizeCanvases(); drawAll(true); } }
+  const ev=t==='events'; $('#grid').hidden=ev; $('#events').hidden=!ev; $('#pb').hidden=ev||(REAL&&!CAMS.length); if(ev) renderEvents(); else { sizeCanvases(); drawAll(true); } }
 $$('.pnav [data-tab]').forEach(b=>b.addEventListener('click',()=>{ const t=b.dataset.tab; if(t==='live'){ setTab('live'); goLive(); } else if(t==='rec'){ setTab('rec'); if(live){ live=false; playing=false; T=Date.now()-60e3; $('#liveBtn').setAttribute('aria-pressed','false'); setPlayIc(); renderTL(); } } else setTab('events'); }));
 function renderEvents(){ const L=[...EVENTS].reverse(); const box=$('#events');
+  if(REAL){ box.innerHTML=!CAMS.length?'<p style="color:var(--ink3)">Камер холбогдоогүй байна. Камерыг gateway-д холбоход илрүүлэлт энд гарна.</p>':L.length?L.map(e=>{ const a=ackOf(e), c=cam(e.cam);
+      return `<article class="evc ${e.l}" data-i="${EVENTS.indexOf(e)}" tabindex="0"><div class="thumb"><div class="offmsg"><span><b>${LVTX[e.l]||''}</b>Зураг ирээгүй</span></div></div><div class="meta"><b>${esc(e.x)}</b><small>${hm(new Date(e.t))}, КАМ ${pad(e.cam)} ${esc(c.name)}, итгэл ${e.c}%</small>${a?`<span class="ack">Танилцсан: ${esc(a.by||'')} ${hm(new Date(a.ts))}</span><button class="btn" data-ack="${EVENTS.indexOf(e)}">Буцаах</button>`:`<br><button class="btn" data-ack="${EVENTS.indexOf(e)}">Танилцсан</button>`}</div></article>`; }).join(''):'<p style="color:var(--ink3)">Сүүлийн 24 цагт илрүүлэлт алга.</p>';
+    return; }
   box.innerHTML=L.length?L.map((e,i)=>`<button class="evc ${e.l}" data-i="${EVENTS.indexOf(e)}"><div class="thumb"><canvas width="320" height="180"></canvas></div><div class="meta"><b>${e.x}</b><small>${hm(new Date(e.t))}, КАМ ${pad(e.cam)} ${cam(e.cam).name}, итгэл ${e.c}%</small></div></button>`).join(''):'<p style="color:var(--ink3)">Өнөөдөр илрүүлэлт алга.</p>';
   box.querySelectorAll('.evc').forEach(b=>{ const e=EVENTS[+b.dataset.i]; paint(b.querySelector('canvas'),cam(e.cam),e.t,{wolf:e.l==='alarm'}); }); }
-$('#events').addEventListener('click',e=>{ const b=e.target.closest('.evc'); if(!b) return; const ev=EVENTS[+b.dataset.i]; const v=VIEWS.find(v=>v.id===view); if(!v.cams.includes(ev.cam)) setView('v1'); setTab('rec'); seek(ev.t-15e3); focusCam(ev.cam); playing=true; setPlayIc(); });
+$('#events').addEventListener('keydown',e=>{ if(e.key==='Enter'&&e.target.classList.contains('evc')) e.target.click(); });
+$('#events').addEventListener('click',e=>{ const k=e.target.closest('[data-ack]'); if(k){ toggleAck(EVENTS[+k.dataset.ack]); return; } const b=e.target.closest('.evc'); if(!b) return; const ev=EVENTS[+b.dataset.i]; const v=VIEWS.find(v=>v.id===view); if(!v.cams.includes(ev.cam)) setView(REAL?'all':'v1'); setTab('rec'); seek(ev.t-15e3); focusCam(ev.cam); playing=true; setPlayIc(); });
 
 /* ---------- alert ---------- */
-if(wolfEv){ $('#alert').hidden=false; $('#alertSub').textContent=`${hm(new Date(wolfEv.t))}-д, өвөлжөөний баруун тал, хоньдоос ≈ 120 м. Итгэл ${wolfEv.c}%`;
+if(wolfEv&&!REAL){ $('#alert').hidden=false; $('#alertSub').textContent=`${hm(new Date(wolfEv.t))}-д, өвөлжөөний баруун тал, хоньдоос ≈ 120 м. Итгэл ${wolfEv.c}%`;
   $('#alertGo').addEventListener('click',()=>{ if(view!=='v1') setView('v1'); seek(wolfEv.t-20e3); focusCam(2); playing=true; setPlayIc(); }); }
 
+/* real mode: newest detection at or above the camera's alert level that nobody acknowledged yet */
+function renderAlert(){ if(!REAL) return; const e=wolfEv; $('#alert').hidden=!e; if(!e) return; const c=cam(e.cam);
+  $('#alertTx').textContent=`КАМ ${pad(e.cam)} ${c.name}: ${e.x}`; $('#alertSub').textContent=`${hm(new Date(e.t))}-д, ${LVTX[e.l]}. Итгэл ${e.c}%`;
+  $('#alertTx').closest('.alert').querySelector('.ic').style.background=e.l==='alarm'?'':'var(--warn-dot)'; }
+function toggleAck(e){ if(!e) return; const a=ackOf(e);
+  (a?HLM.unlog(a.id):HLM.log('ack',{det:e.id,ts:e.t,level:e.l,text:e.x},{item:'cam'+e.cam})).then(()=>toast(a?'Тэмдэглэгээг буцаалаа':'Танилцсан гэж тэмдэглэлээ'),err=>toast(err.message)); }
+if(REAL){ $('#alertAck').hidden=false;
+  $('#alertGo').addEventListener('click',()=>{ const e=wolfEv; if(!e) return; if(!VIEWS.find(v=>v.id===view).cams.includes(e.cam)) setView('all'); seek(e.t-20e3); focusCam(e.cam); playing=true; setPlayIc(); });
+  $('#alertAck').addEventListener('click',()=>toggleAck(wolfEv)); }
 function toast(m){ const t=$('#toast'); t.textContent=m; t.classList.add('show'); clearTimeout(t._t); t._t=setTimeout(()=>t.classList.remove('show'),2400); }
 
+/* ---------- real mode: dialogs for the farmer's set-up ---------- */
+const dlg=$('#dlg'), dlgF=$('#dlgF'); dlgF.addEventListener('submit',e=>e.preventDefault());
+function openDlg(html,bind){ dlgF.innerHTML=html; bind(dlgF); if(!dlg.open) dlg.showModal(); }
+function busy(f,p){ const bs=[...f.querySelectorAll('button')]; bs.forEach(b=>b.disabled=true); return p.then(r=>{ bs.forEach(b=>b.disabled=false); return r; },err=>{ bs.forEach(b=>b.disabled=false); toast(err.message); throw err; }); }
+const ALOPT=[['alarm','Зөвхөн аюул (чоно, хүн)'],['warn','Анхааруулга ба аюул'],['off','Дохио харуулахгүй']];
+function openCamSettings(id){ const c=cam(id), s=camSet(id); let rect=null;
+  const zl=()=>zonesOf(id).map(z=>`<div><span>${esc(z.data.name)} <small>${z.data.type==='ignore'?'үл тоох':'хяналтын'}</small></span><button type="button" class="btn del" data-zdel="${esc(z.id)}">Устгах</button></div>`).join('')||'<p>Бүс тэмдэглээгүй. Дээрх дүрс дээр чирж бүс зурна.</p>';
+  openDlg(`<h3>КАМ ${pad(id)} тохиргоо</h3><p>Gateway-ийн нэр: ${esc(c.gname)} · ${c.off?'офлайн':'онлайн'}</p>
+    <div class="two"><label class="f">Харагдах нэр<input type="text" name="label" maxlength="60" value="${esc(s.label||'')}" placeholder="${esc(c.gname)}"></label>
+    <label class="f">Бууц / байршил<input type="text" name="place" maxlength="40" value="${esc(s.place||'')}" placeholder="Өвөлжөө"></label></div>
+    <label class="f">Дохиолол<select name="alert">${ALOPT.map(([v,t])=>`<option value="${v}"${(s.alert||'alarm')===v?' selected':''}>${t}</option>`).join('')}</select></label>
+    <label class="f">Тэмдэглэл<input type="text" name="note" maxlength="200" value="${esc(s.note||'')}" placeholder="Жишээ: тулгуур дээр, зүүн тийш харсан"></label>
+    <h4>Илрүүлэх бүс</h4><p>Видео ирээгүй тул бүсийг ойролцоогоор зурна. Gateway энэ бүсийг илрүүлэлтэд ашиглана.</p>
+    <div class="zbox" id="zbox">${zoneHtml(zonesOf(id))}<div class="offmsg"><span>Видео дамжуулалт холбогдоогүй<br>Чирж бүс зурна уу</span></div></div>
+    <div class="two"><label class="f">Бүсийн нэр<input type="text" name="zname" maxlength="40" placeholder="Хашааны үүд"></label>
+    <label class="f">Төрөл<select name="ztype"><option value="watch">Хяналтын бүс</option><option value="ignore">Үл тоох бүс</option></select></label></div>
+    <div class="row"><span class="sp"></span><button type="button" class="btn" id="zadd">Бүс нэмэх</button></div>
+    <div class="zl" id="zl">${zl()}</div>
+    <div class="row">${HLM.item('cam'+id)?'<button type="button" class="btn del" id="cdel">Анхны тохиргоо</button>':''}<span class="sp"></span><button type="button" class="btn" value="x" id="cx">Болих</button><button type="button" class="btn pri" id="csave">Хадгалах</button></div>`,f=>{
+    const box=f.querySelector('#zbox'); let st=null, el=null;
+    const pt=e=>{ const r=box.getBoundingClientRect(); return [Math.min(1,Math.max(0,(e.clientX-r.left)/r.width)),Math.min(1,Math.max(0,(e.clientY-r.top)/r.height))]; };
+    box.addEventListener('pointerdown',e=>{ st=pt(e); box.setPointerCapture(e.pointerId); if(!el){ el=document.createElement('span'); el.className='zn new'; box.appendChild(el); } });
+    box.addEventListener('pointermove',e=>{ if(!st) return; const q=pt(e), r=[Math.min(st[0],q[0]),Math.min(st[1],q[1]),Math.abs(q[0]-st[0]),Math.abs(q[1]-st[1])];
+      rect=r.map(v=>Math.round(v*1000)/1000); Object.assign(el.style,{left:r[0]*100+'%',top:r[1]*100+'%',width:r[2]*100+'%',height:r[3]*100+'%'}); });
+    box.addEventListener('pointerup',()=>{ st=null; });
+    const redrawZ=()=>{ f.querySelector('#zl').innerHTML=zl(); box.querySelectorAll('.zn:not(.new)').forEach(n=>n.remove()); box.insertAdjacentHTML('afterbegin',zoneHtml(zonesOf(id))); };
+    f.querySelector('#zadd').addEventListener('click',()=>{ const name=f.zname.value.trim(); if(!rect||rect[2]<0.02||rect[3]<0.02){ toast('Дүрс дээр чирж бүс зурна уу'); return; } if(!name){ toast('Бүсийн нэр оруулна уу'); f.zname.focus(); return; }
+      busy(f,HLM.save('zone',HLM.newId('z'),{cam:id,name,type:f.ztype.value,r:rect})).then(()=>{ rect=null; if(el){ el.remove(); el=null; } f.zname.value=''; redrawZ(); toast('Бүс нэмлээ'); },()=>{}); });
+    f.querySelector('#zl').addEventListener('click',e=>{ const b=e.target.closest('[data-zdel]'); if(b) busy(f,HLM.remove(b.dataset.zdel)).then(()=>{ redrawZ(); toast('Бүс устгалаа'); },()=>{}); });
+    f.querySelector('#cx').addEventListener('click',()=>dlg.close());
+    const cd=f.querySelector('#cdel'); if(cd) cd.addEventListener('click',()=>busy(f,HLM.remove('cam'+id)).then(()=>{ dlg.close(); toast('Анхны тохиргоонд буцаалаа'); },()=>{}));
+    f.querySelector('#csave').addEventListener('click',()=>{ const d={label:f.label.value.trim(),place:f.place.value.trim(),alert:f.alert.value,note:f.note.value.trim()};
+      busy(f,HLM.save('camsettings','cam'+id,d)).then(()=>{ dlg.close(); toast(`КАМ ${pad(id)}: тохиргоо хадгаллаа`); },()=>{}); }); }); }
+function openView(vid){ const v=vid&&VIEWS.find(x=>x.id===vid&&x.saved), it=v&&HLM.item(v.id);
+  openDlg(`<h3>${v?'Харагдац засах':'Шинэ харагдац'}</h3><p>Хамт хардаг камеруудаа нэг харагдацад цуглуулна. Шинэ камер gateway-ээр холбогдоно (Тохиргоо → Төхөөрөмж).</p>
+    <label class="f">Нэр<input type="text" name="vname" maxlength="40" value="${esc(v?v.name:'')}" placeholder="Өвөлжөө"></label>
+    <div class="chks">${CAMS.map(c=>`<label class="chk"><input type="checkbox" name="cam" value="${c.id}"${v&&v.cams.includes(c.id)?' checked':''}>КАМ ${pad(c.id)} / ${esc(c.name)}</label>`).join('')}</div>
+    <div class="row">${v?'<button type="button" class="btn del" id="vdel">Устгах</button>':''}<span class="sp"></span><button type="button" class="btn" id="vx">Болих</button><button type="button" class="btn pri" id="vsave">Хадгалах</button></div>`,f=>{
+    f.querySelector('#vx').addEventListener('click',()=>dlg.close());
+    const vd=f.querySelector('#vdel'); if(vd) vd.addEventListener('click',()=>{ if(!confirm(`"${v.name}" харагдацыг устгах уу?`)) return; busy(f,HLM.remove(v.id)).then(()=>{ dlg.close(); setView('all'); toast('Харагдац устгалаа'); },()=>{}); });
+    f.querySelector('#vsave').addEventListener('click',()=>{ const name=f.vname.value.trim(), cams=[...f.querySelectorAll('[name=cam]:checked')].map(x=>+x.value);
+      if(!name){ toast('Нэр оруулна уу'); f.vname.focus(); return; } if(!cams.length){ toast('Дор хаяж нэг камер сонгоно уу'); return; }
+      const id=v?v.id:HLM.newId('v'), order=it?it.data.order||0:HLM.items('view').length+1;
+      busy(f,HLM.save('view',id,{name,cams,order})).then(()=>{ dlg.close(); setView(id); toast(v?'Харагдац хадгаллаа':'Харагдац нэмлээ'); },()=>{}); }); }); }
+
+function renderAll(){ buildReal(); renderTabs(); renderTree(); renderSel(); renderGrid(); renderTL(); renderAlert(); setLayBtns(); if(tab==='events') renderEvents(); }
+if(REAL){ document.body.classList.add('real'); $('#addCam').setAttribute('aria-label','Харагдац нэмэх');
+  buildReal(); const p=HLM.item('prefs'); view='all'; layout='single'; solo=CAMS.length?CAMS[0].id:0;
+  if(p&&p.data){ if(VIEWS.some(v=>v.id===p.data.view)) view=p.data.view; if(['even','focus','single'].includes(p.data.layout)) layout=p.data.layout; if(CAMS.some(c=>c.id===p.data.cam)) solo=p.data.cam; }
+  if(wolfEv&&VIEWS.find(v=>v.id===view).cams.includes(wolfEv.cam)) solo=wolfEv.cam;
+  HLM.on(renderAll);
+  /* cameras and detections are not part of the module store: fetch them again every minute */
+  const pull=()=>fetch('/api/farms/'+encodeURIComponent(HLM.farmId)+'/cameras',{credentials:'same-origin'}).then(r=>r.ok?r.json():null).then(d=>{ if(d&&d.cameras){ RAW=d; renderAll(); } }).catch(()=>{});
+  setInterval(()=>{ if(!document.hidden) pull(); },60000); }
 renderTabs(); renderTree(); renderSel(); renderGrid(); renderClock(); renderTL(); setPlayIc();
-if(wolfEv) focusCam(2);
+if(REAL){ setLayBtns(); renderAlert(); }
+else if(wolfEv) focusCam(2);
 requestAnimationFrame(t=>{ lastTick=t; requestAnimationFrame(tick); });
 })();
 </script>

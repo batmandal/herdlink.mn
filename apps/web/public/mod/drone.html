@@ -121,6 +121,12 @@ svg.i{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.7;stro
 .mbtns{display:flex;gap:10px;margin-top:14px}
 .mbtns button{flex:1;border-radius:12px;padding:12px;font-weight:600;cursor:pointer;border:1px solid var(--line2);background:transparent}
 .mbtns .ok{background:var(--pri);color:var(--on-pri);border-color:var(--pri)}
+#mDel{color:var(--danger-ink);border-color:var(--danger-dot)}
+.mrow input,.mrow select{width:100%;min-width:0;border:1px solid var(--line2);border-radius:10px;padding:6px 9px;background:var(--surface2);color:var(--ink)}
+.mrow label{display:contents}
+.mapempty{padding:44px 20px;text-align:center;color:var(--ink2)} .mapempty b{display:block;color:var(--ink);font-size:16px;margin-bottom:4px} .mapempty .btn{margin-top:12px}
+.lst .btn{padding:7px 12px;font-size:14px;flex:none}
+.sect{margin:14px 0 2px;font-size:13px;font-weight:700;color:var(--ink3);text-transform:uppercase;letter-spacing:.04em}
 .toast{position:fixed;left:50%;bottom:22px;transform:translate(-50%,20px);opacity:0;background:var(--ink);color:var(--surface);padding:10px 14px;border-radius:10px;font-size:14px;transition:.3s;pointer-events:none;z-index:30}
 .toast.show{opacity:1;transform:translate(-50%,0)}
 @media (max-width:1180px){ .grid{grid-template-columns:minmax(0,1fr) minmax(300px,.8fr)} .grid .colFeed{grid-column:1} }
@@ -134,8 +140,9 @@ svg.i{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.7;stro
     <button data-tab="fly" aria-current="true">Нислэг</button>
     <button data-tab="plan" aria-current="false">Хуваарь</button>
     <button data-tab="log" aria-current="false">Түүх</button>
+    <button data-tab="set" aria-current="false" hidden>Тохиргоо</button>
     <span class="sp"></span>
-    <span class="pill"><span class="dot" id="stDot"></span><b>HL-Дрон 1</b><span id="stTx">Бааз дээр</span></span>
+    <span class="pill"><span class="dot" id="stDot"></span><b id="stName">HL-Дрон 1</b><span id="stTx">Бааз дээр</span></span>
   </nav>
   <section class="pre" id="pre" aria-label="Нислэгийн өмнөх шалгалт"></section>
 
@@ -143,13 +150,13 @@ svg.i{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.7;stro
     <section class="card" aria-labelledby="mapH">
       <div class="ch"><div><h2 id="mapH">Нислэгийн газрын зураг</h2><p class="sub" id="mapSub">Даалгавар сонгоход маршрут зурагдана</p></div></div>
       <div class="map" id="map"></div>
-      <div class="maptools"><span><i style="background:var(--route)"></i>Төлөвлөсөн</span><span><i style="background:var(--ink)"></i>Нисэж өнгөрсөн</span><span><i style="background:var(--fence)"></i>Хашаа</span><span>⌂ Бааз</span></div>
+      <div class="maptools"><span id="drawBar" hidden></span><span><i style="background:var(--route)"></i>Төлөвлөсөн</span><span><i style="background:var(--ink)"></i>Нисэж өнгөрсөн</span><span><i style="background:var(--fence)"></i>Хашаа</span><span>⌂ Бааз</span></div>
     </section>
     <section class="card colFeed" aria-labelledby="feedH">
-      <div class="ch"><div><h2 id="feedH">Дроны камер</h2><p class="sub">Дээрээс харсан шууд дүрс</p></div><div class="seg" role="group" aria-label="Симуляцын хурд"><button data-sp="10" aria-pressed="false">×10</button><button data-sp="30" aria-pressed="true">×30</button><button data-sp="60" aria-pressed="false">×60</button></div></div>
+      <div class="ch"><div><h2 id="feedH">Дроны камер</h2><p class="sub">Дээрээс харсан шууд дүрс</p></div><div class="seg" id="spSeg" role="group" aria-label="Симуляцын хурд"><button data-sp="10" aria-pressed="false">×10</button><button data-sp="30" aria-pressed="true">×30</button><button data-sp="60" aria-pressed="false">×60</button></div></div>
       <div class="feed"><canvas id="cv" width="640" height="400"></canvas>
         <div class="hud" id="hud" hidden><span class="tl"><span class="badge"><i></i>Шууд</span></span><span class="tr" id="hudR"></span><span class="cross"></span><span class="bl" id="hudB"></span></div>
-        <div class="idle" id="idle"><span><b>Дрон бааз дээр байна</b>Даалгавар эхлэхэд дүрс гарна</span></div></div>
+        <div class="idle" id="idle"><span id="idleTx"><b>Дрон бааз дээр байна</b>Даалгавар эхлэхэд дүрс гарна</span></div></div>
       <div class="tele" id="tele"></div>
       <div class="card" style="margin-top:12px;padding:12px 14px" aria-labelledby="fH"><div class="ch" style="margin-bottom:6px"><div><h2 id="fH" style="font-size:16px">Илрүүлэлт</h2><p class="sub">Дарж газрын зураг дээр харна</p></div></div><div id="finds"></div></div>
     </section>
@@ -158,7 +165,7 @@ svg.i{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.7;stro
       <div class="mis" id="mis"></div>
       <div class="prm"><span>Өндөр</span><input type="range" id="alt" min="40" max="120" step="10" value="60" aria-label="Нислэгийн өндөр"><b id="altTx"></b></div>
       <div class="est" id="est"></div>
-      <div class="row"><button class="btn pri" id="start">Нислэг эхлүүлэх</button><button class="btn danger" id="rth" hidden>Бааз руу буцах</button></div>
+      <div class="row"><button class="btn pri" id="start">Нислэг эхлүүлэх</button><button class="btn danger" id="rth" hidden>Бааз руу буцах</button><button class="btn" id="setup" hidden></button></div>
       <p class="hint" id="hint"></p>
     </section>
   </div>
@@ -166,10 +173,15 @@ svg.i{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.7;stro
   <div id="tabPlan" hidden class="card" aria-labelledby="planH">
     <div class="ch"><div><h2 id="planH">Тогтмол нислэг</h2><p class="sub">Цаг агаар тохиромжгүй үед автоматаар хойшилно</p></div></div>
     <div id="sched"></div>
+    <div class="row" id="schedAddRow" style="margin-top:12px" hidden><button class="btn" id="schedAdd">Хуваарь нэмэх</button></div>
   </div>
   <div id="tabLog" hidden class="card" aria-labelledby="logH">
-    <div class="ch"><div><h2 id="logH">Нислэгийн түүх</h2><p class="sub">Сүүлийн нислэгүүд</p></div></div>
+    <div class="ch"><div><h2 id="logH">Нислэгийн түүх</h2><p class="sub">Сүүлийн нислэгүүд</p></div><button class="btn" id="logAdd" hidden>Нислэг тэмдэглэх</button></div>
     <div id="logList"></div>
+  </div>
+  <div id="tabSet" hidden class="card" aria-labelledby="setH">
+    <div class="ch"><div><h2 id="setH">Тохиргоо</h2><p class="sub">Дрон, бааз, бэлчээрийн хил, худаг</p></div></div>
+    <div id="setList"></div>
   </div>
 </div>
 
@@ -183,7 +195,7 @@ svg.i{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.7;stro
     <div class="row"><button class="btn" id="demo">Туршилтаар үзэх</button><button class="btn pri" id="activate">Идэвхжүүлэх</button></div>
   </div>
 </div>
-<div class="modal" id="modal" hidden role="dialog" aria-modal="true" aria-labelledby="mT"><div class="mbox"><h3 id="mT"></h3><p id="mL"></p><div id="mR"></div><div class="mbtns"><button id="mNo">Болих</button><button class="ok" id="mOk"></button></div></div></div>
+<div class="modal" id="modal" hidden role="dialog" aria-modal="true" aria-labelledby="mT"><div class="mbox"><h3 id="mT"></h3><p id="mL"></p><div id="mR"></div><div class="mbtns"><button id="mDel" hidden>Устгах</button><button id="mNo">Болих</button><button class="ok" id="mOk"></button></div></div></div>
 <div class="toast" id="toast" role="status"></div>
 <script>
 (function(){
@@ -192,15 +204,18 @@ const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const pad=n=>String(n).padStart(2,'0'), hm=d=>pad(d.getHours())+':'+pad(d.getMinutes());
 const HL=Object.assign({drone:false,wolf:false,fence:false},window.HL_STATE||{});
 const REDUCED=matchMedia('(prefers-reduced-motion: reduce)').matches;
+/* REAL: inside the signed-in app the page shows only the farm's own set-up, journal and drone sensors (window.HLM) */
+const REAL=!!(window.HLM&&HLM.real);
+const esc=v=>String(v==null?'':v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
 /* ---------- world (metres; x east, y south) — same site as the GPS and fence modules ---------- */
-const POLY=[[95,80],[560,96],[1000,70],[1392,92],[1365,380],[1372,700],[1350,1040],[860,1022],[520,1030],[205,1012],[120,800],[70,600],[110,400],[60,240]];
-const CAMP=[1160,875,135,105], HOME=[1228,850], WELL=[690,560];
-const X0=-150,Y0=-300,SC=0.4, MW=680, MH=600; const mx=x=>(x-X0)*SC, my=y=>(y-Y0)*SC;
+let POLY=[[95,80],[560,96],[1000,70],[1392,92],[1365,380],[1372,700],[1350,1040],[860,1022],[520,1030],[205,1012],[120,800],[70,600],[110,400],[60,240]];
+let CAMP=[1160,875,135,105], HOME=[1228,850], WELL=[690,560];
+let X0=-150,Y0=-300,SC=0.4; const MW=680, MH=600; const mx=x=>(x-X0)*SC, my=y=>(y-Y0)*SC;
 const inPoly=(p)=>{ let c=false; for(let i=0,j=POLY.length-1;i<POLY.length;j=i++){ const [xi,yi]=POLY[i],[xj,yj]=POLY[j]; if(((yi>p[1])!==(yj>p[1]))&&(p[0]<(xj-xi)*(p[1]-yi)/(yj-yi)+xi)) c=!c; } return c; };
 let seed=7; const rnd=()=>{ seed=(seed*16807)%2147483647; return (seed-1)/2147483646; };
 const gauss=()=>{ let s=0; for(let k=0;k<6;k++) s+=rnd(); return (s-3)/1.2; };
-const HERDS=[{k:'sheep',n:'Хонин сүрэг',c:[520,360],r:90,cnt:812,dots:150,col:'#F1ECDD'},{k:'goat',n:'Ямаан сүрэг',c:[930,250],r:80,cnt:356,dots:80,col:'#C9A47A'},{k:'cattle',n:'Үхрийн сүрэг',c:[380,780],r:110,cnt:74,dots:30,col:'#5C4636'},{k:'horse',n:'Адуун сүрэг',c:[1120,330],r:130,cnt:42,dots:20,col:'#9A5A34'}];
+let HERDS=[{k:'sheep',n:'Хонин сүрэг',c:[520,360],r:90,cnt:812,dots:150,col:'#F1ECDD'},{k:'goat',n:'Ямаан сүрэг',c:[930,250],r:80,cnt:356,dots:80,col:'#C9A47A'},{k:'cattle',n:'Үхрийн сүрэг',c:[380,780],r:110,cnt:74,dots:30,col:'#5C4636'},{k:'horse',n:'Адуун сүрэг',c:[1120,330],r:130,cnt:42,dots:20,col:'#9A5A34'}];
 HERDS.forEach(h=>{ h.pts=Array.from({length:h.dots},()=>[h.c[0]+gauss()*h.r*0.6,h.c[1]+gauss()*h.r*0.45]); });
 const LOST=[720,-110]; const BREAK=[690,1026]; const WOLF=[230,470];
 
@@ -213,25 +228,84 @@ const MIS={count:{n:'Сүрэг тоолох',d:'Бүх сүргийг тоол�
 const SPEED=12; // m/s cruise
 const cover=()=>S.alt*1.4;
 
+/* ---------- real farm data (HLM) ----------
+   items: drone {name,serial,windMax,endurance} · home {lat,lng} · area {name,pts:[[lat,lng]…]} · place {type:'well'|'camp',name,lat,lng}
+          sched {name,mission,days:[0..6],time:'08:30',alt,on}
+   logs:  flight {mission,dist(m),dur(min),result,alt,finds:[{l,x,sub,lat,lng}],counts:{sheep…},cells:[[lat,lng,v]…],cell(m),manual}
+          command {action:'start'|'rth',mission,alt,km,min,at:[lat,lng]}
+   sensors: drone.batt|lat|lng|alt|speed|dist|sats|state:<droneId> (state 0 бааз, 1 нисэж байна, 2 буцаж байна, 3 цэнэглэж байна), drone.wind (м/с) */
+const R={drone:null,home:null,area:null,places:[],org:null,framed:false,mode:'',draft:[],pos:null,state:null};
+const SPN={sheep:'Хонь',goat:'Ямаа',cattle:'Үхэр',horse:'Адуу',camel:'Тэмээ'};
+const DAYN=['Ня','Да','Мя','Лх','Пү','Ба','Бя'];
+const KLAT=111320;
+const toXY=ll=>[(ll[1]-R.org[1])*KLAT*Math.cos(R.org[0]*Math.PI/180),-(ll[0]-R.org[0])*KLAT];
+const toLL=p=>[+(R.org[0]-p[1]/KLAT).toFixed(6),+(R.org[1]+p[0]/(KLAT*Math.cos(R.org[0]*Math.PI/180))).toFixed(6)];
+const dk=m=>m+':'+(R.drone?R.drone.id:'');
+const dv=(m,age)=>R.drone?HLM.value(dk('drone.'+m),age):null;
+const ago=ts=>{ const d=new Date(ts), now=new Date(); return (d.toDateString()===now.toDateString()?'':(d.getMonth()+1)+'/'+d.getDate()+' ')+hm(d); };
+function loadReal(){
+  R.drone=HLM.items('drone')[0]||null; R.home=HLM.items('home')[0]||null; R.area=HLM.items('area')[0]||null; R.places=HLM.items('place');
+  const apts=R.area&&Array.isArray(R.area.data.pts)?R.area.data.pts:[];
+  if(!R.mode) R.org=R.home?[+R.home.data.lat,+R.home.data.lng]:apts.length?apts[0]:null;
+  if(!R.org){ HOME=null; POLY=[]; R.framed=false; return; }
+  HOME=R.home?toXY([+R.home.data.lat,+R.home.data.lng]):null; POLY=apts.map(toXY);
+  const lat=dv('lat',10*60e3), lng=dv('lng',10*60e3), st=dv('state',10*60e3);
+  R.state=st; R.pos=lat!=null&&lng!=null?toXY([lat,lng]):null;
+  S.flying=st===1||st===2; S.stage=st===2?'rth':S.flying?'fly':'idle';
+  S.pos=R.pos||(HOME?[...HOME]:[0,0]);
+  S.bat=dv('batt'); const a=dv('alt',10*60e3); if(S.flying&&a) S.alt=Math.max(40,Math.min(120,Math.round(a/10)*10));
+  /* track of the current flight: 5-minute averages of position over the last hour */
+  S.flown=[]; if(S.flying){ const la=HLM.sensor(dk('drone.lat')), ln=HLM.sensor(dk('drone.lng')); if(la&&ln){ const m=new Map(ln.h.map(r=>[r[0],r[1]])); la.h.filter(r=>r[0]>Date.now()-36e5&&m.has(r[0])).forEach(r=>S.flown.push(toXY([r[1],m.get(r[0])]))); if(R.pos) S.flown.push(R.pos); } }
+  if(!R.mode) frame();
+}
+/* fit the farm's own map objects into the map box */
+function frame(){ const pts=[...POLY,...R.draft]; if(HOME) pts.push(HOME); R.places.forEach(p=>pts.push(toXY([+p.data.lat,+p.data.lng])));
+  if(!pts.length){ R.framed=false; return; } R.framed=true;
+  let x0=Math.min(...pts.map(p=>p[0])), x1=Math.max(...pts.map(p=>p[0])), y0=Math.min(...pts.map(p=>p[1])), y1=Math.max(...pts.map(p=>p[1]));
+  const cx=(x0+x1)/2, cy=(y0+y1)/2, w=Math.max(1200,(x1-x0)*1.25), h=Math.max(1000,(y1-y0)*1.25);
+  SC=Math.min(MW/w,MH/h); X0=cx-MW/SC/2; Y0=cy-MH/SC/2; }
+const fresh=()=>HLM.gateway!=null&&Date.now()-HLM.gateway<30*60e3;
+const lastFlight=m=>HLM.logs('flight').find(l=>!m||l.data.mission===m)||null;
+function realBlock(){ /* why a flight cannot be started, or '' */
+  if(!R.drone) return 'Дрон бүртгээгүй байна. «Тохиргоо» хэсэгт дроноо нэмнэ үү.';
+  if(!HOME) return 'Дроны баазын байршлыг тэмдэглэнэ үү.';
+  if(S.mission!=='search'&&POLY.length<3) return 'Бэлчээрийн хилийг газрын зураг дээр зурна уу.';
+  if(S.mission==='search'&&!S.searchC) return 'Газрын зураг дээр дарж хайх цэгээ сонгоно уу.';
+  if(HLM.gateway==null) return 'Дроны станц холбогдоогүй тул нислэг эхлүүлэх боломжгүй.';
+  const w=HLM.value('drone.wind'), wm=+R.drone.data.windMax||12; if(w!=null&&w>=wm) return `Салхи ${w} м/с, нислэгийн хязгаар ${wm} м/с. Салхи намдахыг хүлээнэ үү.`;
+  return ''; }
+
 /* ---------- routes ---------- */
 function buildRoute(){ const sp=cover(); let pts=[];
-  if(S.mission==='count'||S.mission==='pasture'){ const xa=110,xb=1360,ya=110,yb=1010; let dir=1; for(let y=ya;y<=yb;y+=sp){ pts.push(dir>0?[xa,y]:[xb,y]); pts.push(dir>0?[xb,y]:[xa,y]); dir*=-1; } if(S.mission==='count'){ /* only rows that pass near a herd */ pts=pts.filter((p,i)=>{ const y=p[1]; return HERDS.some(h=>Math.abs(h.c[1]-y)<h.r*1.2); }); } }
+  if(REAL&&(!HOME||(S.mission==='search'?!S.searchC:POLY.length<3))){ S.route=[]; return; }
+  if(S.mission==='count'||S.mission==='pasture'){ let xa=110,xb=1360,ya=110,yb=1010; if(REAL){ xa=Math.min(...POLY.map(p=>p[0])); xb=Math.max(...POLY.map(p=>p[0])); ya=Math.min(...POLY.map(p=>p[1]))+sp/2; yb=Math.max(...POLY.map(p=>p[1])); } let dir=1; for(let y=ya;y<=yb;y+=sp){ pts.push(dir>0?[xa,y]:[xb,y]); pts.push(dir>0?[xb,y]:[xa,y]); dir*=-1; } if(S.mission==='count'&&!REAL){ /* only rows that pass near a herd */ pts=pts.filter((p,i)=>{ const y=p[1]; return HERDS.some(h=>Math.abs(h.c[1]-y)<h.r*1.2); }); } }
+  if(REAL&&(S.mission==='count'||S.mission==='pasture')){ /* clip each sweep row to the farm's own outline */
+    pts=[]; let dir=1; const ys=POLY.map(p=>p[1]); for(let y=Math.min(...ys)+sp/2;y<Math.max(...ys);y+=sp){ const xs=[]; POLY.forEach((a,i)=>{ const b=POLY[(i+1)%POLY.length]; if((a[1]>y)!==(b[1]>y)) xs.push(a[0]+(y-a[1])/(b[1]-a[1])*(b[0]-a[0])); }); if(xs.length<2) continue; const x0=Math.min(...xs), x1=Math.max(...xs); pts.push(dir>0?[x0,y]:[x1,y],dir>0?[x1,y]:[x0,y]); dir*=-1; } }
   if(S.mission==='fence'){ const k=POLY.reduce((b,p,i)=>Math.hypot(p[0]-HOME[0],p[1]-HOME[1])<Math.hypot(POLY[b][0]-HOME[0],POLY[b][1]-HOME[1])?i:b,0); for(let i=0;i<=POLY.length;i++) pts.push(POLY[(k+i)%POLY.length]); }
   if(S.mission==='search'){ const [cx,cy]=S.searchC; for(let a=0;a<Math.PI*2*4;a+=0.35){ const r=sp*0.55*a/Math.PI; pts.push([cx+Math.cos(a)*r,cy+Math.sin(a)*r]); } }
   S.route=[HOME,...pts,HOME]; }
 const routeLen=()=>S.route.reduce((a,p,i)=>i?a+Math.hypot(p[0]-S.route[i-1][0],p[1]-S.route[i-1][1]):0,0);
 const estMin=()=>routeLen()/SPEED/60+1.5;
-const estBat=()=>Math.round(estMin()/32*100);
+const estBat=()=>Math.round(estMin()/(REAL&&R.drone&&+R.drone.data.endurance||32)*100);
 
 /* ---------- preflight ---------- */
 const windNow=6, windMax=12, sats=18, isNight=()=>{ const h=new Date().getHours(); return h<7||h>=19; };
-function renderPre(){ const b=Math.round(S.bat);
+function renderPre(){ if(REAL) return renderPreReal(); const b=Math.round(S.bat);
   const items=[['Салхи',`${windNow} м/с, хязгаар ${windMax}`,windNow<windMax?'ok':'bad'],['Батарей',`${b}%`,b>40?'ok':b>20?'warn':'bad'],['GPS',`${sats} хиймэл дагуул`,'ok'],
     ['Гэрэлтүүлэг',isNight()?'Шөнө, IR камераар':'Өдөр','ok'],['Цаг агаар','Маргааш 14:00 шуурга','warn']];
   $('#pre').innerHTML=items.map(([n,v,l])=>`<div class="pc ${l==='ok'?'':l}"><span class="ic">${l==='ok'?'✓':'!'}</span><span><small>${n}</small><b>${v}</b></span></div>`).join(''); }
 
+function renderPreReal(){ const w=HLM.value('drone.wind'), wm=R.drone&&+R.drone.data.windMax||12, b=dv('batt'), sat=dv('sats'), gw=HLM.gateway;
+  const nd='Дрон бүртгээгүй', nc='Мэдрэгч холбогдоогүй';
+  const items=[['Салхи',w!=null?`${Math.round(w)} м/с, хязгаар ${wm}`:nc,w==null?'warn':w<wm?'ok':'bad'],
+    ['Батарей',!R.drone?nd:b!=null?`${Math.round(b)}%`:nc,b==null?'warn':b>40?'ok':b>20?'warn':'bad'],
+    ['GPS',!R.drone?nd:sat!=null?`${Math.round(sat)} хиймэл дагуул`:nc,sat==null?'warn':sat>=8?'ok':'warn'],
+    ['Гэрэлтүүлэг',isNight()?'Шөнө, IR камераар':'Өдөр','ok'],
+    ['Станц',gw==null?'Холбогдоогүй':fresh()?'Холбогдсон':'Сүүлд: '+ago(gw),gw==null?'bad':fresh()?'ok':'warn']];
+  $('#pre').innerHTML=items.map(([n,v,l])=>`<div class="pc ${l==='ok'?'':l}"><span class="ic">${l==='ok'?'✓':'!'}</span><span><small>${n}</small><b>${esc(v)}</b></span></div>`).join(''); }
+
 /* ---------- map ---------- */
-function renderMap(){ const P=p=>`${mx(p[0]).toFixed(1)},${my(p[1]).toFixed(1)}`;
+function renderMap(){ if(REAL) return renderMapReal(); const P=p=>`${mx(p[0]).toFixed(1)},${my(p[1]).toFixed(1)}`;
   let g=`<rect width="${MW}" height="${MH}" fill="var(--land)"/>
     <path d="M${mx(20)} ${my(-300)} C${mx(70)} ${my(100)},${mx(-10)} ${my(500)},${mx(40)} ${my(1200)}" stroke="#7FA9C0" stroke-width="8" fill="none" opacity=".7"/>
     <polygon points="${POLY.map(P).join(' ')}" fill="var(--field)" stroke="var(--fence)" stroke-width="3"/>`;
@@ -247,39 +321,88 @@ function renderMap(){ const P=p=>`${mx(p[0]).toFixed(1)},${my(p[1]).toFixed(1)}`
   g+=`<g transform="translate(${mx(HOME[0])} ${my(HOME[1])})"><rect x="-11" y="-11" width="22" height="22" rx="5" fill="var(--ink)"/><text y="5" text-anchor="middle" style="font:700 14px var(--f-ui);fill:var(--surface)">⌂</text></g>`;
   g+=`<g transform="translate(${mx(S.pos[0])} ${my(S.pos[1])}) rotate(${S.heading})"><circle r="16" fill="var(--route)" opacity=".18"/><path d="M0 -11 L8 9 L0 5 L-8 9Z" fill="var(--route)" stroke="var(--surface)" stroke-width="1.5"/></g>`;
   $('#map').innerHTML=`<svg viewBox="0 0 ${MW} ${MH}" role="img" aria-label="Нислэгийн газрын зураг">${g}</svg>`; }
-$('#map').addEventListener('click',e=>{ if(S.flying||!S.active) return; const r=e.currentTarget.querySelector('svg').getBoundingClientRect(); const x=(e.clientX-r.left)/r.width*MW/SC+X0, y=(e.clientY-r.top)/r.height*MH/SC+Y0;
+function renderMapReal(){ const P=p=>`${mx(p[0]).toFixed(1)},${my(p[1]).toFixed(1)}`; renderDrawBar();
+  if(!R.framed){ $('#map').innerHTML=`<div class="mapempty"><b>Дроны бааз тэмдэглээгүй байна</b>Дрон хаанаас хөөрч буухыг тэмдэглэсний дараа бэлчээрийн хилээ газрын зураг дээр зурна.<br><button class="btn pri" data-do="home">Бааз тэмдэглэх</button></div>`; return; }
+  let g=`<rect width="${MW}" height="${MH}" fill="var(--land)"/>`;
+  if(POLY.length>2) g+=`<polygon points="${POLY.map(P).join(' ')}" fill="var(--field)" stroke="var(--fence)" stroke-width="3"/>`;
+  const lp=lastFlight('pasture'); if(S.overlay&&lp&&Array.isArray(lp.data.cells)){ const c=(+lp.data.cell||80)*SC; lp.data.cells.forEach(([la,ln,v])=>{ const p=toXY([la,ln]); g+=`<rect x="${(mx(p[0])-c/2).toFixed(1)}" y="${(my(p[1])-c/2).toFixed(1)}" width="${c.toFixed(1)}" height="${c.toFixed(1)}" fill="${v>0.6?'#3E9B4F':v>0.35?'#C9B13A':'#C0572D'}" opacity=".45"/>`; }); }
+  R.places.forEach(p=>{ const q=toXY([+p.data.lat,+p.data.lng]); g+=p.data.type==='camp'?`<rect x="${(mx(q[0])-24*SC*2).toFixed(1)}" y="${(my(q[1])-20*SC*2).toFixed(1)}" width="${(96*SC).toFixed(1)}" height="${(80*SC).toFixed(1)}" fill="none" stroke="var(--ink2)" stroke-dasharray="4 3"><title>${esc(p.data.name)}</title></rect>`:`<circle cx="${mx(q[0]).toFixed(1)}" cy="${my(q[1]).toFixed(1)}" r="6" fill="#4D8FC0"><title>${esc(p.data.name)}</title></circle>`; });
+  if(R.draft.length){ g+=`<polyline points="${[...R.draft,...(R.draft.length>2?[R.draft[0]]:[])].map(P).join(' ')}" fill="none" stroke="var(--fence)" stroke-width="3" stroke-dasharray="7 5"/>`; R.draft.forEach(p=>g+=`<circle cx="${mx(p[0]).toFixed(1)}" cy="${my(p[1]).toFixed(1)}" r="4.5" fill="var(--fence)" stroke="var(--surface)" stroke-width="1.5"/>`); }
+  if(S.route.length>1&&!R.mode) g+=`<polyline points="${S.route.map(P).join(' ')}" fill="none" stroke="var(--route)" stroke-width="2" stroke-dasharray="6 5" opacity=".9"/>`;
+  if(S.flown.length>1) g+=`<polyline points="${S.flown.map(P).join(' ')}" fill="none" stroke="var(--ink)" stroke-width="2.4"/>`;
+  if(S.mission==='search'&&S.searchC&&!R.mode) g+=`<g transform="translate(${mx(S.searchC[0])} ${my(S.searchC[1])})"><circle r="9" fill="none" stroke="var(--warn-dot)" stroke-width="2.5"/><path d="M-13 0h-6M13 0h6M0 -13v-6M0 13v6" stroke="var(--warn-dot)" stroke-width="2.5"/></g>`;
+  S.finds.forEach(f=>{ if(!f.at) return; const col=f.l==='alarm'?'var(--danger-dot)':f.l==='warn'?'var(--warn-dot)':'var(--ok)'; g+=`<g transform="translate(${mx(f.at[0])} ${my(f.at[1])})"><circle r="5.5" fill="${col}" stroke="var(--surface)" stroke-width="2"/></g>`; });
+  if(R.mark) g+=`<g transform="translate(${mx(R.mark[0])} ${my(R.mark[1])})"><circle class="pingc" r="6" fill="none" stroke="var(--route)" stroke-width="2"/></g>`;
+  if(HOME) g+=`<g transform="translate(${mx(HOME[0])} ${my(HOME[1])})"><rect x="-11" y="-11" width="22" height="22" rx="5" fill="var(--ink)"/><text y="5" text-anchor="middle" style="font:700 14px var(--f-ui);fill:var(--surface)">⌂</text></g>`;
+  if(R.drone&&(R.pos||HOME)) g+=`<g transform="translate(${mx(S.pos[0])} ${my(S.pos[1])})"><circle r="16" fill="var(--route)" opacity="${R.pos?.18:.08}"/><path d="M0 -11 L8 9 L0 5 L-8 9Z" fill="var(--route)" stroke="var(--surface)" stroke-width="1.5" opacity="${R.pos?1:.55}"/></g>`;
+  $('#map').innerHTML=`<svg viewBox="0 0 ${MW} ${MH}" role="img" aria-label="Нислэгийн газрын зураг"${R.mode?' style="cursor:copy"':''}>${g}</svg>`; }
+function renderDrawBar(){ const b=$('#drawBar');
+  if(R.mode==='draw'){ b.hidden=false; b.innerHTML=`<span class="seg"><button data-do="undo" ${R.draft.length?'':'disabled'}>Буцаах</button><button data-do="cancel">Болих</button><button data-do="savePoly" aria-pressed="true" ${R.draft.length>2?'':'disabled'}>Хадгалах</button></span> <span>Хилийн цэг: ${R.draft.length}</span>`; }
+  else if(R.mode==='place'){ b.hidden=false; b.innerHTML=`<span class="seg"><button data-do="cancel">Болих</button></span> <span>Худаг эсвэл хот айлын байрлал дээр дарна уу</span>`; }
+  else if(R.framed&&POLY.length<3){ b.hidden=false; b.innerHTML=`<span class="seg"><button data-do="draw" aria-pressed="true">Бэлчээрийн хил зурах</button></span>`; }
+  else { b.hidden=true; b.innerHTML=''; } }
+$('#map').addEventListener('click',e=>{ if(!REAL) return; const svg=e.currentTarget.querySelector('svg'); if(!svg||!R.framed) return; const r=svg.getBoundingClientRect(); const p=[(e.clientX-r.left)/r.width*MW/SC+X0,(e.clientY-r.top)/r.height*MH/SC+Y0];
+  if(R.mode==='draw'){ if(R.draft.length>=60) return toast('Хамгийн ихдээ 60 цэг'); R.draft.push(p); renderMap(); return; }
+  if(R.mode==='place'){ R.mode=''; placeForm(null,toLL(p)); renderMap(); return; }
+  if(S.flying||!HOME) return; if(S.mission!=='search') setMission('search'); S.searchC=p; buildRoute(); renderAll(); toast('Хайх цэгийг тэмдэглэлээ'); });
+$('#map').addEventListener('click',e=>{ if(REAL) return; if(S.flying||!S.active) return; const r=e.currentTarget.querySelector('svg').getBoundingClientRect(); const x=(e.clientX-r.left)/r.width*MW/SC+X0, y=(e.clientY-r.top)/r.height*MH/SC+Y0;
   if(S.mission!=='search'){ setMission('search'); } S.searchC=[x,y]; buildRoute(); renderAll(); toast('Хайх цэгийг тэмдэглэлээ'); });
 
 /* ---------- mission panel ---------- */
-function renderMis(){ $('#mis').innerHTML=Object.entries(MIS).map(([k,m])=>`<button data-m="${k}" aria-pressed="${S.mission===k}" ${S.flying?'disabled':''}><svg class="i" viewBox="0 0 24 24">${m.ic}</svg><b>${m.n}</b><small>${m.d}</small></button>`).join('');
+function renderMis(){ if(REAL) return renderMisReal(); $('#mis').innerHTML=Object.entries(MIS).map(([k,m])=>`<button data-m="${k}" aria-pressed="${S.mission===k}" ${S.flying?'disabled':''}><svg class="i" viewBox="0 0 24 24">${m.ic}</svg><b>${m.n}</b><small>${m.d}</small></button>`).join('');
   $('#altTx').textContent=S.alt+' м'; $('#alt').disabled=S.flying;
   const m=estMin(), b=estBat(), ok=b<=Math.round(S.bat)-20;
   $('#est').innerHTML=`<div><small>Хугацаа</small><b>≈ ${Math.round(m)} мин</b></div><div class="${ok?'':'warn'}"><small>Батарей</small><b>≈ ${b}%</b></div><div><small>Харах өргөн</small><b>${Math.round(cover())} м</b></div>`;
   $('#start').hidden=S.flying; $('#rth').hidden=!S.flying; $('#start').disabled=!ok||windNow>=windMax;
   $('#hint').textContent=!ok?'Батарей хүрэлцэхгүй. Өндрийг нэмж маршрутыг богиносгоно уу.':S.alt>=100?'Өндөр нислэг хурдан ч жижиг мал алдагдаж болзошгүй.':S.alt<=50?'Нам нислэг нарийвчлалтай ч удаан.':'Өндрийг өөрчлөхөд маршрут, хугацаа шууд өөрчлөгдөнө.';
   $('#mapSub').textContent=S.mission==='search'?'Газрын зураг дээр дарж хайх цэгээ сонгоно':MIS[S.mission].d; }
-function setMission(k){ S.mission=k; S.overlay=false; buildRoute(); renderAll(); }
+function renderMisReal(){ const heads=Object.values(HLM.heads||{}).reduce((a,n)=>a+(+n||0),0);
+  const d=k=>k==='count'?(heads?`Бүх сүргийг тоолж бүртгэлтэй ${heads} толгойтой тулгана`:'Бүх сүргийг тоолно. Бүртгэлд мал алга'):MIS[k].d;
+  $('#mis').innerHTML=Object.entries(MIS).map(([k,m])=>`<button data-m="${k}" aria-pressed="${S.mission===k}" ${S.flying?'disabled':''}><svg class="i" viewBox="0 0 24 24">${m.ic}</svg><b>${m.n}</b><small>${esc(d(k))}</small></button>`).join('');
+  $('#altTx').textContent=S.alt+' м'; $('#alt').disabled=S.flying;
+  const has=S.route.length>1, m=estMin(), b=estBat(), bat=S.bat, ok=bat==null||!has||b<=Math.round(bat)-20, why=realBlock();
+  $('#est').innerHTML=`<div><small>Хугацаа</small><b>${has?'≈ '+Math.round(m)+' мин':'—'}</b></div><div class="${ok?'':'warn'}"><small>Батарей</small><b>${has?'≈ '+b+'%':'—'}</b></div><div><small>Харах өргөн</small><b>${Math.round(cover())} м</b></div>`;
+  $('#start').hidden=S.flying; $('#rth').hidden=!S.flying; $('#start').disabled=!!why||!ok; $('#rth').disabled=HLM.gateway==null;
+  const st=!R.drone?'drone':!HOME?'home':''; $('#setup').hidden=!st||S.flying; $('#setup').dataset.do=st; $('#setup').textContent=st==='drone'?'Дрон нэмэх':'Бааз тэмдэглэх';
+  const cmd=HLM.logs('command')[0], lf=lastFlight(), pend=cmd&&cmd.data.action==='start'&&Date.now()-cmd.ts<30*60e3&&(!lf||lf.ts<cmd.ts)&&!S.flying;
+  $('#hint').textContent=why||(!ok?'Батарей хүрэлцэхгүй. Өндрийг нэмж маршрутыг богиносгоно уу.':pend?`${hm(new Date(cmd.ts))}-д «${MIS[cmd.data.mission]?MIS[cmd.data.mission].n:'Нислэг'}» тушаал илгээсэн, дрон хүлээн авахыг хүлээж байна.`:
+    !fresh()?`Станц сүүлд ${ago(HLM.gateway)}-д холбогдсон. Тушаал станц холбогдоход хүрнэ.`:bat==null?'Батарейн мэдээлэл ирээгүй байна.':S.alt>=100?'Өндөр нислэг хурдан ч жижиг мал алдагдаж болзошгүй.':S.alt<=50?'Нам нислэг нарийвчлалтай ч удаан.':'Өндрийг өөрчлөхөд маршрут, хугацаа шууд өөрчлөгдөнө.');
+  $('#mapSub').textContent=R.mode==='draw'?'Бэлчээрийн хилийн булан бүр дээр дарна уу':R.mode==='place'?'Байрлал дээр дарна уу':!R.framed?'Эхлээд дроны баазыг тэмдэглэнэ':POLY.length<3?'Бэлчээрийн хилээ зурна уу':S.mission==='search'?'Газрын зураг дээр дарж хайх цэгээ сонгоно':MIS[S.mission].d; }
+function setMission(k){ S.mission=k; S.overlay=REAL&&k==='pasture'&&!!(lastFlight('pasture')&&lastFlight('pasture').data.cells); buildRoute(); renderAll(); }
 $('#mis').addEventListener('click',e=>{ const b=e.target.closest('[data-m]'); if(b&&!S.flying) setMission(b.dataset.m); });
 $('#alt').addEventListener('input',e=>{ S.alt=+e.target.value; buildRoute(); renderMis(); renderMap(); });
 $$('[data-sp]').forEach(b=>b.addEventListener('click',()=>{ S.speed=+b.dataset.sp; $$('[data-sp]').forEach(x=>x.setAttribute('aria-pressed',String(x===b))); }));
 
 /* ---------- telemetry ---------- */
-function renderTele(){ const el=(Date.now()-S.t0)/1000*S.speed; const b=Math.round(S.bat);
+function renderTeleReal(){ const f=(m,d)=>{ const v=dv(m,10*60e3); return v==null?'—':d!=null?v.toFixed(d):Math.round(v); }, b=S.bat==null?null:Math.round(S.bat);
+  $('#tele').innerHTML=`<div><small>Өндөр</small><b>${f('alt')} м</b></div><div><small>Хурд</small><b>${f('speed')} м/с</b></div>
+    <div><small>Нисэх зай</small><b>${dv('dist',10*60e3)==null?'—':(dv('dist',10*60e3)/1000).toFixed(1)} км</b></div><div><small>Батарей</small><b>${b==null?'—':b+'%'}</b><div class="bat${b!=null&&b<30?' low':''}"><i style="width:${b||0}%"></i></div></div>`;
+  $('#stName').textContent=R.drone?R.drone.data.name||'Дрон':'Дрон бүртгээгүй';
+  $('#stDot').className='dot'+(S.flying?' fly':''); $('#stDot').style.background=!R.drone||R.state==null?'var(--line2)':'';
+  const last=R.drone?HLM.sensor(dk('drone.state')):null;
+  $('#stTx').textContent=!R.drone?'':R.state==null?(last?'Сүүлд: '+ago(last.ts):'Мэдрэгч холбогдоогүй'):R.state===1?'Нисэж байна':R.state===2?'Бааз руу буцаж байна':R.state===3?'Цэнэглэж байна'+(b!=null?', '+b+'%':''):'Бааз дээр'+(b!=null?', '+b+'%':''); }
+function renderTele(){ if(REAL) return renderTeleReal(); const el=(Date.now()-S.t0)/1000*S.speed; const b=Math.round(S.bat);
   $('#tele').innerHTML=`<div><small>Өндөр</small><b>${S.flying?Math.round(S.stage==='climb'?S.alt*Math.min(1,S.segT):S.alt):0} м</b></div><div><small>Хурд</small><b>${S.flying?SPEED:0} м/с</b></div>
     <div><small>Нисэх зай</small><b>${(S.dist/1000).toFixed(1)} км</b></div><div><small>Батарей</small><b>${b}%</b><div class="bat${b<30?' low':''}"><i style="width:${b}%"></i></div></div>`;
   $('#stDot').className='dot'+(S.flying?' fly':''); $('#stTx').textContent=S.flying?(S.stage==='rth'?'Бааз руу буцаж байна':MIS[S.mission].n+' хийж байна'):'Бааз дээр, '+b+'%'; }
 
 /* ---------- findings ---------- */
 function addFind(f){ if(S.seen[f.key]) return; S.seen[f.key]=1; f.t=new Date(); S.finds.unshift(f); renderFinds(); renderMap(); if(f.l==='alarm') toast(f.x); }
-function renderFinds(){ $('#finds').innerHTML=S.finds.length?S.finds.map((f,i)=>`<button class="fd ${f.l}" data-i="${i}"><span class="ic">${f.l==='alarm'?'!':f.l==='warn'?'!':f.l==='info'?'i':'✓'}</span><span><b>${f.x}</b><small>${hm(f.t)}${f.sub?', '+f.sub:''}</small></span></button>`).join(''):'<p class="empty">Нислэг эхлэхэд илрүүлэлт энд гарна.</p>'; }
-$('#finds').addEventListener('click',e=>{ const b=e.target.closest('[data-i]'); if(!b) return; const f=S.finds[+b.dataset.i]; if(f.at){ S.pos=[...f.at]; renderMap(); drawFeed(); toast('Газрын зураг дээр тэмдэглэв'); } });
+function loadFinds(){ const l=lastFlight(); S.finds=[]; if(!l) return; const d=l.data||{}, t=new Date(l.ts);
+  if(d.counts&&typeof d.counts==='object') Object.entries(d.counts).forEach(([k,n])=>{ const reg=+(HLM.heads||{})[k]||0; S.finds.push({l:n>=reg?'ok':'warn',x:`${SPN[k]||k}: ${n} толгой`,sub:`Бүртгэлд ${reg}`,t}); });
+  (Array.isArray(d.finds)?d.finds:[]).forEach(f=>S.finds.push({l:['alarm','warn','info','ok'].includes(f.l)?f.l:'info',x:f.x,sub:f.sub,t,at:f.lat!=null&&R.org?toXY([+f.lat,+f.lng]):null}));
+  if(!S.finds.length&&d.result) S.finds.push({l:'info',x:d.result,sub:MIS[d.mission]?MIS[d.mission].n:'',t}); }
+function renderFinds(){ if(REAL){ $('#finds').innerHTML=S.finds.length?S.finds.map((f,i)=>`<button class="fd ${f.l}" data-i="${i}"><span class="ic">${f.l==='alarm'||f.l==='warn'?'!':f.l==='info'?'i':'✓'}</span><span><b>${esc(f.x)}</b><small>${ago(f.t)}${f.sub?', '+esc(f.sub):''}</small></span></button>`).join(''):'<p class="empty">Нислэг хийгдээгүй байна. Дрон нисээд буцахад илрүүлэлт энд гарна.</p>'; return; }
+  $('#finds').innerHTML=S.finds.length?S.finds.map((f,i)=>`<button class="fd ${f.l}" data-i="${i}"><span class="ic">${f.l==='alarm'?'!':f.l==='warn'?'!':f.l==='info'?'i':'✓'}</span><span><b>${f.x}</b><small>${hm(f.t)}${f.sub?', '+f.sub:''}</small></span></button>`).join(''):'<p class="empty">Нислэг эхлэхэд илрүүлэлт энд гарна.</p>'; }
+$('#finds').addEventListener('click',e=>{ const b=e.target.closest('[data-i]'); if(!b) return; const f=S.finds[+b.dataset.i]; if(f.at){ if(REAL){ R.mark=f.at; renderMap(); toast('Газрын зураг дээр тэмдэглэв'); return; } S.pos=[...f.at]; renderMap(); drawFeed(); toast('Газрын зураг дээр тэмдэглэв'); } });
 
 /* ---------- aerial feed ---------- */
 const cv=$('#cv'), g=cv.getContext('2d'); const tex=document.createElement('canvas'); tex.width=tex.height=256;
 (()=>{ const t=tex.getContext('2d'); t.fillStyle='#A69A6A'; t.fillRect(0,0,256,256); for(let i=0;i<5000;i++){ t.fillStyle=['rgba(70,80,40,.25)','rgba(200,190,140,.25)','rgba(120,110,60,.3)'][i%3]; t.fillRect(rnd()*256,rnd()*256,2,2); } for(let i=0;i<40;i++){ t.fillStyle='rgba(80,95,50,.25)'; t.beginPath(); t.arc(rnd()*256,rnd()*256,6+rnd()*18,0,7); t.fill(); } })();
 function drawFeed(){ const W=cv.width,H=cv.height, night=isNight(); const mpp=S.alt*1.4/W*1.6; // metres per pixel
   const [cx,cy]=S.pos; const wx=x=>W/2+(x-cx)/mpp, wy=y=>H/2+(y-cy)/mpp;
-  const pat=g.createPattern(tex,'repeat'); g.save(); g.translate(-((cx/mpp)%256),-((cy/mpp)%256)); g.fillStyle=pat; g.fillRect(0,0,W+512,H+512); g.restore();
+  const pat=g.createPattern(tex,'repeat'); g.save(); g.translate(-(((cx/mpp)%256+256)%256),-(((cy/mpp)%256+256)%256)); g.fillStyle=pat; g.fillRect(0,0,W+512,H+512); g.restore();
+  if(REAL){ drawFeedReal(W,H,wx,wy,mpp,night); return; }
   if(!inPoly([cx,cy])){ g.fillStyle='rgba(120,100,60,.18)'; g.fillRect(0,0,W,H); }
   g.strokeStyle='#E2B654'; g.lineWidth=3; g.beginPath(); POLY.forEach((p,i)=>i?g.lineTo(wx(p[0]),wy(p[1])):g.moveTo(wx(p[0]),wy(p[1]))); g.closePath(); g.stroke();
   if(HL.fence){ g.strokeStyle='#A69A6A'; g.lineWidth=6; g.beginPath(); g.moveTo(wx(BREAK[0]-12),wy(BREAK[1])); g.lineTo(wx(BREAK[0]+12),wy(BREAK[1])); g.stroke(); }
@@ -293,6 +416,12 @@ function drawFeed(){ const W=cv.width,H=cv.height, night=isNight(); const mpp=S.
   const v=g.createRadialGradient(W/2,H/2,H*0.35,W/2,H/2,W*0.7); v.addColorStop(0,'rgba(0,0,0,0)'); v.addColorStop(1,'rgba(0,0,0,.35)'); g.fillStyle=v; g.fillRect(0,0,W,H);
   $('#hud').hidden=!S.flying; $('#idle').hidden=S.flying;
   $('#hudR').innerHTML=`${S.alt} м<br>${Math.round(S.bat)}%`; $('#hudB').textContent=`${(45.43-(cy/111320)).toFixed(5)}, ${(100.58+cx/78000).toFixed(5)}`; }
+
+function drawFeedReal(W,H,wx,wy,mpp,night){ /* no live video in the platform yet: the canvas is only a backdrop under the status text */
+  if(POLY.length>2){ g.strokeStyle='#E2B654'; g.lineWidth=3; g.beginPath(); POLY.forEach((p,i)=>i?g.lineTo(wx(p[0]),wy(p[1])):g.moveTo(wx(p[0]),wy(p[1]))); g.closePath(); g.stroke(); }
+  if(night){ g.fillStyle='rgba(20,40,30,.55)'; g.fillRect(0,0,W,H); }
+  $('#hud').hidden=true; $('#idle').hidden=false;
+  $('#idleTx').innerHTML=!R.drone?'<b>Дрон бүртгээгүй байна</b>«Тохиргоо» хэсэгт дроноо нэмнэ үү':S.flying?'<b>Дрон нисэж байна</b>Шууд дүрс холбогдоогүй. Байршил газрын зураг дээр харагдана':R.state==null?'<b>Дрон холбогдоогүй</b>Станц холбогдоход төлөв энд гарна':'<b>Дрон бааз дээр байна</b>Шууд дүрс холбогдоогүй'; }
 
 /* ---------- flight loop ---------- */
 function start(){ S.flying=true; S.stage='climb'; S.seg=0; S.segT=0; S.flown=[[...HOME]]; S.dist=0; S.t0=Date.now(); S.finds=[]; S.seen={}; S.overlay=false; renderAll(); toast(`${MIS[S.mission].n} эхэллээ`); }
@@ -322,24 +451,101 @@ function loop(t){ const dt=Math.min(.1,(t-last)/1000); last=t;
 setInterval(()=>{ if(S.flying){ renderTele(); renderPre(); } },250);
 
 /* ---------- confirm, tabs, schedule, log ---------- */
-function confirmBox(o){ $('#mT').textContent=o.t; $('#mL').textContent=o.l; $('#mR').innerHTML=o.r.map(r=>`<div class="mrow${r[2]?' r':''}"><span>${r[0]}</span><b>${r[1]}</b></div>`).join(''); $('#mOk').textContent=o.ok; $('#modal').hidden=false; $('#mOk').focus();
+function confirmBox(o){ $('#mT').textContent=o.t; $('#mL').textContent=o.l; $('#mDel').hidden=true; $('#mR').innerHTML=o.r.map(r=>`<div class="mrow${r[2]?' r':''}"><span>${esc(r[0])}</span><b>${esc(r[1])}</b></div>`).join(''); $('#mOk').textContent=o.ok; $('#modal').hidden=false; $('#mOk').focus();
   $('#mOk').onclick=()=>{ $('#modal').hidden=true; o.yes(); }; $('#mNo').onclick=()=>{ $('#modal').hidden=true; }; }
-$('#start').addEventListener('click',()=>confirmBox({t:`${MIS[S.mission].n} эхлүүлэх үү?`,l:'Дрон баазаас хөөрч маршрутаар нисээд өөрөө буцаж буух болно.',
+$('#start').addEventListener('click',()=>REAL?startReal():confirmBox({t:`${MIS[S.mission].n} эхлүүлэх үү?`,l:'Дрон баазаас хөөрч маршрутаар нисээд өөрөө буцаж буух болно.',
   r:[['Маршрут',`${(routeLen()/1000).toFixed(1)} км, ${S.alt} м өндөрт`],['Хугацаа',`≈ ${Math.round(estMin())} мин`],['Батарей',`≈ ${estBat()}%, буцахад ${Math.max(0,Math.round(S.bat)-estBat())}% үлдэнэ`],['Анхаар','Мал дрононос үргэж болзошгүй тул 40 м-ээс доош бууна',1],['Буцаах','Хүссэн үедээ «Бааз руу буцах» дарна']],
   ok:'Хөөрөх',yes:start}));
-$('#rth').addEventListener('click',rth);
-function setTab(t){ $$('.pnav [data-tab]').forEach(b=>b.setAttribute('aria-current',String(b.dataset.tab===t))); $('#tabFly').hidden=t!=='fly'; $('#tabPlan').hidden=t!=='plan'; $('#tabLog').hidden=t!=='log'; if(t==='log') renderLog(); }
+$('#rth').addEventListener('click',()=>REAL?rthReal():rth());
+function setTab(t){ $$('.pnav [data-tab]').forEach(b=>b.setAttribute('aria-current',String(b.dataset.tab===t))); $('#tabFly').hidden=t!=='fly'; $('#tabPlan').hidden=t!=='plan'; $('#tabLog').hidden=t!=='log'; $('#tabSet').hidden=t!=='set'; if(t==='log') renderLog(); if(t==='set') renderSet(); }
 $$('.pnav [data-tab]').forEach(b=>b.addEventListener('click',()=>setTab(b.dataset.tab)));
 const SCHED=[['Өглөө бүр сүрэг тоолох','Өдөр бүр 08:30, 60 м өндөрт',true],['Хашаа шалгах','Даваа, пүрэв 10:00',true],['Бэлчээр үнэлэх','7 хоног бүр бямба 11:00',false],['Шөнийн эргүүл (IR)','Чоно илэрсэн шөнө 02:00',false]];
-function renderSched(){ $('#sched').innerHTML=SCHED.map((s,i)=>`<div class="lst"><div class="t"><b>${s[0]}</b><small>${s[1]}${i===0?'. Маргааш шуурганы улмаас 08:30-ын нислэг хийгдэнэ, 14:00-с хойш нислэггүй':''}</small></div><span class="sw"><input type="checkbox" data-s="${i}" ${s[2]?'checked':''} aria-label="${s[0]}"></span></div>`).join(''); }
-$('#sched').addEventListener('change',e=>{ const i=e.target.dataset.s; if(i==null) return; SCHED[+i][2]=e.target.checked; toast(`${SCHED[+i][0]}: ${e.target.checked?'асаалаа':'унтраалаа'}`); });
+function renderSched(){ if(REAL) return renderSchedReal(); $('#sched').innerHTML=SCHED.map((s,i)=>`<div class="lst"><div class="t"><b>${s[0]}</b><small>${s[1]}${i===0?'. Маргааш шуурганы улмаас 08:30-ын нислэг хийгдэнэ, 14:00-с хойш нислэггүй':''}</small></div><span class="sw"><input type="checkbox" data-s="${i}" ${s[2]?'checked':''} aria-label="${s[0]}"></span></div>`).join(''); }
+$('#sched').addEventListener('change',e=>{ const id=e.target.dataset.sid; if(REAL&&id){ const it=HLM.item(id); if(!it) return; const on=e.target.checked; HLM.save('sched',id,Object.assign({},it.data,{on})).then(()=>toast(`${it.data.name}: ${on?'асаалаа':'унтраалаа'}`)).catch(er=>{ e.target.checked=!on; toast(er.message); }); return; }
+  const i=e.target.dataset.s; if(i==null) return; SCHED[+i][2]=e.target.checked; toast(`${SCHED[+i][0]}: ${e.target.checked?'асаалаа':'унтраалаа'}`); });
 const LOGS=[{t:new Date(Date.now()-864e5),m:'Сүрэг тоолох',dist:9400,dur:14,res:'1 284 / 1 284 толгой'},{t:new Date(Date.now()-2*864e5),m:'Хашаа шалгах',dist:3600,dur:6,res:'Гэмтэлгүй'},{t:new Date(Date.now()-4*864e5),m:'Мал хайх',dist:2100,dur:5,res:'Я-1187 олдлоо'}];
-function renderLog(){ $('#logList').innerHTML=LOGS.map(l=>`<div class="lst"><div class="t"><b>${l.m}</b><small>${l.t.getMonth()+1}/${l.t.getDate()} ${hm(l.t)}, ${(l.dist/1000).toFixed(1)} км, ${Math.round(l.dur)} мин</small></div><span style="font-weight:600;text-align:right">${l.res}</span></div>`).join(''); }
+function renderLog(){ if(REAL) return renderLogReal(); $('#logList').innerHTML=LOGS.map(l=>`<div class="lst"><div class="t"><b>${l.m}</b><small>${l.t.getMonth()+1}/${l.t.getDate()} ${hm(l.t)}, ${(l.dist/1000).toFixed(1)} км, ${Math.round(l.dur)} мин</small></div><span style="font-weight:600;text-align:right">${l.res}</span></div>`).join(''); }
 function toast(m){ const t=$('#toast'); t.textContent=m; t.classList.add('show'); clearTimeout(t._t); t._t=setTimeout(()=>t.classList.remove('show'),2600); }
 addEventListener('keydown',e=>{ if(e.key==='Escape') $('#modal').hidden=true; });
 
+/* ---------- real mode: commands, schedule, journal, set-up ---------- */
+function formBox(o){ $('#mT').textContent=o.t; $('#mL').textContent=o.l||'';
+  $('#mR').innerHTML=o.f.map(f=>`<div class="mrow"><label><span>${esc(f.n)}</span>${f.o?`<select data-k="${f.k}">${f.o.map(([v,t])=>`<option value="${esc(v)}"${String(v)===String(f.v)?' selected':''}>${esc(t)}</option>`).join('')}</select>`:`<input data-k="${f.k}" type="${f.type||'text'}" value="${esc(f.v==null?'':f.v)}" ${f.a||''}>`}</label></div>`).join('')+(o.extra||'');
+  $('#mOk').textContent=o.ok||'Хадгалах'; $('#mDel').hidden=!o.del; $('#modal').hidden=false; const first=$('#mR [data-k]'); (first||$('#mOk')).focus();
+  const val=()=>Object.fromEntries($$('#mR [data-k]').map(i=>[i.dataset.k,i.value.trim()]));
+  const run=async(fn)=>{ $('#mOk').disabled=$('#mDel').disabled=true; try{ await fn(); $('#modal').hidden=true; }catch(e){ toast(e.message||String(e)); } finally{ $('#mOk').disabled=$('#mDel').disabled=false; } };
+  $('#mOk').onclick=()=>run(()=>o.save(val())); $('#mDel').onclick=()=>run(o.del); $('#mNo').onclick=()=>{ $('#modal').hidden=true; }; }
+const num=(v,lo,hi,msg)=>{ const n=+String(v).replace(',','.'); if(v===''||!isFinite(n)||n<lo||n>hi) throw new Error(msg); return n; };
+function droneForm(it){ const d=it?it.data:{};
+  formBox({t:it?'Дрон засах':'Дрон нэмэх',l:'Дроны станц (gateway) энэ дугаараар батарей, байршлыг илгээнэ.',f:[{k:'name',n:'Нэр',v:d.name||'HL-Дрон '+(HLM.items('drone').length+1),a:'maxlength="40"'},{k:'serial',n:'Сериал',v:d.serial||'',a:'maxlength="40"'},
+    {k:'windMax',n:'Салхины хязгаар, м/с',v:d.windMax||12,type:'number',a:'min="4" max="25"'},{k:'endurance',n:'Нислэгийн хугацаа, мин',v:d.endurance||32,type:'number',a:'min="5" max="120"'}],
+    save:async v=>{ if(!v.name) throw new Error('Нэр оруулна уу'); await HLM.save('drone',it?it.id:HLM.newId('d'),{name:v.name,serial:v.serial,windMax:num(v.windMax,4,25,'Салхины хязгаар 4–25 м/с'),endurance:num(v.endurance,5,120,'Нислэгийн хугацаа 5–120 мин')}); toast('Хадгаллаа'); },
+    del:it&&(async()=>{ await HLM.remove(it.id); toast('Дронг хаслаа'); })}); }
+function homeForm(){ const d=R.home?R.home.data:{};
+  formBox({t:R.home?'Бааз засах':'Бааз тэмдэглэх',l:'Дрон хөөрч буух талбайн байршил (өргөрөг, уртраг).',f:[{k:'name',n:'Нэр',v:d.name||'Бааз',a:'maxlength="40"'},{k:'lat',n:'Өргөрөг',v:d.lat==null?'':d.lat,a:'inputmode="decimal" placeholder="45.43000"'},{k:'lng',n:'Уртраг',v:d.lng==null?'':d.lng,a:'inputmode="decimal" placeholder="100.58000"'}],
+    extra:'<div class="row" style="margin-top:10px"><button class="btn" type="button" id="geo">Одоогийн байршлыг авах</button></div>',
+    save:async v=>{ const lat=num(v.lat,-90,90,'Өргөрөг буруу байна'), lng=num(v.lng,-180,180,'Уртраг буруу байна'); await HLM.save('home','home',{name:v.name||'Бааз',lat:+lat.toFixed(6),lng:+lng.toFixed(6)}); toast('Баазыг тэмдэглэлээ'); },
+    del:R.home&&(async()=>{ await HLM.remove('home'); toast('Баазыг хаслаа'); })});
+  $('#geo').onclick=()=>{ if(!navigator.geolocation) return toast('Байршил тодорхойлох боломжгүй'); navigator.geolocation.getCurrentPosition(p=>{ $('#mR [data-k="lat"]').value=p.coords.latitude.toFixed(6); $('#mR [data-k="lng"]').value=p.coords.longitude.toFixed(6); },()=>toast('Байршил авч чадсангүй. Гараар оруулна уу'),{timeout:10000}); }; }
+function placeForm(it,ll){ const d=it?it.data:{type:'well',name:'',lat:ll[0],lng:ll[1]};
+  formBox({t:it?'Цэг засах':'Цэг нэмэх',f:[{k:'type',n:'Төрөл',v:d.type,o:[['well','Худаг'],['camp','Хот айл, хашаа']]},{k:'name',n:'Нэр',v:d.name,a:'maxlength="40" placeholder="Жишээ: Их худаг"'}],
+    save:async v=>{ await HLM.save('place',it?it.id:HLM.newId('p'),{type:v.type==='camp'?'camp':'well',name:v.name||(v.type==='camp'?'Хот айл':'Худаг'),lat:+d.lat,lng:+d.lng}); toast('Хадгаллаа'); },
+    del:it&&(async()=>{ await HLM.remove(it.id); toast('Хаслаа'); })}); }
+const DAYS_ALL=[1,2,3,4,5,6,0];
+const schedTx=d=>{ const ds=Array.isArray(d.days)?d.days:DAYS_ALL; return `${ds.length===7?'Өдөр бүр':DAYS_ALL.filter(x=>ds.includes(x)).map(x=>DAYN[x]).join(', ')} ${d.time||''}, ${d.alt||60} м өндөрт`; };
+function schedForm(it){ const d=it?it.data:{mission:'count',days:DAYS_ALL,time:'08:30',alt:60,on:true};
+  formBox({t:it?'Хуваарь засах':'Тогтмол нислэг нэмэх',l:'Дроны станц энэ хуваарийн дагуу нислэг эхлүүлнэ.',f:[{k:'mission',n:'Даалгавар',v:d.mission,o:Object.entries(MIS).filter(([k])=>k!=='search').map(([k,m])=>[k,m.n])},
+    {k:'name',n:'Нэр',v:d.name||'',a:'maxlength="40" placeholder="Даалгаврын нэр"'},{k:'days',n:'Өдрүүд',v:(Array.isArray(d.days)?d.days:DAYS_ALL).length===7?'all':DAYS_ALL.filter(x=>d.days.includes(x)).join(','),o:[['all','Өдөр бүр'],['1,2,3,4,5','Ажлын өдөр'],['1,4','Даваа, Пүрэв'],['6','Бямба'],['0','Ням'],...(d.days&&d.days.length!==7&&!['1,2,3,4,5','1,4','6','0'].includes(DAYS_ALL.filter(x=>d.days.includes(x)).join(','))?[[DAYS_ALL.filter(x=>d.days.includes(x)).join(','),DAYS_ALL.filter(x=>d.days.includes(x)).map(x=>DAYN[x]).join(', ')]]:[])]},
+    {k:'time',n:'Цаг',v:d.time,type:'time'},{k:'alt',n:'Өндөр, м',v:d.alt,type:'number',a:'min="40" max="120" step="10"'}],
+    save:async v=>{ if(!/^\d\d:\d\d$/.test(v.time)) throw new Error('Цагаа оруулна уу'); const days=v.days==='all'?DAYS_ALL:v.days.split(',').map(Number);
+      await HLM.save('sched',it?it.id:HLM.newId('s'),{name:v.name||MIS[v.mission].n,mission:v.mission,days,time:v.time,alt:num(v.alt,40,120,'Өндөр 40–120 м'),on:it?d.on!==false:true}); toast('Хуваарь хадгаллаа'); },
+    del:it&&(async()=>{ await HLM.remove(it.id); toast('Хуваарийг хаслаа'); })}); }
+function flightForm(){ const n=new Date(Date.now()-new Date().getTimezoneOffset()*6e4).toISOString().slice(0,16);
+  formBox({t:'Нислэг тэмдэглэх',l:'Дроноо гараар нисгэсэн бол энд тэмдэглэнэ.',f:[{k:'mission',n:'Даалгавар',v:'count',o:Object.entries(MIS).map(([k,m])=>[k,m.n])},{k:'ts',n:'Хэзээ',v:n,type:'datetime-local'},
+    {k:'km',n:'Зай, км',v:'',type:'number',a:'min="0" max="200" step="0.1"'},{k:'min',n:'Хугацаа, мин',v:'',type:'number',a:'min="1" max="300"'},{k:'result',n:'Үр дүн',v:'',a:'maxlength="120" placeholder="Жишээ: 3 хонь олдлоо"'}],
+    save:async v=>{ const ts=new Date(v.ts).getTime(); if(!isFinite(ts)||ts>Date.now()+5*6e4) throw new Error('Огноо буруу байна');
+      await HLM.log('flight',{mission:v.mission,dist:Math.round(num(v.km||0,0,200,'Зай буруу')*1000),dur:Math.round(num(v.min||1,1,300,'Хугацаа буруу')),result:v.result||'Тэмдэглэлгүй',manual:true},{item:R.drone?R.drone.id:undefined,ts}); toast('Нислэгийг тэмдэглэлээ'); }}); }
+function renderSchedReal(){ const L=HLM.items('sched'); $('#schedAddRow').hidden=false;
+  $('#sched').innerHTML=L.length?L.map(it=>`<div class="lst"><div class="t" data-ed="${esc(it.id)}" style="cursor:pointer"><b>${esc(it.data.name||MIS[it.data.mission]&&MIS[it.data.mission].n)}</b><small>${esc(schedTx(it.data))}</small></div><span class="sw"><input type="checkbox" data-sid="${esc(it.id)}" ${it.data.on!==false?'checked':''} aria-label="${esc(it.data.name)}"></span></div>`).join('')
+    :'<p class="empty">Тогтмол нислэг тохируулаагүй байна. Жишээ нь өглөө бүр сүрэг тоолох нислэг нэмж болно.</p>'; }
+function renderLogReal(){ const L=HLM.logs().filter(l=>l.kind==='flight'||l.kind==='command'); $('#logAdd').hidden=false;
+  $('#logList').innerHTML=L.length?L.slice(0,200).map(l=>{ const d=l.data||{}, t=new Date(l.ts), mn=MIS[d.mission]?MIS[d.mission].n:'Нислэг', dt=`${t.getMonth()+1}/${t.getDate()} ${hm(t)}`;
+    if(l.kind==='command') return `<div class="lst"><div class="t"><b>${d.action==='rth'?'Бааз руу буцах тушаал':'Тушаал: '+esc(mn)}</b><small>${dt}${d.km?', '+esc(d.km)+' км':''}${l.by?', '+esc(l.by):''}</small></div><span style="font-weight:600;text-align:right;color:var(--ink3)">Дронд илгээсэн</span></div>`;
+    return `<div class="lst"><div class="t"><b>${esc(mn)}</b><small>${dt}, ${((+d.dist||0)/1000).toFixed(1)} км, ${Math.round(+d.dur||0)} мин${d.manual?', гараар тэмдэглэсэн':''}</small></div><span style="font-weight:600;text-align:right">${esc(d.result||'')}</span>${d.manual?`<button class="btn" data-unlog="${esc(l.id)}" aria-label="Устгах">Устгах</button>`:''}</div>`; }).join('')
+    :'<p class="empty">Нислэг бүртгэгдээгүй байна. Дрон нисэхэд түүх энд автоматаар гарна.</p>'; }
+function polyStats(){ let a=0,p=0; POLY.forEach((q,i)=>{ const r=POLY[(i+1)%POLY.length]; a+=q[0]*r[1]-r[0]*q[1]; p+=Math.hypot(r[0]-q[0],r[1]-q[1]); }); return {ha:Math.abs(a)/2/1e4,km:p/1000}; }
+function renderSet(){ const own=HLM.role==='owner', row=(b,sm,btn)=>`<div class="lst"><div class="t"><b>${b}</b><small>${sm}</small></div>${btn||''}</div>`;
+  let h='<p class="sect">Дрон</p>'+HLM.items('drone').map(it=>{ const st=HLM.sensor('drone.state:'+it.id); return row(esc(it.data.name),`${it.data.serial?'Сериал '+esc(it.data.serial)+', ':''}${st?'сүүлд холбогдсон '+ago(st.ts):'станц холбогдоогүй'}`,`<button class="btn" data-ed-drone="${esc(it.id)}">Засах</button>`); }).join('')+`<div class="row" style="margin:8px 0"><button class="btn" data-do="drone">Дрон нэмэх</button></div>`;
+  h+='<p class="sect">Бааз</p>'+(R.home?row(esc(R.home.data.name||'Бааз'),`${(+R.home.data.lat).toFixed(5)}, ${(+R.home.data.lng).toFixed(5)}`,'<button class="btn" data-do="home">Засах</button>'):row('Тэмдэглээгүй','Дрон хөөрч буух газар','<button class="btn pri" data-do="home">Тэмдэглэх</button>'));
+  h+='<p class="sect">Бэлчээрийн хил</p>'+(POLY.length>2?row(esc(R.area.data.name||'Бэлчээр'),`${POLY.length} цэг, ${polyStats().ha.toFixed(1)} га, хүрээ ${polyStats().km.toFixed(1)} км`,`<button class="btn" data-do="draw">Дахин зурах</button>${own?'<button class="btn danger" data-do="delArea">Устгах</button>':''}`):row('Зураагүй',R.framed?'Газрын зураг дээр булан бүрийг дарж зурна':'Эхлээд баазыг тэмдэглэнэ',R.framed?'<button class="btn pri" data-do="draw">Зурах</button>':''));
+  h+='<p class="sect">Худаг, хот айл</p>'+R.places.map(it=>row(esc(it.data.name),`${it.data.type==='camp'?'Хот айл':'Худаг'}, ${(+it.data.lat).toFixed(5)}, ${(+it.data.lng).toFixed(5)}`,`<button class="btn" data-ed-place="${esc(it.id)}">Засах</button>`)).join('')+(R.framed?'<div class="row" style="margin-top:8px"><button class="btn" data-do="place">Газрын зураг дээр нэмэх</button></div>':'');
+  $('#setList').innerHTML=h; }
+function startMode(m){ R.mode=m; R.draft=[]; setTab('fly'); renderAll(); $('#map').scrollIntoView({block:'center',behavior:REDUCED?'auto':'smooth'}); toast(m==='draw'?'Бэлчээрийн хилийн булан бүр дээр дарна уу':'Байрлал дээр дарна уу'); }
+async function doAct(k){
+  if(k==='home') return homeForm(); if(k==='drone') return droneForm(null);
+  if(k==='draw'){ if(!R.framed) return homeForm(); return startMode('draw'); } if(k==='place') return startMode('place');
+  if(k==='undo'){ R.draft.pop(); return renderMap(); } if(k==='cancel'){ R.mode=''; R.draft=[]; loadReal(); return renderAll(); }
+  if(k==='savePoly'){ const pts=R.draft.map(toLL); try{ await HLM.save('area',R.area?R.area.id:'area',{name:R.area&&R.area.data.name||'Бэлчээр',pts}); R.mode=''; R.draft=[]; loadReal(); buildRoute(); renderAll(); toast('Бэлчээрийн хилийг хадгаллаа'); }catch(e){ toast(e.message); } return; }
+  if(k==='delArea') return confirmBox({t:'Бэлчээрийн хилийг устгах уу?',l:'Нислэгийн маршрут хилээс хамаардаг тул дахин зурах шаардлагатай.',r:[],ok:'Устгах',yes:()=>HLM.remove(R.area.id).then(()=>toast('Устгалаа')).catch(e=>toast(e.message))}); }
+document.addEventListener('click',e=>{ if(!REAL) return; const t=e.target.closest('[data-do],[data-ed-drone],[data-ed-place],[data-ed],[data-unlog]'); if(!t||t.disabled) return;
+  if(t.dataset.do) return doAct(t.dataset.do);
+  if(t.dataset.edDrone) return droneForm(HLM.item(t.dataset.edDrone)); if(t.dataset.edPlace) return placeForm(HLM.item(t.dataset.edPlace));
+  if(t.dataset.ed) return schedForm(HLM.item(t.dataset.ed));
+  if(t.dataset.unlog) return confirmBox({t:'Тэмдэглэлийг устгах уу?',l:'',r:[],ok:'Устгах',yes:()=>HLM.unlog(t.dataset.unlog).then(()=>toast('Устгалаа')).catch(er=>toast(er.message))}); });
+function startReal(){ const why=realBlock(); if(why) return toast(why); const bat=S.bat, eb=estBat();
+  confirmBox({t:`${MIS[S.mission].n} эхлүүлэх үү?`,l:'Тушаал станцаар дронд илгээгдэнэ. Дрон баазаас хөөрч маршрутаар нисээд өөрөө буцаж буух болно.',
+    r:[['Маршрут',`${(routeLen()/1000).toFixed(1)} км, ${S.alt} м өндөрт`],['Хугацаа',`≈ ${Math.round(estMin())} мин`],['Батарей',bat==null?`≈ ${eb}% зарцуулна. Одоогийн цэнэг мэдэгдэхгүй`:`≈ ${eb}%, буцахад ${Math.max(0,Math.round(bat)-eb)}% үлдэнэ`,bat==null?1:0],['Анхаар','Мал дрононос үргэж болзошгүй тул 40 м-ээс доош бууна',1],['Буцаах','Хүссэн үедээ «Бааз руу буцах» дарна']],
+    ok:'Тушаал илгээх',yes:()=>HLM.log('command',Object.assign({action:'start',mission:S.mission,alt:S.alt,km:+(routeLen()/1000).toFixed(1),min:Math.round(estMin())},S.mission==='search'&&S.searchC?{at:toLL(S.searchC)}:{}),{item:R.drone.id})
+      .then(()=>toast('Тушаал дронд илгээгдлээ. Дрон хөөрөхөд байршил энд гарна')).catch(e=>toast(e.message))}); }
+function rthReal(){ if(HLM.gateway==null) return toast('Станц холбогдоогүй байна');
+  HLM.log('command',{action:'rth'},{item:R.drone?R.drone.id:undefined}).then(()=>toast('Бааз руу буцах тушаал илгээгдлээ')).catch(e=>toast(e.message)); }
+function refreshReal(){ loadReal(); loadFinds(); if(!R.mode&&!S.flying) buildRoute(); if(!S.flying&&S.mission==='pasture') S.overlay=!!(lastFlight('pasture')&&lastFlight('pasture').data.cells);
+  renderAll(); renderSchedReal(); if(!$('#tabLog').hidden) renderLogReal(); if(!$('#tabSet').hidden) renderSet(); }
+
+
 /* ---------- activation ---------- */
 function unlock(){ S.active=true; $('#lock').classList.add('off'); setTimeout(()=>$('#lock').hidden=true,REDUCED?0:500); $('#app').removeAttribute('aria-hidden'); }
+if(REAL) S.active=true; /* the app itself asks to activate the module before opening it */
 if(S.active){ $('#lock').hidden=true; } else { $('#app').setAttribute('aria-hidden','true'); }
 $('#demo').addEventListener('click',()=>{ unlock(); toast('Туршилтын горим: бодит дрон холбогдоогүй'); });
 $('#activate').addEventListener('click',()=>confirmBox({t:'Дрон модулийг идэвхжүүлэх үү?',l:'Бэлчээр, сүргийг агаараас шалгана.',
@@ -347,7 +553,11 @@ $('#activate').addEventListener('click',()=>confirmBox({t:'Дрон модули
   ok:'Идэвхжүүлэх',yes:()=>{ unlock(); toast('Дрон модуль идэвхжлээ'); try{ parent.postMessage('hl:drone-on','*'); }catch(_){} }}));
 
 function renderAll(){ renderPre(); renderMis(); renderMap(); renderTele(); renderFinds(); drawFeed(); }
-buildRoute(); renderSched(); renderAll(); requestAnimationFrame(t=>{ last=t; loop(t); });
+if(REAL){ /* no simulated flight in the real system: state, position and battery come from the drone's sensors */
+  HERDS=[]; S.searchC=null; S.bat=null; S.pos=[0,0]; $('[data-tab="set"]').hidden=false; $('#spSeg').hidden=true; $('#schedAdd').onclick=()=>schedForm(null); $('#logAdd').onclick=flightForm;
+  $('#planH').nextElementSibling.textContent='Дроны станц хуваарийн дагуу нисгэнэ. Цаг агаар тохиромжгүй үед хойшилно';
+  HLM.on(refreshReal); refreshReal(); setInterval(()=>{ if(!document.hidden) renderAll(); },30e3);
+} else { buildRoute(); renderSched(); renderAll(); requestAnimationFrame(t=>{ last=t; loop(t); }); }
 })();
 </script>
 </body>

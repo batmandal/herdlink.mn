@@ -258,6 +258,9 @@ const pad=n=>String(n).padStart(2,'0'), hm=d=>pad(d.getHours())+':'+pad(d.getMin
 const HL=Object.assign({hay:18},window.HL_STATE||{});
 const REDUCED=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const HERD={sheep:{n:'Хонь',h:812,r:0.4,min:0,max:1.2,st:0.05},goat:{n:'Ямаа',h:356,r:0.35,min:0,max:1.2,st:0.05},cattle:{n:'Үхэр',h:74,r:3,min:0,max:8,st:0.5},horse:{n:'Адуу',h:42,r:2,min:0,max:6,st:0.5}};
+/* inside the signed-in app: the farm's own data (HLM), otherwise the sample prototype below */
+const REAL=!!(window.HLM&&window.HLM.real);
+if(REAL){ const H=HLM.heads||{}; Object.keys(HERD).forEach(k=>{ HERD[k].h=+H[k]||0; }); }
 const BLOCK=0.5, BALE_KG=20, PRICE_T=450000;
 const daily=()=>Object.values(HERD).reduce((a,x)=>a+x.h*x.r,0)/1000;
 const S={stock:HL.hay*daily(), pending:0, tons:2, target:30, fed:null, sp:'sheep', trSp:'sheep', paused:false, fresh:0};
@@ -287,19 +290,42 @@ function seedDB(){ const F=[
   const L=[]; let n=1; [30,26,34,28,32,30,36,24,30,32].forEach((a,i)=>L.push({id:'e'+(n++),f:'f3',d:addD(TODAY,-(i+1)),a}));
   L.push({id:'e'+(n++),f:'f1',d:addD(TODAY,-3),a:46});
   return {F,L,n}; }
-let DB; try{ DB=JSON.parse(localStorage.getItem(KEY)||'null'); }catch(_){ DB=null; }
-if(!DB||!Array.isArray(DB.F)) DB=seedDB();
-const save=()=>{ try{ localStorage.setItem(KEY,JSON.stringify(DB)); }catch(_){} };
+/* real mode: feed types are items (kind 'feed'), feedings and deliveries are journal logs ('feeding', 'delivery').
+   The server keeps 30 days of journal, so older usage is folded into the item (used0, total) and counting starts at 'cut'. */
+const isYmd=s=>typeof s==='string'&&/^\d{4}-\d\d-\d\d$/.test(s);
+function fromReal(){ const F=HLM.items('feed').map(i=>{ const x=i.data||{}; return {id:i.id,name:String(x.name||'Тэжээл'),unit:UNITS.includes(x.unit)?x.unit:'кг',base:Math.max(0,+x.total||0),daily:Math.max(0,+x.daily||0),start:isYmd(x.start)?x.start:TODAY,used0:Math.max(0,+x.used0||0),cut:isYmd(x.cut)?x.cut:null}; });
+  const has=id=>F.some(f=>f.id===id), dOf=l=>isYmd(l.data&&l.data.d)?l.data.d:ymd(new Date(l.ts));
+  const L=HLM.logs('feeding').filter(l=>has(l.item)&&+(l.data&&l.data.a)>0).map(l=>({id:l.id,f:l.item,d:dOf(l),a:+l.data.a}));
+  const D=HLM.logs('delivery').filter(l=>has(l.item)&&+(l.data&&l.data.a)>0).map(l=>({id:l.id,f:l.item,d:dOf(l),a:+l.data.a}));
+  F.forEach(f=>{ f.total=f.base+D.filter(x=>x.f===f.id&&(!f.cut||x.d>=f.cut)).reduce((s,x)=>s+x.a,0); });
+  return {F,L,D,n:0}; }
+const rawFeed=f=>({name:f.name,unit:f.unit,total:f.base,daily:f.daily,start:f.start,used0:f.used0||0,cut:f.cut||f.start});
+const dayTs=d=>d===TODAY?Date.now():new Date(d+'T12:00:00').getTime();
+const fail=e=>toast(e&&e.message?e.message:'Хадгалж чадсангүй');
+let DB;
+if(REAL) DB=fromReal();
+else { try{ DB=JSON.parse(localStorage.getItem(KEY)||'null'); }catch(_){ DB=null; }
+  if(!DB||!Array.isArray(DB.F)) DB=seedDB(); }
+const save=()=>{ if(REAL) return; try{ localStorage.setItem(KEY,JSON.stringify(DB)); }catch(_){} };
 const feedById=id=>DB.F.find(f=>f.id===id);
+const delivs=f=>(DB.D||[]).filter(x=>x.f===f.id&&(!f.cut||x.d>=f.cut));
 
 /* per-day usage: a fixed daily amount counts every day from the start date; a hand entry replaces that day */
-function usage(f){ const m={};
-  if(f.daily>0) for(let d=f.start; d<=TODAY; d=addD(d,1)) m[d]={a:f.daily,auto:true,ids:[]};
-  DB.L.filter(e=>e.f===f.id).forEach(e=>{ if(!m[e.d]||m[e.d].auto) m[e.d]={a:0,auto:false,ids:[]}; m[e.d].a+=e.a; m[e.d].ids.push(e.id); });
+function usage(f){ const m={}, from=f.cut&&f.cut>f.start?f.cut:f.start;
+  if(f.daily>0) for(let d=from; d<=TODAY; d=addD(d,1)) m[d]={a:f.daily,auto:true,ids:[]};
+  DB.L.filter(e=>e.f===f.id&&(!f.cut||e.d>=f.cut)).forEach(e=>{ if(!m[e.d]||m[e.d].auto) m[e.d]={a:0,auto:false,ids:[]}; m[e.d].a+=e.a; m[e.d].ids.push(e.id); });
   return m; }
-function stats(f){ const m=usage(f), used=Object.values(m).reduce((s,x)=>s+x.a,0), left=Math.max(0,f.total-used);
+/* real mode: move usage and deliveries older than 25 days into the item before the journal drops them */
+let rolling=false;
+async function rollover(){ if(!REAL||rolling) return; const lim=addD(TODAY,-25); rolling=true;
+  try{ for(const f of DB.F){ const cut=f.cut||f.start; if(cut>=addD(TODAY,-27)) continue;
+      const m=usage(f); let u=0; Object.keys(m).forEach(d=>{ if(d<lim) u+=m[d].a; });
+      const dl=delivs(f).filter(x=>x.d<lim).reduce((s,x)=>s+x.a,0);
+      await HLM.save('feed',f.id,Object.assign(rawFeed(f),{used0:(f.used0||0)+u,total:f.base+dl,cut:lim})); } }
+  catch(_){ /* tried again next time */ } finally{ rolling=false; } }
+function stats(f){ const m=usage(f), used=(f.used0||0)+Object.values(m).reduce((s,x)=>s+x.a,0), left=Math.max(0,f.total-used);
   /* opened from the dashboard with a hay problem: show the hay card at the reported level (display only, never saved) */
-  const left2=(HL.hay<4&&/^Өвс/.test(f.name)&&f.daily>0)?Math.min(left,Math.max(0,HL.hay)*f.daily):left;
+  const left2=(!REAL&&HL.hay<4&&/^Өвс/.test(f.name)&&f.daily>0)?Math.min(left,Math.max(0,HL.hay)*f.daily):left;
   let rate=f.daily; if(!(rate>0)){ let s=0; for(let k=0;k<7;k++){ const x=m[addD(TODAY,-k)]; if(x) s+=x.a; } rate=s/7; }
   const days=rate>0?left2/rate:Infinity; const lv=left2<=0?'alarm':days<4?'alarm':days<8?'warn':'ok';
   return {used,left:left2,rate,days,lv,end:isFinite(days)?addD(TODAY,Math.floor(days)):null,pct:f.total>0?Math.min(100,used/f.total*100):0}; }
@@ -308,7 +334,7 @@ function stats(f){ const m=usage(f), used=Object.values(m).reduce((s,x)=>s+x.a,0
 function renderKPI(){ const st=DB.F.map(f=>[f,stats(f)]).filter(([,s])=>isFinite(s.days)).sort((a,b)=>a[1].days-b[1].days);
   const first=st[0], givenToday=DB.F.filter(f=>usage(f)[TODAY]).length;
   const main=first?`<div class="kpi main ${first[1].lv==='ok'?'':first[1].lv}"><small>Хамгийн түрүүнд дуусах</small><b>${Math.floor(first[1].days)} хоног</b><span>${esc(first[0].name)}, ${md(first[1].end)}-нд дуусна</span></div>`
-    :`<div class="kpi main"><small>Хамгийн түрүүнд дуусах</small><b>—</b><span>Тэжээлийн хэрэглээ бүртгэгдээгүй</span></div>`;
+    :`<div class="kpi main"><small>Хамгийн түрүүнд дуусах</small><b>—</b><span>${REAL&&!DB.F.length?'Тэжээл бүртгээгүй байна':'Тэжээлийн хэрэглээ бүртгэгдээгүй'}</span></div>`;
   $('#kpis').innerHTML=main+`<div class="kpi"><small>Тэжээлийн төрөл</small><b>${DB.F.length}</b><span>нөөцөд бүртгэлтэй</span></div>
     <div class="kpi"><small>Өнөөдөр өгсөн</small><b>${givenToday}/${DB.F.length}</b><span>${givenToday===DB.F.length?'бүх тэжээлийг өгсөн':'төрлийн тэжээл'}</span></div>
     <div class="kpi"><small>Өнөөдөр жинлэсэн</small><b id="kCnt">${LOG.length}</b><span>толгой</span></div>`; }
@@ -321,6 +347,7 @@ function renderFeeds(){ $('#feeds').innerHTML=DB.F.map(f=>{ const s=stats(f);
       <div class="fbar" role="img" aria-label="${Math.round(s.pct)}% хэрэглэсэн"><i style="width:${s.pct.toFixed(1)}%"></i></div>
       <div class="fmeta"><span>Хэрэглэсэн <b>${nf(s.used)}</b></span><span class="${s.lv}">${when}</span></div>
       <button class="btn" data-give="${f.id}">Өгсөн оруулах</button></article>`; }).join('')
+    +(REAL&&!DB.F.length?`<p class="sub" style="grid-column:1/-1">Тэжээл бүртгээгүй байна. «+ Тэжээл нэмэх» дарж бэлтгэсэн өвс, хивэг зэрэг тэжээлээ нэмнэ үү. Үлдэгдэл, хэдэн хоног хүрэх нь өгсөн тэжээлээс тооцогдоно.</p>`:'')
     +`<button class="fadd" id="fAdd2"><i>+</i>Тэжээл нэмэх<small>Өвс, хивэг, эрдэнэ шиш…</small></button>`; }
 $('#feeds').addEventListener('click',e=>{ const ed=e.target.closest('[data-edit]'); if(ed){ openFeedForm(ed.dataset.edit); return; }
   const gv=e.target.closest('[data-give]'); if(gv){ ENT.f=gv.dataset.give; ENT.a=''; renderEntry(); const a=$('#eAmt'); if(a){ a.focus(); a.scrollIntoView({block:'nearest',behavior:'smooth'}); } return; }
@@ -343,19 +370,22 @@ $('#entry').addEventListener('click',e=>{ const f=feedById(ENT.f);
   if(e.target.id==='eFill'){ ENT.a=String(f.daily); renderEntry(); return; }
   if(e.target.id==='eSave'){ const a=parseFloat(ENT.a); if(!(a>0)){ ENT.err='Өгсөн хэмжээг оруулна уу.'; renderEntry(); $('#eAmt').focus(); return; }
     const s=stats(f), u=usage(f)[ENT.d]; if(a>s.left+(u&&u.auto?u.a:0)+1e-9){ ENT.err=`Нөөцөд ${nf(s.left)} ${f.unit} л үлдсэн байна.`; renderEntry(); return; }
+    if(REAL){ const d=ENT.d; e.target.disabled=true; HLM.log('feeding',{d,a},{item:f.id,ts:dayTs(d)}).then(()=>{ toast(`${dayName(d)}: ${f.name} ${nf(a)} ${f.unit} бүртгэлээ`); ENT.a=''; renderAll(); },err=>{ e.target.disabled=false; fail(err); }); return; }
     DB.L.push({id:'e'+(DB.n++),f:f.id,d:ENT.d,a}); save(); toast(`${dayName(ENT.d)}: ${f.name} ${nf(a)} ${f.unit} бүртгэлээ`); ENT.a=''; renderAll(); } });
 
 /* ---------- history ---------- */
 const H_MAX=60; let HN=3;
-function histDays(){ const out=[]; for(let k=0;k<H_MAX;k++){ const d=addD(TODAY,-k); const rows=DB.F.map(f=>[f,usage(f)[d]]).filter(([,u])=>u); if(rows.length) out.push([d,rows]); } return out; }
+function histDays(){ const out=[]; for(let k=0;k<H_MAX;k++){ const d=addD(TODAY,-k); const rows=DB.F.map(f=>[f,usage(f)[d]]).filter(([,u])=>u);
+    DB.F.forEach(f=>{ const x=delivs(f).filter(y=>y.d===d); if(x.length) rows.push([f,{dl:true,a:x.reduce((s,y)=>s+y.a,0),ids:x.map(y=>y.id)}]); }); if(rows.length) out.push([d,rows]); } return out; }
 function renderHist2(){ const all=histDays(), show=all.slice(0,HN);
-  let html=show.map(([d,rows])=>`<div class="hday"><div class="hd"><b>${dayName(d)}</b><span>${md(d)}</span></div>${rows.map(([f,u])=>`<div class="hrow"><span class="nm">${esc(f.name)}</span><span class="tg ${u.auto?'auto':''}">${u.auto?'Тогтмол':'Гараар'}</span><b>${nf(u.a)} ${f.unit}</b>${u.auto?'<span class="x"></span>':`<button class="x" data-del="${u.ids.join(',')}" aria-label="${esc(f.name)}, ${md(d)} бүртгэлийг устгах" title="Устгах">×</button>`}</div>`).join('')}</div>`).join('');
+  let html=show.map(([d,rows])=>`<div class="hday"><div class="hd"><b>${dayName(d)}</b><span>${md(d)}</span></div>${rows.map(([f,u])=>u.dl?`<div class="hrow"><span class="nm">${esc(f.name)}</span><span class="tg">Орлого</span><b>+${nf(u.a)} ${f.unit}</b><button class="x" data-dl="${u.ids.join(',')}" aria-label="${esc(f.name)}, ${md(d)} орлогыг устгах" title="Устгах">×</button></div>`:`<div class="hrow"><span class="nm">${esc(f.name)}</span><span class="tg ${u.auto?'auto':''}">${u.auto?'Тогтмол':'Гараар'}</span><b>${nf(u.a)} ${f.unit}</b>${u.auto?'<span class="x"></span>':`<button class="x" data-del="${u.ids.join(',')}" aria-label="${esc(f.name)}, ${md(d)} бүртгэлийг устгах" title="Устгах">×</button>`}</div>`).join('')}</div>`).join('');
   if(!html) html=`<p class="sub">Өгсөн тэжээл бүртгэгдээгүй байна.</p>`;
   const more=all.length-show.length;
   if(more>0||HN>3) html+=`<div class="hmore">${more>0?`<button class="btn" data-hmore>Цааш үзэх<span>${Math.min(7,more)} өдөр</span></button>`:''}${HN>3?'<button class="btn quiet" data-hless>Хураах</button>':''}</div>`;
   $('#hist2').innerHTML=html; }
 $('#hist2').addEventListener('click',e=>{ if(e.target.closest('[data-hmore]')){ HN+=7; renderHist2(); return; } if(e.target.closest('[data-hless]')){ HN=3; renderHist2(); $('#hisH').scrollIntoView({block:'nearest',behavior:'smooth'}); return; } });
-$('#hist2').addEventListener('click',e=>{ const b=e.target.closest('[data-del]'); if(!b) return; const ids=b.dataset.del.split(','); DB.L=DB.L.filter(x=>!ids.includes(x.id)); save(); toast('Бүртгэл устгагдлаа'); renderAll(); });
+$('#hist2').addEventListener('click',e=>{ const b=e.target.closest('[data-del],[data-dl]'); if(!b) return; const ids=(b.dataset.del||b.dataset.dl).split(',');
+  if(REAL){ b.disabled=true; Promise.all(ids.map(id=>HLM.unlog(id))).then(()=>{ toast('Бүртгэл устгагдлаа'); renderAll(); },err=>{ b.disabled=false; fail(err); }); return; } DB.L=DB.L.filter(x=>!ids.includes(x.id)); save(); toast('Бүртгэл устгагдлаа'); renderAll(); });
 
 /* ---------- add / edit a feed ---------- */
 let FF=null;
@@ -378,12 +408,22 @@ $('#fmod').addEventListener('click',e=>{ const t=e.target;
   const sg=t.closest('[data-sg]'); if(sg){ FF.name=sg.dataset.sg; if(sg.dataset.sg==='Өвс') FF.unit='боодол'; delete FF.err.name; drawFeedForm(); return; }
   if(t.id==='ffDel'){ const f=feedById(FF.id); $('#fmod').hidden=true;
     confirmBox({t:`${f.name} устгах уу?`,l:'Энэ тэжээл болон түүний бүх бүртгэл устгагдана.',r:[['Нөөц',`${nf(stats(f).left)} ${f.unit} үлдсэн`],['Бүртгэл',`${DB.L.filter(x=>x.f===f.id).length} гараар оруулсан`],['Буцаах','Устгасны дараа сэргээхгүй',1]],ok:'Устгах',
-      yes:()=>{ DB.F=DB.F.filter(x=>x.id!==f.id); DB.L=DB.L.filter(x=>x.f!==f.id); save(); toast(`${f.name} устгагдлаа`); renderAll(); }}); return; }
+      yes:()=>{ if(REAL){ const lg=DB.L.filter(x=>x.f===f.id).concat(DB.D||[]).filter(x=>x.f===f.id);
+          HLM.remove(f.id).then(()=>Promise.all(lg.map(x=>HLM.unlog(x.id).catch(()=>{})))).then(()=>{ toast(`${f.name} устгагдлаа`); renderAll(); },fail); return; }
+        DB.F=DB.F.filter(x=>x.id!==f.id); DB.L=DB.L.filter(x=>x.f!==f.id); save(); toast(`${f.name} устгагдлаа`); renderAll(); }}); return; }
   if(t.id==='ffOk'){ const name=FF.name.trim(), total=parseFloat(FF.total), add=parseFloat(FF.add)||0, daily=parseFloat(FF.daily)||0;
     FF.err={}; if(!name) FF.err.name='Нэрээ оруулна уу.'; else if(DB.F.some(f=>f.name.toLowerCase()===name.toLowerCase()&&f.id!==FF.id)) FF.err.name='Ийм нэртэй тэжээл аль хэдийн бүртгэлтэй.';
     if(!(total>0)) FF.err.total='Хэмжээг оруулна уу.';
     if(Object.keys(FF.err).length){ drawFeedForm(); return; }
     const start=FF.start&&FF.start<=TODAY?FF.start:TODAY;
+    if(REAL){ const btn=t; btn.disabled=true; let p;
+      if(FF.id){ const f=feedById(FF.id), extra=f.total-f.base, startCh=start!==f.start;
+        /* a new start date restarts the count from that day (older journal stays out unless it is newer) */
+        const data=Object.assign(rawFeed(f),{name,unit:FF.unit,total:Math.max(0,total-extra),daily,start},startCh?{used0:0,cut:start}:{});
+        if(startCh) data.total=Math.max(0,total-(DB.D||[]).filter(x=>x.f===f.id&&x.d>=start).reduce((s,x)=>s+x.a,0));
+        p=HLM.save('feed',f.id,data).then(()=>add>0?HLM.log('delivery',{d:TODAY,a:add},{item:f.id}):null).then(()=>toast(add?`${name}: +${nf(add)} ${FF.unit} нөөц нэмлээ`:`${name} хадгалагдлаа`)); }
+      else { const id=HLM.newId('f'); p=HLM.save('feed',id,{name,unit:FF.unit,total,daily,start,used0:0,cut:start}).then(()=>{ ENT.f=id; toast(`${name} нэмэгдлээ`); }); }
+      p.then(()=>{ $('#fmod').hidden=true; renderAll(); },err=>{ btn.disabled=false; fail(err); }); return; }
     if(FF.id){ Object.assign(feedById(FF.id),{name,unit:FF.unit,total:total+add,daily,start}); toast(add?`${name}: +${nf(add)} ${FF.unit} нөөц нэмлээ`:`${name} хадгалагдлаа`); }
     else { const id='f'+Date.now().toString(36); DB.F.push({id,name,unit:FF.unit,total,daily,start}); ENT.f=id; toast(`${name} нэмэгдлээ`); }
     save(); $('#fmod').hidden=true; renderAll(); } });
@@ -394,34 +434,89 @@ const SPEC={sheep:{n:'Хонь',p:'Х',m:48.6,sd:6},goat:{n:'Ямаа',p:'Я',m:
 let seed=11; const rnd=()=>{ seed=(seed*16807)%2147483647; return (seed-1)/2147483646; };
 const gauss=()=>{ let s=0; for(let k=0;k<6;k++) s+=rnd(); return (s-3)/1.2; };
 const mk=(sp,t)=>{ const S0=SPEC[sp]; const w=+(S0.m+gauss()*S0.sd).toFixed(1); const prev=+(w-(gauss()*1.4+0.4)*(sp==='cattle'?6:1)).toFixed(1); return {id:`${S0.p}-${1000+Math.floor(rnd()*8999)}`,sp,w,prev,t}; };
-const LOG=[]; (()=>{ const d=new Date(); d.setHours(8,30,0,0); let t=d.getTime(); for(let k=0;k<38;k++){ const r=rnd(); LOG.push(mk(r<.65?'sheep':r<.9?'goat':'cattle',t)); t+=(Date.now()-t)/(40-k)*(0.6+rnd()*0.8); } })();
-const WATCH=[{id:'Х-2391',sp:'sheep',w:42.1,prev:45.3},{id:'Я-1203',sp:'goat',w:31.4,prev:33.6},{id:'Ү-0330',sp:'cattle',w:318,prev:338}];
+let LOG=[]; if(!REAL) (()=>{ const d=new Date(); d.setHours(8,30,0,0); let t=d.getTime(); for(let k=0;k<38;k++){ const r=rnd(); LOG.push(mk(r<.65?'sheep':r<.9?'goat':'cattle',t)); t+=(Date.now()-t)/(40-k)*(0.6+rnd()*0.8); } })();
+let WATCH=REAL?[]:[{id:'Х-2391',sp:'sheep',w:42.1,prev:45.3},{id:'Я-1203',sp:'goat',w:31.4,prev:33.6},{id:'Ү-0330',sp:'cattle',w:318,prev:338}];
 let cur=null, curW=0, phase='idle', phT=0;
+/* real mode: weighings are journal logs 'weigh' {tag|eid, kg} from the scale (by=null) or typed in by hand; tags are resolved against the registry */
+const NM={sheep:'Хонь',goat:'Ямаа',cattle:'Үхэр',horse:'Адуу',camel:'Тэмээ'}, SPK={'хонь':'sheep','ямаа':'goat','үхэр':'cattle','адуу':'horse','тэмээ':'camel'};
+const SPN=sp=>SPEC[sp]?SPEC[sp].n:NM[sp]||'Бүртгэлгүй мал', BIG=sp=>sp==='cattle'||sp==='horse'||sp==='camel';
+const REG={list:[],tag:new Map(),eid:new Map(),ok:false};
+let WL=[];
+async function loadReg(){ try{ const r=await fetch('/api/farms/'+encodeURIComponent(HLM.farmId)+'/registry',{credentials:'same-origin'}); if(!r.ok) return;
+    const a=await r.json(); REG.list=Array.isArray(a)?a.filter(x=>x&&x.exitAt==null):[]; REG.tag=new Map(REG.list.map(x=>[String(x.tag).toLowerCase(),x])); REG.eid=new Map(REG.list.filter(x=>x.eid).map(x=>[String(x.eid),x])); REG.ok=true; }
+  catch(_){ /* registry unavailable: tags shown as sent */ } }
+function weighFromLogs(){ const t0=new Date(); t0.setHours(0,0,0,0);
+  WL=HLM.logs('weigh').map(l=>{ const x=l.data||{}, kg=+x.kg; if(!(kg>0)) return null;
+      const eid=x.eid!=null?String(x.eid).replace(/\D/g,''):'', a=(x.tag&&REG.tag.get(String(x.tag).toLowerCase()))||(eid&&REG.eid.get(eid))||null;
+      const id=a?a.tag:String(x.tag||eid||'—'); return {lid:l.id,id,sp:a?SPK[a.species]||null:(NM[x.sp]?x.sp:null),w:Math.round(kg*10)/10,t:l.ts,by:l.by,dev:l.by==null}; })
+    .filter(Boolean).sort((a,b)=>a.t-b.t);
+  const lastW=new Map(); WL.forEach(r=>{ r.prev=lastW.has(r.id)?lastW.get(r.id):null; lastW.set(r.id,r.w); });
+  LOG=WL.filter(r=>r.t>=t0.getTime());
+  /* lost more than 5% within the last 2 weeks: first vs latest weighing of the animal in that window */
+  const since=Date.now()-14*864e5, by=new Map(); WL.filter(r=>r.t>=since&&r.sp).forEach(r=>{ const e=by.get(r.id); if(e) e.last=r; else by.set(r.id,{first:r,last:r}); });
+  WATCH=[...by.values()].filter(e=>e.last!==e.first&&e.last.w<e.first.w*0.95).map(e=>({id:e.last.id,sp:e.last.sp,w:e.last.w,prev:e.first.w,lid:e.last.lid}))
+    .sort((a,b)=>a.w/a.prev-b.w/b.prev).slice(0,8);
+  const l=WL[WL.length-1]; cur=l||null; curW=l?l.w:0; phase='done'; }
+const ago=t=>{ const m=Math.round((Date.now()-t)/60000); return m<1?'дөнгөж сая':m<60?`${m} мин өмнө`:new Date(t).toDateString()===new Date().toDateString()?hm(new Date(t)):`${md(ymd(new Date(t)))} ${hm(new Date(t))}`; };
 function gaugeSVG(v,max){ const a=Math.min(1,v/max)*240-120, r=60; const P=d=>{ const q=(d-90)*Math.PI/180; return [75+Math.cos(q)*r,80+Math.sin(q)*r]; };
   const [x1,y1]=P(-120),[x2,y2]=P(120),[xe,ye]=P(a);
   return `<svg viewBox="0 0 150 120" aria-hidden="true"><path d="M${x1} ${y1} A${r} ${r} 0 1 1 ${x2} ${y2}" fill="none" stroke="var(--surface3)" stroke-width="12" stroke-linecap="round"/>
     <path d="M${x1} ${y1} A${r} ${r} 0 ${a>60?1:0} 1 ${xe} ${ye}" fill="none" stroke="var(--ser)" stroke-width="12" stroke-linecap="round"/>
     <line x1="75" y1="80" x2="${75+Math.cos((a-90)*Math.PI/180)*46}" y2="${80+Math.sin((a-90)*Math.PI/180)*46}" stroke="var(--ink)" stroke-width="3" stroke-linecap="round"/><circle cx="75" cy="80" r="6" fill="var(--ink)"/></svg>`; }
-function renderScale(){ const max=cur&&cur.sp==='cattle'?500:80;
+function renderScale(){ const max=cur&&(cur.sp==='cattle'||(REAL&&BIG(cur.sp)))?500:80;
+  if(REAL){ $('#gauge').innerHTML=gaugeSVG(curW,max);
+    if(!cur){ $('#who').innerHTML=`<b>Жин бүртгэгдээгүй</b><small>Тавцан холбогдоогүй. Жинг гараар оруулж болно.</small>`; $('#kg').innerHTML=`—<small> кг</small>`; $('#sst').className='state'; $('#sst').textContent='Мэдрэгч холбогдоогүй'; return; }
+    const fresh=cur.dev&&Date.now()-cur.t<30*60000;
+    $('#who').innerHTML=`<b class="mono">${esc(cur.id)}</b><small>${SPN(cur.sp)}${cur.prev!=null?`, өмнө нь ${cur.prev} кг`:''}</small>`; $('#kg').innerHTML=`${cur.w.toFixed(1)}<small> кг</small>`;
+    $('#sst').className='state'+(fresh?' ok':''); $('#sst').textContent=(cur.dev?'Тавцан':'Гараар')+' · Сүүлд: '+ago(cur.t); return; }
   $('#gauge').innerHTML=gaugeSVG(curW,max);
   if(!cur){ $('#who').innerHTML=`<b>Тавцан хоосон</b><small>Дараагийн мал хүлээж байна</small>`; $('#kg').innerHTML=`0.0<small> кг</small>`; $('#sst').className='state'; $('#sst').textContent='Хүлээж байна'; return; }
   $('#who').innerHTML=`<b class="mono">${cur.id}</b><small>${SPEC[cur.sp].n}, өмнө нь ${cur.prev} кг</small>`; $('#kg').innerHTML=`${curW.toFixed(1)}<small> кг</small>`;
   $('#sst').className='state'+(phase==='done'?' ok':''); $('#sst').textContent=phase==='done'?'✓ Бүртгэгдлээ':'Тогтворжиж байна'; }
-function renderLog(){ $('#log').innerHTML=[...LOG].reverse().slice(0,40).map((r,i)=>{ const dd=r.w-r.prev; return `<button data-id="${r.id}" class="${i===0&&r.fresh?'fresh':''}"><span class="tm">${hm(new Date(r.t))}</span><span><b class="mono">${r.id}</b> <small style="color:var(--ink3)">${SPEC[r.sp].n}</small></span><span class="w">${r.w} кг</span><span class="d ${dd>=0?'up':'dn'}">${dd>=0?'+':''}${dd.toFixed(1)}</span></button>`; }).join(''); }
-function step(dt){ if(S.paused) return; phT+=dt;
+function renderLog(){ if(REAL&&!LOG.length){ $('#log').innerHTML=`<p class="sub" style="padding:10px 2px">Өнөөдөр жинлэсэн мал алга.</p>`; return; }
+  $('#log').innerHTML=[...LOG].reverse().slice(0,40).map((r,i)=>{ const dd=r.prev==null?null:r.w-r.prev; return `<button data-id="${esc(r.id)}"${r.lid?` data-lid="${r.lid}"`:''} class="${i===0&&r.fresh?'fresh':''}"><span class="tm">${hm(new Date(r.t))}</span><span><b class="mono">${esc(r.id)}</b> <small style="color:var(--ink3)">${SPN(r.sp)}</small></span><span class="w">${r.w} кг</span>${dd==null?'<span class="d">—</span>':`<span class="d ${dd>=0?'up':'dn'}">${dd>=0?'+':''}${dd.toFixed(1)}</span>`}</button>`; }).join(''); }
+function step(dt){ if(S.paused||REAL) return; phT+=dt;
   if(phase==='idle'&&phT>2500){ const r=rnd(); cur=mk(r<.65?'sheep':r<.9?'goat':'cattle',Date.now()); phase='settle'; phT=0; curW=0; }
   else if(phase==='settle'){ const k=Math.min(1,phT/2200); curW=cur.w*(1-Math.pow(1-k,3))+Math.sin(phT/90)*(1-k)*cur.w*0.06; if(k>=1){ curW=cur.w; phase='done'; phT=0; cur.fresh=true; LOG.push(cur); renderLog(); const kc=$('#kCnt'); if(kc) kc.textContent=LOG.length; renderHist(); } }
   else if(phase==='done'&&phT>2600){ cur=null; curW=0; phase='idle'; phT=0; }
   renderScale(); }
 $('#pause').addEventListener('click',e=>{ S.paused=!S.paused; e.target.setAttribute('aria-pressed',String(S.paused)); e.target.textContent=S.paused?'Үргэлжлүүлэх':'Түр зогсоох'; });
-$('#log').addEventListener('click',e=>{ const b=e.target.closest('[data-id]'); if(b) showAnimal(LOG.find(r=>r.id===b.dataset.id)||WATCH.find(r=>r.id===b.dataset.id)); });
+$('#log').addEventListener('click',e=>{ const b=e.target.closest('[data-id]'); if(!b) return; if(REAL){ showAnimal(LOG.find(r=>r.lid===b.dataset.lid)); return; } showAnimal(LOG.find(r=>r.id===b.dataset.id)||WATCH.find(r=>r.id===b.dataset.id)); });
 
+/* manual weighing (real mode): the animal must be in the registry */
+let WF=null;
+function openWeighForm(){ WF={tag:'',kg:'',d:TODAY,err:{}}; drawWeighForm(); $('#fmod').hidden=false; setTimeout(()=>{ const i=$('#wfTag'); if(i) i.focus(); },30); }
+function drawWeighForm(){ const E=k=>WF.err[k]?`<div class="ferr">${WF.err[k]}</div>`:'', none=REG.ok&&!REG.list.length;
+  $('#fmod').innerHTML=`<div class="mbox fbox"><h3>Жин оруулах</h3>
+    ${none?`<p class="fnote">Мал бүртгэлд мал алга. Эхлээд «Мал бүртгэл» хэсэгт малаа бүртгэнэ үү.</p>`:''}
+    <label class="fl" for="wfTag">Ээмгийн дугаар</label><input class="inp mono" id="wfTag" list="wfTags" value="${esc(WF.tag)}" placeholder="Жишээ нь: ХН-0012" autocomplete="off" aria-invalid="${!!WF.err.tag}" ${none?'disabled':''}>${E('tag')}
+    <datalist id="wfTags">${REG.list.slice(0,800).map(a=>`<option value="${esc(a.tag)}">${esc(SPN(SPK[a.species]))}</option>`).join('')}</datalist>
+    <div class="erow"><div><label class="fl" for="wfKg">Жин</label><div class="unitw"><input class="inp" id="wfKg" type="number" inputmode="decimal" min="0" step="any" value="${WF.kg}" aria-invalid="${!!WF.err.kg}" ${none?'disabled':''}><span>кг</span></div>${E('kg')}</div>
+      <div><label class="fl" for="wfDate">Огноо</label><input class="inp" id="wfDate" type="date" value="${WF.d}" max="${TODAY}" min="${addD(TODAY,-29)}"></div></div>
+    <div class="mbtns fbtns"><span class="sp"></span><button id="wfNo">Болих</button><button class="ok" id="wfOk" ${none?'disabled':''}>Хадгалах</button></div></div>`; }
+$('#fmod').addEventListener('input',e=>{ if(!WF) return; const m={wfTag:'tag',wfKg:'kg',wfDate:'d'}; const k=m[e.target.id]; if(k){ WF[k]=e.target.value; delete WF.err[k]; } });
+$('#fmod').addEventListener('click',e=>{ const t=e.target; if(!WF||!t.id||!/^wf/.test(t.id)) return;
+  if(t.id==='wfNo'){ $('#fmod').hidden=true; WF=null; return; }
+  if(t.id==='wfOk'){ const a=REG.tag.get(WF.tag.trim().toLowerCase()), kg=parseFloat(WF.kg); WF.err={};
+    if(!a) WF.err.tag=REG.ok?'Ийм ээмэгтэй мал бүртгэлд алга.':'Мал бүртгэлийг ачаалж чадсангүй.';
+    if(!(kg>0&&kg<1500)) WF.err.kg='Жинг кг-аар оруулна уу.';
+    if(Object.keys(WF.err).length){ drawWeighForm(); return; }
+    const d=WF.d&&WF.d<=TODAY?WF.d:TODAY; t.disabled=true;
+    HLM.log('weigh',{tag:a.tag,kg:Math.round(kg*10)/10,sp:SPK[a.species]||null},{ts:dayTs(d)}).then(()=>{ $('#fmod').hidden=true; WF=null; toast(`${a.tag}: ${nf(kg)} кг бүртгэлээ`); },err=>{ t.disabled=false; fail(err); }); } });
 /* ---------- distribution ---------- */
-function chips(el,key,onCh,withAll){ const opts=(withAll?[['all','Бүгд']]:[]).concat(Object.entries(SPEC).map(([k,v])=>[k,v.n]));
+const spOpts=()=>{ if(!REAL) return Object.entries(SPEC).map(([k,v])=>[k,v.n]); const has=new Set(WL.map(r=>r.sp).filter(Boolean)); const ks=Object.keys(NM).filter(k=>has.has(k)); return (ks.length?ks:Object.keys(SPEC)).map(k=>[k,SPN(k)]); };
+function chips(el,key,onCh,withAll){ const opts=(withAll?[['all','Бүгд']]:[]).concat(spOpts());
+  if(REAL&&!opts.some(([k])=>k===S[key])&&opts.length) S[key]=opts[0][0];
   el.innerHTML=opts.map(([k,n])=>`<button class="chip" data-k="${k}" aria-pressed="${S[key]===k}">${n}</button>`).join('');
   el.onclick=e=>{ const b=e.target.closest('[data-k]'); if(!b) return; S[key]=b.dataset.k; chips(el,key,onCh,withAll); onCh(); }; }
-function renderHist(){ const sp=SPEC[S.sp]?S.sp:'sheep'; const data=LOG.filter(r=>r.sp===sp).map(r=>r.w);
-  const S0=SPEC[sp], lo=Math.floor((S0.m-3*S0.sd)/ (sp==='cattle'?25:2))*(sp==='cattle'?25:2), bw=sp==='cattle'?25:2, nb=14; const bins=Array(nb).fill(0);
+function renderHist(){ if(REAL) return renderHistReal(); const sp=SPEC[S.sp]?S.sp:'sheep'; const data=LOG.filter(r=>r.sp===sp).map(r=>r.w);
+  const S0=SPEC[sp], lo=Math.floor((S0.m-3*S0.sd)/ (sp==='cattle'?25:2))*(sp==='cattle'?25:2), bw=sp==='cattle'?25:2, nb=14; drawHist(sp,S0,data,lo,bw,nb); }
+const chartEmpty=(el,msg)=>{ el.querySelector('svg')?.remove(); el.querySelector('.cempty')?.remove(); el.insertAdjacentHTML('afterbegin',`<p class="sub cempty" style="padding:28px 0;text-align:center">${msg}</p>`); };
+function renderHistReal(){ const sp=S.sp, since=Date.now()-7*864e5, last=new Map(); WL.filter(r=>r.sp===sp&&r.t>=since).forEach(r=>last.set(r.id,r.w)); const data=[...last.values()];
+  if(!data.length){ chartEmpty($('#hist'),WL.length?`Сүүлийн 7 хоногт ${SPN(sp).toLowerCase()} жинлээгүй.`:'Жингийн бүртгэл алга. Тавцан холбогдох эсвэл гараар жин оруулахад энд тархалт гарна.'); return; }
+  const bw=BIG(sp)?25:2, nb=14, mean=data.reduce((a,b)=>a+b,0)/data.length, lo=Math.max(0,Math.floor(mean/bw-nb/2)*bw);
+  drawHist(sp,{n:SPN(sp)},data,lo,bw,nb); }
+function drawHist(sp,S0,data,lo,bw,nb){ $('#hist').querySelector('.cempty')?.remove(); const bins=Array(nb).fill(0);
   data.forEach(w=>{ const i=Math.max(0,Math.min(nb-1,Math.floor((w-lo)/bw))); bins[i]++; });
   const W=420,H=190,L=26,R=6,T=10,B=26, mx=Math.max(1,...bins), bwpx=(W-L-R)/nb;
   let g=''; bins.forEach((c,i)=>{ const h=c/mx*(H-T-B); g+=`<rect class="hb" data-i="${i}" x="${L+i*bwpx+2}" y="${H-B-h}" width="${bwpx-4}" height="${Math.max(1,h)}" rx="3" fill="var(--ser)" opacity="${c?0.85:0.25}"/>`; });
@@ -433,30 +528,44 @@ function renderHist(){ const sp=SPEC[S.sp]?S.sp:'sheep'; const data=LOG.filter(r
     tip.innerHTML=`${lo+i*bw}–${lo+(i+1)*bw} кг: <b>${bins[i]} толгой</b>`; const rr=r.getBoundingClientRect(), er=el.getBoundingClientRect(); tip.style.left=(rr.left+rr.width/2-er.left)+'px'; tip.style.top=(rr.top-er.top)+'px'; tip.style.opacity=1; });
   el.querySelector('svg').addEventListener('pointerleave',()=>{ $('#tipH').style.opacity=0; }); }
 /* ---------- trend ---------- */
-function renderTrend(){ const sp=S.trSp, S0=SPEC[sp], wk=12; const pts=Array.from({length:wk},(_,k)=>+(S0.m-(wk-1-k)*S0.m*0.012+Math.sin(k*1.7)*S0.m*0.004).toFixed(1));
-  const W=640,H=210,L=44,R=10,T=12,B=26, lo=Math.min(...pts)*0.97, hi=Math.max(...pts)*1.02; const X=i=>L+i/(wk-1)*(W-L-R), Y=v=>T+(hi-v)/(hi-lo)*(H-T-B);
+function renderTrend(){ const sp=S.trSp; let S0=SPEC[sp], wk=12, pts;
+  if(REAL){ /* weekly mean of the species over the journal's 30 days */ wk=5; S0={n:SPN(sp)}; const now=Date.now();
+    pts=Array.from({length:wk},(_,k)=>{ const a=now-(wk-k)*7*864e5, b=now-(wk-1-k)*7*864e5, v=WL.filter(r=>r.sp===sp&&r.t>a&&r.t<=b).map(r=>r.w); return v.length?+(v.reduce((x,y)=>x+y,0)/v.length).toFixed(1):null; });
+    const have=pts.filter(v=>v!=null); if(have.length<2){ chartEmpty($('#trend'),have.length?'Өсөлт харахад 2-оос олон долоо хоногийн жинлэлт хэрэгтэй.':'Жингийн бүртгэл алга.'); return; }
+    $('#trend').querySelector('.cempty')?.remove(); }
+  else pts=Array.from({length:wk},(_,k)=>+(S0.m-(wk-1-k)*S0.m*0.012+Math.sin(k*1.7)*S0.m*0.004).toFixed(1));
+  /* the target band grows 1.3% of the weight a week from the first week shown */
+  const last=wk-1, i0=pts.findIndex(v=>v!=null), p0=pts[i0], gm=S0.m||p0, P=pts.filter(v=>v!=null);
+  const W=640,H=210,L=44,R=10,T=12,B=26, lo=Math.min(...P)*0.97, hi=Math.max(...P,p0+(last-i0)*gm*0.013)*1.02; const X=i=>L+i/(wk-1)*(W-L-R), Y=v=>T+(hi-v)/(hi-lo)*(H-T-B);
   let g=''; [lo,(lo+hi)/2,hi].forEach(v=>{ g+=`<line x1="${L}" x2="${W-R}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/><text x="${L-6}" y="${Y(v)+4}" text-anchor="end">${v.toFixed(0)}</text>`; });
-  const band=pts.map((p,i)=>[X(i),Y(pts[0]+i*S0.m*0.013)]); g+=`<path d="${band.map((p,i)=>(i?'L':'M')+p[0]+' '+(p[1]-6)).join(' ')} ${band.reverse().map(p=>'L'+p[0]+' '+(p[1]+6)).join(' ')}Z" fill="var(--ok)" opacity=".14"/>`;
-  g+=`<path d="${pts.map((p,i)=>(i?'L':'M')+X(i)+' '+Y(p)).join(' ')}" fill="none" stroke="var(--ser)" stroke-width="2.6"/>`;
-  pts.forEach((p,i)=>{ g+=`<circle cx="${X(i)}" cy="${Y(p)}" r="${i===wk-1?5:3}" fill="var(--ser)" stroke="var(--surface)" stroke-width="1.5"/>`; });
-  [0,4,8,11].forEach(i=>{ g+=`<text x="${X(i)}" y="${H-6}" text-anchor="middle">${i===11?'энэ 7 хоног':(11-i)+' 7х өмнө'}</text>`; });
+  const band=pts.map((p,i)=>[X(i),Y(p0+(i-i0)*gm*0.013)]).slice(i0); g+=`<path d="${band.map((p,i)=>(i?'L':'M')+p[0]+' '+(p[1]-6)).join(' ')} ${band.reverse().map(p=>'L'+p[0]+' '+(p[1]+6)).join(' ')}Z" fill="var(--ok)" opacity=".14"/>`;
+  g+=`<path d="${pts.map((p,i)=>[p,i]).filter(([p])=>p!=null).map(([p,i],k)=>(k?'L':'M')+X(i)+' '+Y(p)).join(' ')}" fill="none" stroke="var(--ser)" stroke-width="2.6"/>`;
+  pts.forEach((p,i)=>{ if(p!=null) g+=`<circle cx="${X(i)}" cy="${Y(p)}" r="${i===wk-1?5:3}" fill="var(--ser)" stroke="var(--surface)" stroke-width="1.5"/>`; });
+  const wkName=(i,cap)=>i===last?(cap?'Энэ 7 хоног':'энэ 7 хоног'):(last-i)+(cap?' долоо хоногийн өмнө':' 7х өмнө');
+  (wk===12?[0,4,8,11]:Array.from({length:wk},(_,i)=>i)).forEach(i=>{ g+=`<text x="${X(i)}" y="${H-6}" text-anchor="middle">${wkName(i)}</text>`; });
   g+=`<line class="cross" y1="${T}" y2="${H-B}" stroke="var(--ink2)" opacity="0"/>`;
   const el=$('#trend'); el.querySelector('svg')?.remove(); el.insertAdjacentHTML('afterbegin',`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${S0.n}ны дундаж жингийн өсөлт">${g}</svg>`);
   const svg=el.querySelector('svg'), cross=svg.querySelector('.cross'), tip=$('#tipT');
   const mv=e=>{ const r=svg.getBoundingClientRect(), x=(e.clientX-r.left)/r.width*W; const i=Math.max(0,Math.min(wk-1,Math.round((x-L)/(W-L-R)*(wk-1))));
-    cross.setAttribute('x1',X(i)); cross.setAttribute('x2',X(i)); cross.setAttribute('opacity',1); tip.innerHTML=`<b>${i===11?'Энэ 7 хоног':(11-i)+' долоо хоногийн өмнө'}</b><br>${S0.n}: ${pts[i]} кг`;
+    cross.setAttribute('x1',X(i)); cross.setAttribute('x2',X(i)); cross.setAttribute('opacity',1); tip.innerHTML=`<b>${wkName(i,1)}</b><br>${S0.n}: ${pts[i]==null?'жинлээгүй':pts[i]+' кг'}`;
     tip.style.left=(X(i)/W*r.width+r.left-el.getBoundingClientRect().left)+'px'; tip.style.top=(e.clientY-el.getBoundingClientRect().top)+'px'; tip.style.opacity=1; };
   svg.addEventListener('pointermove',mv); svg.addEventListener('pointerdown',mv); svg.addEventListener('pointerleave',()=>{ cross.setAttribute('opacity',0); tip.style.opacity=0; }); }
 /* ---------- watch list ---------- */
-function renderWatch(){ $('#watch').innerHTML=WATCH.map(r=>`<button data-id="${r.id}"><span class="tx"><b class="mono">${r.id}</b><small>${SPEC[r.sp].n}, ${r.prev} → ${r.w} кг</small></span><span class="pc">−${((1-r.w/r.prev)*100).toFixed(1)}%</span></button>`).join(''); }
+function renderWatch(){ if(REAL&&!WATCH.length){ $('#watch').innerHTML=`<p class="sub">${WL.length?'Сүүлийн 2 долоо хоногт жин хассан мал алга.':'Жингийн бүртгэл алга.'}</p>`; return; }
+  $('#watch').innerHTML=WATCH.map(r=>`<button data-id="${esc(r.id)}"><span class="tx"><b class="mono">${esc(r.id)}</b><small>${SPN(r.sp)}, ${r.prev} → ${r.w} кг</small></span><span class="pc">−${((1-r.w/r.prev)*100).toFixed(1)}%</span></button>`).join(''); }
 $('#watch').addEventListener('click',e=>{ const b=e.target.closest('[data-id]'); if(b) showAnimal(WATCH.find(r=>r.id===b.dataset.id)); });
-function showAnimal(r){ if(!r) return; const S0=SPEC[r.sp]; const ser=Array.from({length:8},(_,k)=>r.prev*(0.97+k*0.006)).concat([r.prev,r.w]);
+function showAnimal(r){ if(!r){ if(REAL) $('#wdet').innerHTML=''; return; }
+  /* real mode: the animal's own weighings in the journal */
+  const ser=REAL?WL.filter(x=>x.id===r.id).map(x=>x.w):Array.from({length:8},(_,k)=>r.prev*(0.97+k*0.006)).concat([r.prev,r.w]); if(ser.length<2) ser.unshift(ser[0]);
   const W=300,H=60,mx=Math.max(...ser),mn=Math.min(...ser); const d=ser.map((v,i)=>(i?'L':'M')+(i/(ser.length-1)*W).toFixed(1)+' '+(H-4-(v-mn)/(mx-mn||1)*(H-8)).toFixed(1)).join(' ');
-  const loss=r.w<r.prev*0.95;
-  $('#wdet').innerHTML=`<div class="detail"><b class="mono">${r.id}</b> <span style="color:var(--ink3)">${S0.n}</span><svg viewBox="0 0 ${W} ${H}" style="width:100%;height:60px;margin:6px 0"><path d="${d}" fill="none" stroke="${loss?'var(--danger-dot)':'var(--ser)'}" stroke-width="2.4"/></svg>
-    <div style="font-size:14px;color:var(--ink2)">${loss?'Жин хасаж байна. Шүд, туурай, гэдэсний хорхойг шалгаж, малын эмчид мэдэгдэхийг зөвлөж байна.':'Жин хэвийн өсөж байна.'}</div>
-    ${loss?'<button class="btn" id="vet" style="margin-top:10px">Малын эмчид мэдэгдэх</button>':''}</div>`;
-  const v=$('#vet'); if(v) v.onclick=()=>confirmBox({t:'Малын эмчид мэдэгдэх үү?',l:`${r.id} малын жингийн мэдээ илгээгдэнэ.`,r:[['Хэнд','Малын эмч Д.Ганбаатар'],['Агуулга','Жингийн түүх, RFID, байршил'],['Буцаах','SMS илгээсний дараа буцаахгүй',1]],ok:'Илгээх',yes:()=>toast('Малын эмчид мэдэгдлээ')}); }
+  const loss=r.prev!=null&&r.w<r.prev*0.95;
+  $('#wdet').innerHTML=`<div class="detail"><b class="mono">${esc(r.id)}</b> <span style="color:var(--ink3)">${SPN(r.sp)}${REAL?`, ${r.w} кг`:''}</span><svg viewBox="0 0 ${W} ${H}" style="width:100%;height:60px;margin:6px 0"><path d="${d}" fill="none" stroke="${loss?'var(--danger-dot)':'var(--ser)'}" stroke-width="2.4"/></svg>
+    <div style="font-size:14px;color:var(--ink2)">${loss?'Жин хасаж байна. Шүд, туурай, гэдэсний хорхойг шалгаж, малын эмчид мэдэгдэхийг зөвлөж байна.':r.prev==null?'Өмнөх жинлэлт алга.':'Жин хэвийн өсөж байна.'}</div>
+    ${loss?'<button class="btn" id="vet" style="margin-top:10px">Малын эмчид мэдэгдэх</button>':''}${REAL&&r.lid?` <button class="btn" id="unw" style="margin-top:10px">Жинлэлт устгах</button>`:''}</div>`;
+  const u=$('#unw'); if(u) u.onclick=()=>confirmBox({t:'Жинлэлт устгах уу?',l:`${r.id}, ${r.w} кг`,r:[['Хэзээ',ago(r.t)],['Буцаах','Устгасны дараа сэргээхгүй',1]],ok:'Устгах',yes:()=>HLM.unlog(r.lid).then(()=>toast('Жинлэлт устгагдлаа'),fail)});
+  const v=$('#vet'); if(v&&REAL) v.onclick=()=>confirmBox({t:'Малын эмчид мэдэгдэх үү?',l:`${r.id} малын жингийн мэдээг тэмдэглэлд хадгална.`,r:[['Агуулга',`Жин ${r.prev} → ${r.w} кг`],['Илгээх','SMS илгээх төхөөрөмж холбогдоогүй',1]],ok:'Тэмдэглэх',
+    yes:()=>HLM.log('vet_notice',{tag:r.id,kg:r.w,prev:r.prev}).then(()=>toast('Малын эмчид мэдэгдэх хүсэлт тэмдэглэгдлээ'),fail)});
+  else if(v) v.onclick=()=>confirmBox({t:'Малын эмчид мэдэгдэх үү?',l:`${r.id} малын жингийн мэдээ илгээгдэнэ.`,r:[['Хэнд','Малын эмч Д.Ганбаатар'],['Агуулга','Жингийн түүх, RFID, байршил'],['Буцаах','SMS илгээсний дараа буцаахгүй',1]],ok:'Илгээх',yes:()=>toast('Малын эмчид мэдэгдлээ')}); }
 
 /* ---------- shared ---------- */
 function confirmBox(o){ $('#mT').textContent=o.t; $('#mL').textContent=o.l; $('#mR').innerHTML=o.r.map(r=>`<div class="mrow${r[2]?' r':''}"><span>${r[0]}</span><b>${r[1]}</b></div>`).join(''); $('#mOk').textContent=o.ok; $('#modal').hidden=false; $('#mOk').focus();
@@ -468,8 +577,24 @@ $$('.pnav [data-tab]').forEach(b=>b.addEventListener('click',()=>setTab(b.datase
 function renderAll(){ renderKPI(); renderFeeds(); renderEntry(); renderHist2(); }
 S.sp='sheep'; chips($('#disSp'),'sp',renderHist,false);
 chips($('#trSp'),'trSp',renderTrend,false);
+if(REAL){
+  /* header: the farm and its registered head count */
+  const heads=Object.values(HLM.heads||{}).reduce((a,b)=>a+(+b||0),0);
+  $('.pnav .pill').innerHTML=`<b>${esc(HLM.farmName||'Агуулах')}</b><span>${nf(heads)} толгой</span>`;
+  $('#disH').nextElementSibling.textContent='Сүүлийн 7 хоногт жинлэсэн мал';
+  $('#trH').textContent='Дундаж жин, 5 долоо хоног';
+  /* the scale's pause button is a simulation control: here it opens the manual weighing form */
+  const pb=$('#pause'), pc=pb.cloneNode(false); pc.textContent='+ Жин оруулах'; pc.removeAttribute('aria-pressed'); pb.replaceWith(pc); pc.addEventListener('click',openWeighForm);
+  const scaleSub=()=>{ $('#scH').nextElementSibling.textContent=WL.some(r=>r.dev)?'Гол хаалганы дэргэдэх тавцан, RFID-аар мал танина':'Жингийн тавцан холбогдоогүй. Жинг гараар оруулна.'; };
+  const weighAll=()=>{ weighFromLogs(); scaleSub(); chips($('#disSp'),'sp',renderHist,false); chips($('#trSp'),'trSp',renderTrend,false); renderLog(); renderScale(); renderWatch(); const k=$('#kCnt'); if(k) k.textContent=LOG.length; if(!$('#tabWeigh').hidden){ renderHist(); renderTrend(); } };
+  weighFromLogs(); scaleSub(); renderAll(); renderLog(); renderScale(); renderWatch(); showAnimal(WATCH[0]); rollover();
+  loadReg().then(()=>{ weighAll(); showAnimal(WATCH[0]); });
+  HLM.on(()=>{ DB=fromReal(); const typing=document.activeElement&&$('#entry').contains(document.activeElement);
+    renderKPI(); renderFeeds(); if(!typing) renderEntry(); renderHist2(); weighAll(); const det=$('#wdet b'); if(det&&!WL.some(r=>r.id===det.textContent)) showAnimal(null); });
+} else {
 renderAll(); renderLog(); renderScale(); renderWatch(); showAnimal(WATCH[0]);
 let last=performance.now(); (function loop(t){ step(t-last); last=t; requestAnimationFrame(loop); })(performance.now());
+}
 })();
 </script>
 </body>

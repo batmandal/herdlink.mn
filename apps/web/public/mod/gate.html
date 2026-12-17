@@ -665,7 +665,7 @@ html[data-ui="dusk"] .alarm{margin-top:12px}
     <section class="page off" id="pAdd" aria-label="Хаалга нэмэх">
       <div class="dhead"><button class="back" id="aBack"><svg viewBox="0 0 20 20"><path d="M12.5 4l-6 6 6 6"/></svg>Буцах</button><h2 id="aTitle">Хаалга нэмэх</h2></div>
       <div class="agrid"><div class="stagec"><div class="stage" id="stAdd"><div class="ld"><span class="spin"></span>3D харагдац ачаалж байна…</div><div class="olab"></div><span class="hint3">Урьдчилан харах · чирж эргүүлнэ</span></div></div><div class="aform" id="aform"></div></div>
-      <div class="fbar"><span class="msg" id="aMsg"></span><button class="btn" id="aCancel">Болих</button><button class="btn primary" id="aSave">Хадгалах</button></div>
+      <div class="fbar"><span class="msg" id="aMsg"></span><button class="btn" id="aDel" hidden style="color:var(--danger-ink)">Устгах</button><button class="btn" id="aCancel">Болих</button><button class="btn primary" id="aSave">Хадгалах</button></div>
     </section>
   </div>
   <div id="toast" role="status"></div>
@@ -685,7 +685,9 @@ const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&g
 const dur=m=>m<60?Math.round(m)+' мин':Math.floor(m/60)+' ц '+Math.round(m%60)+' мин';
 let tT;function toast(t){const e=$('#toast');e.textContent=t;e.classList.add('on');clearTimeout(tT);tT=setTimeout(()=>e.classList.remove('on'),3000);}
 const isDark=()=>{const t=document.documentElement.dataset.theme;return t?t==='dark':matchMedia('(prefers-color-scheme: dark)').matches;};
-const NOW0=new Date(2026,9,16,14,32),T0=performance.now();const now=()=>new Date(+NOW0+(performance.now()-T0));
+/* REAL: inside the signed-in app (platform.js) – the farm's own gates, sensors and journal; otherwise the sample prototype */
+const REAL=!!(window.HLM&&HLM.real);const GK=v=>REAL?String(v):+v;
+const NOW0=new Date(2026,9,16,14,32),T0=performance.now();const now=()=>REAL?new Date():new Date(+NOW0+(performance.now()-T0));
 let R0=7;const rnd=()=>{R0=(R0*1664525+1013904223)>>>0;return R0/4294967296;};
 const SITE={lat:45.405,lon:100.585};const MLAT=111320,MLON=111320*Math.cos(SITE.lat*Math.PI/180);const fLL=(x,y)=>[(SITE.lat-y/MLAT).toFixed(5),(SITE.lon+x/MLON).toFixed(5)];
 
@@ -710,11 +712,13 @@ const RANGE=.7;
 function coverage(w,rfid){if(!rfid)return{p:0,gap:w,txt:'RFID антенгүй. Зөвхөн нээлттэй, хаалттай эсэхийг мэдэрнэ.'};const gap=Math.max(0,w-2*RANGE);const ab=Math.max(1,w/.55);let p=gap>0?(2*RANGE/w)*.97:.99;if(ab>2)p*=Math.pow(.97,ab-2);p=clamp(p,0,1);
   return{p,gap,txt:w<=1.2?'Мал нэг нэгээрээ орно. Бараг бүх таг уншигдана.':w<=2*RANGE?'Хоёр талын антен бүтэн хамарна. Олуулаа зэрэг орвол цөөн таг алдагдаж болно.':`Голд нь ${gap.toFixed(1)} м уншихгүй бүс бий. Тоолох хаалгыг 1.2 м-ээс нарийн болгохыг зөвлөнө.`};}
 const sod=new Date(2026,9,16,0,0);
-function todayCounts(g){let i=0,o=0,u=0;LOG.forEach(e=>{if(e.gate!==g.id||e.t<sod)return;if(e.unk){u++;return;}if(e.to===g.b)i++;else o++;});return{in:i,out:o,unk:u};}
+const sodF=()=>{const d=now();d.setHours(0,0,0,0);return d;};
+function todayCounts(g){let i=0,o=0,u=0;const s0=REAL?sodF():sod;LOG.forEach(e=>{if(e.gate!==g.id||e.t<s0)return;const n=e.n||1;if(e.unk){u+=n;return;}if(e.to===g.b)i+=n;else o+=n;});return{in:i,out:o,unk:u};}
 function zoneCounts(){const c={};Object.keys(ZONES).forEach(z=>c[z]=0);c.unk=0;ANIM.forEach(a=>c[a.zone]=(c[a.zone]||0)+1);return c;}
-function gState(g){const mins=(now()-g.since)/60000;if(g.moving)return{l:'busy',t:g.target>g.pos?'Нээгдэж байна…':'Хаагдаж байна…'};if(isOpen(g)&&mins>g.alertMin)return{l:'warn',t:`Онгорхой ${dur(mins)}`};
+const fWhen=d=>d?(fD(d)===fD(now())?fT(d):`${fD(d)} ${fT(d)}`):'';
+function gState(g){if(REAL&&!g.conn)return{l:'off',t:g.seen?`Сүүлд: ${fWhen(g.seen)}`:g.sensor?'Мэдрэгч холбогдоогүй':'Мэдрэгчгүй хаалга'};const mins=(now()-g.since)/60000;if(g.moving)return{l:'busy',t:g.target>g.pos?'Нээгдэж байна…':'Хаагдаж байна…'};if(isOpen(g)&&(mins>g.alertMin||(REAL&&g.night&&(now().getHours()>=21||now().getHours()<7))))return{l:'warn',t:`Онгорхой ${dur(mins)}`};
   if(isOpen(g))return{l:'open',t:g.pos>.97?`Нээлттэй ${dur(mins)}`:`${Math.round(g.pos*100)}% нээлттэй`};return{l:'ok',t:`Хаалттай ${dur(mins)}`};}
-const stChip=g=>{const s=gState(g);return `<span class="st ${s.l==='warn'?'warn':'ok'}">${s.l==='warn'?'<i></i>':''}${esc(s.t)}</span>`;};
+const stChip=g=>{const s=gState(g);return `<span class="st ${s.l==='warn'?'warn':s.l==='off'?'off':'ok'}">${s.l==='warn'?'<i></i>':''}${esc(s.t)}</span>`;};
 const GICON=o=>o?'<svg viewBox="0 0 24 24"><path d="M4 6v13M20 6v13"/><path d="M4 8l7-4M4 16l7-4"/><path d="M11 4v8"/></svg>':'<svg viewBox="0 0 24 24"><path d="M4 6v13M20 6v13"/><path d="M4 9h16M4 15h16M8 9v6M12 9v6M16 9v6"/></svg>';
 const EV=[];function logEv(l,x,s){EV.unshift({t:now(),l,x,s});renderFeed();if(DET&&DTAB==='hist'&&!$('#pDet').classList.contains('off'))renderDTab();}
 /* today's open / close history (newest first) */
@@ -763,7 +767,7 @@ function makeStage(host,opt){const T=THREE;const old=host.querySelector('canvas'
   function size(){const w=host.clientWidth,h=host.clientHeight;if(!w||!h)return;R.setSize(w,h,false);C.aspect=w/h;C.updateProjectionMatrix();if(curF!=null)focus(curF,true);kick();}
   const lab=host.querySelector('.olab');
   function labels(){if(!lab)return;lab.innerHTML='';const W=host.clientWidth,H=host.clientHeight;const v=new T.Vector3();
-    const put=(x,y,z,cls,html,gid)=>{v.set(x,y,z).project(C);if(v.z>1)return;const sx=(v.x*.5+.5)*W,sy=(-v.y*.5+.5)*H;if(sx<-80||sx>W+80||sy<-30||sy>H+30)return;const d=document.createElement('div');d.className=cls;d.innerHTML=html;d.style.left=sx+'px';d.style.top=sy+'px';if(gid){d.dataset.g=gid;d.onclick=()=>opt.onPick&&opt.onPick(+gid);}lab.appendChild(d);};
+    const put=(x,y,z,cls,html,gid)=>{v.set(x,y,z).project(C);if(v.z>1)return;const sx=(v.x*.5+.5)*W,sy=(-v.y*.5+.5)*H;if(sx<-80||sx>W+80||sy<-30||sy>H+30)return;const d=document.createElement('div');d.className=cls;d.innerHTML=html;d.style.left=sx+'px';d.style.top=sy+'px';if(gid){d.dataset.g=gid;d.onclick=()=>opt.onPick&&opt.onPick(GK(gid));}lab.appendChild(d);};
     opt.gates().forEach((g,i)=>{const x=opt.single?0:i*7.5;const st=gState(g);if(!opt.single&&((opt.allv&&opt.allv())||!(opt.sel&&opt.sel()===g.id)))put(x,1.75,0,`glab ${opt.sel&&opt.sel()===g.id?'sel':''} ${st.l==='warn'?'warn':''}`,`<b>${esc(g.name.replace(' хаалга',''))}</b><i>${esc(st.t)}</i>`,g.id);
       if(opt.single||opt.sel&&opt.sel()===g.id){put(x,0,1.7,'zlab',esc(ZONES[g.a]));put(x,0,-1.7,'zlab',esc(ZONES[g.b])+' ↑');}});}
   function frame(){raf=null;if(!vis||document.hidden)return;let more=false;
@@ -803,10 +807,10 @@ function renderHC(){const c=zoneCounts();const pens=c.sheep+c.calf;const items=[
   const box=$('#hc');if(!box.querySelector('.dist')){box.innerHTML=`<div class="dist">${items.map(it=>`<i style="background:${it[2]};flex:${Math.max(it[1],0)} 1 0"></i>`).join('')}</div><div class="dl2">${items.map((it,k)=>`<div class="${k===3&&it[1]?'warn':''}"><i style="background:${it[2]}"></i>${it[0]}<b data-n="${it[1]}">${it[1]}</b></div>`).join('')}</div>`;return;}
   $$('.dist i',box).forEach((e,k)=>e.style.flexGrow=Math.max(items[k][1],0));$$('.dl2 div',box).forEach((d,k)=>{d.classList.toggle('warn',k===3&&items[k][1]>0);const b=d.querySelector('b');const from=+b.dataset.n,to=items[k][1];b.dataset.n=to;if(from===to||RM.matches){b.textContent=to;return;}const t0=performance.now();const f=ts=>{const t=Math.min(1,(ts-t0)/400);b.textContent=Math.round(from+(to-from)*(1-Math.pow(1-t,3)));if(t<1)requestAnimationFrame(f);};requestAnimationFrame(f);});}
 function renderStageUI(chg){const t=$('#gtabs');if(!t)return;t.innerHTML=GATES.map(g=>{const st=gState(g);const o=isOpen(g);return `<button data-g="${g.id}" aria-pressed="${g.id===SEL&&!ALLV}" class="${st.l==='warn'?'w':o?'op':''}">${o?'<svg viewBox="0 0 20 20"><path d="M10 15V5M6 9l4-4 4 4"/></svg>':'<svg viewBox="0 0 20 20"><circle cx="10" cy="10" r="5"/></svg>'}${esc(g.name.replace(' хашааны хаалга','').replace(' хаалга',''))}</button>`;}).join('');
-  const g=selG();const big=$('#bigst');const mins=(now()-g.since)/60000;
-  big.innerHTML=`<span class="live"></span>${g.moving?`${g.target>g.pos?'Нээгдэж байна':'Хаагдаж байна'} ${Math.round(g.pos*100)}%`:dur(mins)} · ${esc(ZONES[g.a])} ↔ ${esc(ZONES[g.b])}`;renderSel();}
-function renderSel(){const g=selG();const t=todayCounts(g);const st=gState(g);const c=$('#selCard');if(!c)return;
-  c.innerHTML=`<span class="gsq">${GICON(isOpen(g))}</span><div class="sn"><b>${esc(g.name)}</b><small>${GTYPE[g.type]}, ${g.width.toFixed(1)} м · ${esc(st.t)}</small></div><div class="sc"><b>${Math.round(g.pos*100)}%</b><small>нээлттэй</small></div>`;}
+  if(REAL)renderEmpty();const g=selG();const big=$('#bigst');if(!g){big.innerHTML='';renderSel();return;}const mins=(now()-g.since)/60000;
+  big.innerHTML=`<span class="live"></span>${REAL&&!g.conn?esc(gState(g).t):g.moving?`${g.target>g.pos?'Нээгдэж байна':'Хаагдаж байна'} ${Math.round(g.pos*100)}%`:dur(mins)} · ${esc(ZONES[g.a])} ↔ ${esc(ZONES[g.b])}`;renderSel();}
+function renderSel(){const g=selG();const c=$('#selCard');if(!c)return;if(!g){c.innerHTML=`<span class="gsq">${GICON(false)}</span><div class="sn"><b>Хаалга бүртгээгүй байна</b><small>Хаалгаа нэмбэл нээлттэй, хаалттай эсэх нь энд харагдана</small></div>`;return;}const t=todayCounts(g);const st=gState(g);
+  c.innerHTML=`<span class="gsq">${GICON(isOpen(g))}</span><div class="sn"><b>${esc(g.name)}</b><small>${GTYPE[g.type]}, ${g.width.toFixed(1)} м · ${esc(st.t)}</small></div><div class="sc"><b>${REAL&&!g.conn?'—':Math.round(g.pos*100)+'%'}</b><small>нээлттэй</small></div>`;}
 
 let MISS=null;
 function renderAlarm(){const box=$('#alarmBox');const items=[];
@@ -814,21 +818,22 @@ function renderAlarm(){const box=$('#alarmBox');const items=[];
   if(!items.length){box.innerHTML='';return;}const a=items[0];
   box.innerHTML=`<div class="alarm ${a.l==='warn'?'warn':''}" role="alert"><span class="ic"><svg viewBox="0 0 20 20"><path d="M10 3l8 14H2z"/><path d="M10 8v4M10 14.5v.5"/></svg></span><div><b>${esc(a.t)}</b><span>${esc(a.s)}</span>${a.miss?`<div class="miss">${a.miss.slice(0,10).map(x=>`<span>${x.tag}</span>`).join('')}${a.miss.length>10?`<span>+${a.miss.length-10}</span>`:''}</div>`:''}</div>
    <div class="acts">${a.g&&a.g.motor?`<button class="btn" data-act="close" data-id="${a.g.id}">Хаах</button>`:''}${a.unk?'<button class="btn" data-act="unk">Ойлголоо</button>':''}${a.miss?'<button class="btn" data-act="miss">Ойлголоо</button>':''}</div></div>`;}
-$('#alarmBox').addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(!b)return;if(b.dataset.act==='close')sendOpen(GATES.find(g=>g.id===+b.dataset.id),0);if(b.dataset.act==='unk'){LOG.forEach(x=>{if(x.unk)x.seen=true;});renderAlarm();}if(b.dataset.act==='miss'){MISS=null;renderAlarm();}});
+$('#alarmBox').addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(!b)return;if(b.dataset.act==='close')sendOpen(GATES.find(g=>g.id===GK(b.dataset.id)),0);if(b.dataset.act==='unk'){LOG.forEach(x=>{if(x.unk)x.seen=true;});renderAlarm();}if(b.dataset.act==='miss'){MISS=null;renderAlarm();}});
 function renderGList(){$('#gSum').textContent=GATES.filter(isOpen).length+' онгорхой';
   $('#gList').innerHTML=GATES.map(g=>{const t=todayCounts(g);return `<button class="grow ${g.id===SEL?'sel':''}" data-g="${g.id}"><span class="ic">${GICON(isOpen(g))}<i style="width:${g.pos*100}%"></i></span><span><b>${esc(g.name)}</b><small>${GTYPE[g.type]}, ${g.width.toFixed(1)} м · ${esc(gState(g).t)}</small></span><span class="cnt">${Math.round(g.pos*100)}%<small>нээлттэй</small></span></button>`;}).join('');}
-$('#gList').addEventListener('click',e=>{const r=e.target.closest('[data-g]');if(!r)return;const id=+r.dataset.g;if(SEL===id){openDetail(selG());return;}select(id);});
-function select(id){SEL=id;ALLV=false;renderStageUI();$('#bAll span').textContent='Бүх хаалга';STO&&STO.focus(id);renderGList();renderSbar();STO&&STO.kick();}
-function feRow(e,fresh){const g=GATES.find(x=>x.id===e.gate);if(!g)return'';const dir=e.unk?'unk':e.to===g.b?'in':'out';return `<div class="fe ${fresh?'new':''}"><span class="dir ${dir}">${dir==='unk'?'?':dir==='in'?'<svg viewBox="0 0 20 20"><path d="M10 4v12M5.5 11.5L10 16l4.5-4.5"/></svg>':'<svg viewBox="0 0 20 20"><path d="M10 16V4M5.5 8.5L10 4l4.5 4.5"/></svg>'}</span><div><b>${e.unk?'Бүртгэлгүй таг':e.a.tag}</b><small>${esc(g.name.replace(' хаалга',''))}: ${ZONES[e.from]} → ${ZONES[e.to]}</small></div><time>${fTs(e.t)}</time></div>`;}
+$('#gList').addEventListener('click',e=>{const r=e.target.closest('[data-g]');if(!r)return;const id=GK(r.dataset.g);if(SEL===id){openDetail(selG());return;}select(id);});
+function select(id){if(!GATES.some(g=>g.id===id))return;SEL=id;ALLV=false;renderStageUI();$('#bAll span').textContent='Бүх хаалга';STO&&STO.focus(id);renderGList();renderSbar();STO&&STO.kick();}
+function feRow(e,fresh){const g=GATES.find(x=>x.id===e.gate);if(!g)return'';const dir=e.unk?'unk':e.to===g.b?'in':'out';return `<div class="fe ${fresh?'new':''}"><span class="dir ${dir}">${dir==='unk'?'?':dir==='in'?'<svg viewBox="0 0 20 20"><path d="M10 4v12M5.5 11.5L10 16l4.5-4.5"/></svg>':'<svg viewBox="0 0 20 20"><path d="M10 16V4M5.5 8.5L10 4l4.5 4.5"/></svg>'}</span><div><b>${e.unk?'Бүртгэлгүй таг'+(e.n>1?' · '+e.n:''):e.a?esc(e.a.tag):e.n+' мал'}</b><small>${esc(g.name.replace(' хаалга',''))}: ${ZONES[e.from]} → ${ZONES[e.to]}</small></div><time>${fTs(e.t)}</time></div>`;}
 function evRow(e){return `<div class="fe"><span class="dir ${e.l==='warn'?'unk':''}">${e.l==='warn'?'!':'<svg viewBox="0 0 20 20"><path d="M4 10.5l4 4 8-9"/></svg>'}</span><div><b>${esc(e.x)}</b><small>${esc(e.s||'')}</small></div><time>${fT(e.t)}</time></div>`;}
-function renderFeed(){const f=$('#feed');if(f)f.innerHTML=EV.slice(0,9).map(evRow).join('')||'<p class="note" style="margin:10px 0">Өнөөдөр үйл явдал алга.</p>';}
+function renderFeed(){const f=$('#feed');if(f)f.innerHTML=EV.slice(0,9).map(e=>e.pass?passRow(e):evRow(e)).join('')||'<p class="note" style="margin:10px 0">Өнөөдөр үйл явдал алга.</p>';}
 /* open slider (shared by overview bar and detail) */
 function openCtl(g,idp){if(!g.motor)return `<div style="font-size:13.5px;color:var(--ink3)">Гараар онгойлгодог хаалга. Мэдрэгч төлөвийг нь харуулна.</div>`;const v=Math.round((g.vis??(g.moving?g.target:g.pos))*100);
-  return `<label for="${idp}">Хаалга нээх <output id="${idp}o">${v}%</output></label><input type="range" class="rng acc" id="${idp}" min="0" max="100" step="5" value="${v}" style="--p:${v}%"><div class="ticks"><span>Хаалттай</span><span>Хагас</span><span>Бүрэн нээлттэй</span></div><div class="cmd" id="${idp}c"></div>`;}
-function renderSbar(){const g=selG();$('#sbOv').innerHTML=`<div class="nm"><span class="wv"><svg viewBox="0 0 24 24"><path d="M3 13c2 0 2-6 4-6s2 10 4 10 2-12 4-12 2 8 4 8h2"/></svg></span><div><b>${esc(g.name)}</b><span>${esc(ZONES[g.a])} ↔ ${esc(ZONES[g.b])}</span></div></div><div class="oc">${openCtl(g,'oOv')}</div><button class="btn" id="bDet">Дэлгэрэнгүй</button>`;
+  const off=REAL&&HLM.gateway==null;const pend=REAL&&!off&&g.req&&now()-g.req.t<10*60000?`Хүсэлт илгээсэн ${fT(g.req.t)}: ${g.req.v===0?'хаах':g.req.v>=1?'бүрэн нээх':Math.round(g.req.v*100)+'% нээх'}`:'';
+  return `<label for="${idp}">Хаалга нээх <output id="${idp}o">${v}%</output></label><input type="range" class="rng acc" id="${idp}" min="0" max="100" step="5" value="${v}" style="--p:${v}%"${off?' disabled':''}><div class="ticks"><span>Хаалттай</span><span>Хагас</span><span>Бүрэн нээлттэй</span></div><div class="cmd${pend?' busy':''}" id="${idp}c">${off?'Гарц холбогдоогүй тул алсаас нээх, хаах боломжгүй':esc(pend)}</div>`;}
+function renderSbar(){const g=selG();if(!g){$('#sbOv').innerHTML=`<div class="nm"><span class="wv"><svg viewBox="0 0 24 24"><path d="M3 13c2 0 2-6 4-6s2 10 4 10 2-12 4-12 2 8 4 8h2"/></svg></span><div><b>Хаалга алга</b><span>Мотортой хаалгыг эндээс нээж, хаана</span></div></div><div class="oc"></div>`;return;}$('#sbOv').innerHTML=`<div class="nm"><span class="wv"><svg viewBox="0 0 24 24"><path d="M3 13c2 0 2-6 4-6s2 10 4 10 2-12 4-12 2 8 4 8h2"/></svg></span><div><b>${esc(g.name)}</b><span>${esc(ZONES[g.a])} ↔ ${esc(ZONES[g.b])}</span></div></div><div class="oc">${openCtl(g,'oOv')}</div><button class="btn" id="bDet">Дэлгэрэнгүй</button>`;
   wireOpen(g,'oOv');$('#bDet').onclick=()=>openDetail(g);}
 function wireOpen(g,idp){const r=$('#'+idp);if(!r)return;r.oninput=()=>{const v=+r.value;r.style.setProperty('--p',v+'%');$('#'+idp+'o').textContent=v+'%';g.vis=v/100;[STO,STD].forEach(s=>s&&s.kick());};r.onchange=()=>{const v=+r.value/100;sendOpen(g,v,idp);};}
-function sendOpen(g,v,idp){const c=idp?$('#'+idp+'c'):null;delete g.vis;if(Math.abs(v-g.pos)<.01){return;}
+function sendOpen(g,v,idp){const c=idp?$('#'+idp+'c'):null;delete g.vis;if(REAL){sendReal(g,v,c);return;}if(Math.abs(v-g.pos)<.01){return;}
   if(c){c.className='cmd busy';c.innerHTML='<span class="spin"></span> Хаалга руу илгээж байна…';}
   g.target=v;setTimeout(()=>{g.moving=true;renderGList();const start=g.pos,t0=performance.now();const D=Math.abs(v-start)/.35*1000;
     const step=ts=>{const k=clamp((ts-t0)/D,0,1);const closing=v<start;if(closing&&STREAM&&STREAM.g===g){g.moving=false;g.since=now();if(c){c.className='cmd err';c.textContent='Хаалганы замд мал байна. Хаалт зогслоо.';}toast(`${g.name}: замд мал байгаа тул хаагдсангүй`);logEv('warn',`${g.name}: саад илэрсэн`,'');refreshAll();return;}
@@ -845,37 +850,37 @@ function renderDetail(){const g=DET;$('#dTitle').textContent=g.name;$('#dSt').in
 function ind(e2){let i=e2.querySelector('.ind');if(!i){i=document.createElement('span');i.className='ind';e2.appendChild(i);}const s=e2.querySelector('[aria-selected="true"]');if(!s)return;const L=s.offsetLeft+10,W=s.offsetWidth-20,p=e2._ind;i.style.transition='none';if(p){i.style.transform=`translateX(${p[0]}px)`;i.style.width=p[1]+'px';}else{i.style.transform=`translateX(${L}px)`;i.style.width=W+'px';}i.offsetWidth;i.style.transition='';i.style.transform=`translateX(${L}px)`;i.style.width=W+'px';e2._ind=[L,W];}
 $('#dTabs').addEventListener('click',e=>{const b=e.target.closest('[data-t]');if(!b||b.dataset.t===DTAB)return;const o=DTABS.map(t=>t[0]);const dir=o.indexOf(b.dataset.t)>o.indexOf(DTAB)?'r':'l';DTAB=b.dataset.t;$$('#dTabs button').forEach(x=>x.setAttribute('aria-selected',x===b));ind($('#dTabs'));renderDTab(dir);});
 function renderDTab(dir){const c=$('#tabc');c.classList.remove('in-r','in-l');if(dir&&!RM.matches){c.offsetWidth;c.classList.add('in-'+dir);}if(dir)c.scrollTop=0;const g=DET;c.innerHTML={hist:histHTML,set:setHTML,info:infoHTML}[DTAB](g);if(DTAB==='set')wireSet(g);}
-function logHTML(g){if(!g.rfid)return`<div class="note">Энэ хаалганд RFID антен суурилуулаагүй тул мал тоолохгүй.</div>`;const t=todayCounts(g);const rows=LOG.filter(e=>e.gate===g.id&&(FILT==='all'||(FILT==='in'&&!e.unk&&e.to===g.b)||(FILT==='out'&&!e.unk&&e.to!==g.b)||(FILT==='unk'&&e.unk)));
+function logHTML(g){if(!g.rfid)return`<div class="note">Энэ хаалганд RFID антен суурилуулаагүй тул мал тоолохгүй.</div>`;const t=todayCounts(g);const s0=REAL?sodF():null;const rows=LOG.filter(e=>e.gate===g.id&&(!REAL||e.t>=s0)&&(FILT==='all'||(FILT==='in'&&!e.unk&&e.to===g.b)||(FILT==='out'&&!e.unk&&e.to!==g.b)||(FILT==='unk'&&e.unk)));
   return `<div class="kpis"><div><span>${esc(ZONES[g.b])} руу орсон</span><b>${t.in}</b></div><div><span>${esc(ZONES[g.a])} руу гарсан</span><b>${t.out}</b></div><div><span>Бүртгэлгүй таг</span><b class="${t.unk?'warn':''}">${t.unk}</b></div></div>
    <div class="fltr" style="margin-top:12px"><div class="seg" id="fl">${[['all','Бүгд'],['in','Орсон'],['out','Гарсан'],['unk','Бүртгэлгүй']].map(([k,n])=>`<button data-f="${k}" aria-pressed="${FILT===k}">${n}</button>`).join('')}</div><span class="sp"></span><span style="font-size:13px;color:var(--ink3)">${rows.length} бичлэг</span></div>
    <div class="card" style="padding:4px 14px"><div class="feed" id="dFeed">${rows.slice(0,60).map(e=>feRow(e)).join('')||'<p class="note" style="margin:10px 0">Бичлэг алга.</p>'}</div></div>`;}
 $('#tabc').addEventListener('click',e=>{const b=e.target.closest('#fl [data-f]');if(b){FILT=b.dataset.f;renderDTab();}if(e.target.id==='iEdit')openAdd(DET);});
-function histHTML(g){const W=430,pl=8,pr=8;const X=h=>pl+h/24*(W-pl-pr);let s=`<svg class="tline" viewBox="0 0 ${W} 74" role="img" aria-label="Нээгдсэн хугацаа">`;s+=`<rect class="cl" x="${pl}" y="10" width="${W-pl-pr}" height="22" rx="4"/>`;
+function histHTML(g){if(REAL)return histReal(g);const W=430,pl=8,pr=8;const X=h=>pl+h/24*(W-pl-pr);let s=`<svg class="tline" viewBox="0 0 ${W} 74" role="img" aria-label="Нээгдсэн хугацаа">`;s+=`<rect class="cl" x="${pl}" y="10" width="${W-pl-pr}" height="22" rx="4"/>`;
   const spans=g.id===1?[[7.6,8.1]]:g.id===2?[[7.5,7.87]]:g.id===3?[[9.0,9.25],[11.15,11.3]]:[];spans.forEach(([a,b])=>{s+=`<rect class="op ${(b-a)*60>g.alertMin?'w':''}" x="${X(a)}" y="10" width="${Math.max(2,X(b)-X(a))}" height="22" rx="3"/>`;});
   [0,6,12,18,24].forEach(h=>s+=`<text x="${X(h)}" y="50" text-anchor="${h===0?'start':h===24?'end':'middle'}">${pad(h)}:00</text>`);s+=`<line x1="${X(14.53)}" x2="${X(14.53)}" y1="4" y2="38" stroke="var(--ink)" stroke-width="1.5"/><text x="${X(14.53)}" y="68" text-anchor="middle">одоо</text></svg>`;
   const hrs=Array(24).fill(0),hrs2=Array(24).fill(0);LOG.forEach(e=>{if(e.gate!==g.id||e.unk)return;const h=e.t.getHours();if(e.to===g.b)hrs[h]++;else hrs2[h]++;});const mx=Math.max(1,...hrs,...hrs2);
   let c=`<svg class="tline" viewBox="0 0 ${W} 150" role="img" aria-label="Цаг тутмын хөдөлгөөн">`;for(let h=0;h<24;h++){const x=X(h)+2,bw=(W-pl-pr)/24/2-2;const a=hrs[h]/mx*110,b=hrs2[h]/mx*110;c+=`<rect class="hb" x="${x}" y="${120-a}" width="${bw}" height="${a}" rx="1.5"/><rect class="hb2" x="${x+bw+1}" y="${120-b}" width="${bw}" height="${b}" rx="1.5"/>`;}[0,6,12,18].forEach(h=>c+=`<text x="${X(h)}" y="140">${pad(h)}</text>`);c+='</svg>';
   return `<div class="card"><h3>Өнөөдөр нээлттэй байсан хугацаа</h3>${s}</div><div class="card" style="margin-top:12px"><h3>Үйл явдал<span class="sp"></span><small>өнөөдөр</small></h3><div class="feed">${EV.filter(e=>e.x.startsWith(g.name)).map(evRow).join('')||'<p class="note" style="margin:10px 0">Өнөөдөр нээж, хаагаагүй.</p>'}</div></div>`;}
-function setHTML(g){return `<div class="card"><h3>Мэдэгдэл</h3><label class="fl" for="sA" style="display:flex;justify-content:space-between;margin-top:4px">Удаан онгорхой байвал мэдэгдэх<output class="mono" id="oA">${g.alertMin} мин</output></label><input type="range" class="rng" id="sA" min="5" max="120" step="5" value="${g.alertMin}" style="--p:${(g.alertMin-5)/115*100}%"><div class="ticks"><span>5 мин</span><span>1 цаг</span><span>2 цаг</span></div>
-   <label class="chk" style="margin-top:8px"><input type="checkbox" checked><span>Шөнө (21:00–07:00) онгойвол шууд мэдэгдэх</span></label>
-   <label class="chk"><input type="checkbox" checked><span>Замд мал байвал хаахгүй<small>Саадын мэдрэгч хаалтыг зогсооно</small></span></label>
+function setHTML(g){const nt=REAL?(g.night?'checked':''):'checked',ob=REAL?(g.obst?'checked':''):'checked';return `<div class="card"><h3>Мэдэгдэл</h3><label class="fl" for="sA" style="display:flex;justify-content:space-between;margin-top:4px">Удаан онгорхой байвал мэдэгдэх<output class="mono" id="oA">${g.alertMin} мин</output></label><input type="range" class="rng" id="sA" min="5" max="120" step="5" value="${g.alertMin}" style="--p:${(g.alertMin-5)/115*100}%"><div class="ticks"><span>5 мин</span><span>1 цаг</span><span>2 цаг</span></div>
+   <label class="chk" style="margin-top:8px"><input type="checkbox" id="sN" ${nt}><span>Шөнө (21:00–07:00) онгойвол шууд мэдэгдэх</span></label>
+   <label class="chk"><input type="checkbox" id="sO" ${ob}><span>Замд мал байвал хаахгүй<small>Саадын мэдрэгч хаалтыг зогсооно</small></span></label>
    <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:8px;align-items:center"><span class="cmd" id="sCmd" style="margin:0 auto 0 0"></span><button class="btn primary" id="sSave" disabled>Хадгалах</button></div></div>
-   <div class="card" style="margin-top:12px"><h3>Төхөөрөмж</h3><dl class="dl"><div><dt>Мотор</dt><dd>${g.motor?'Алсаас удирдана':'Байхгүй'}</dd></div><div><dt>Нээлт, хаалтын мэдрэгч</dt><dd>${g.sensor?'Суурилуулсан':'Байхгүй'}</dd></div><div><dt>Холболт</dt><dd>LoRa, хэвийн</dd></div></dl></div>`;}
-function wireSet(g){const a=$('#sA');a.oninput=()=>{a.style.setProperty('--p',(a.value-5)/115*100+'%');$('#oA').textContent=a.value+' мин';$('#sSave').disabled=+a.value===g.alertMin;};$('#sSave').onclick=()=>{const c=$('#sCmd');c.className='cmd busy';c.innerHTML='<span class="spin"></span> Хадгалж байна…';$('#sSave').disabled=true;setTimeout(()=>{g.alertMin=+a.value;c.className='cmd ok';c.textContent='Хадгалагдлаа';refreshAll();},600);};}
-function infoHTML(g){const ll=fLL(g.x,g.y);return `<div class="card"><h3>Бүртгэл<span class="sp"></span><button class="btn sm" id="iEdit">Засах</button></h3><dl class="dl"><div><dt>Нэр</dt><dd>${esc(g.name)}</dd></div><div><dt>Төрөл</dt><dd>${GTYPE[g.type]}</dd></div><div><dt>Өргөн</dt><dd class="m">${g.width.toFixed(1)} м</dd></div>
-   <div><dt>Хоёр тал</dt><dd>${esc(ZONES[g.a])} ↔ ${esc(ZONES[g.b])}</dd></div><div><dt>Байршил</dt><dd>${esc(LOCS[g.loc]||'—')}</dd></div><div><dt>Координат</dt><dd class="m">${ll[0]}, ${ll[1]}</dd></div><div><dt>Суурилуулсан</dt><dd class="m">${fD(g.installed)}</dd></div></dl></div>`;}
+   <div class="card" style="margin-top:12px"><h3>Төхөөрөмж</h3><dl class="dl"><div><dt>Мотор</dt><dd>${g.motor?'Алсаас удирдана':'Байхгүй'}</dd></div><div><dt>Нээлт, хаалтын мэдрэгч</dt><dd>${g.sensor?'Суурилуулсан':'Байхгүй'}</dd></div><div><dt>Холболт</dt><dd>${REAL?esc(g.conn?`Холбогдсон · ${fWhen(g.seen)}`:g.seen?`Сүүлд: ${fWhen(g.seen)}`:'Мэдрэгч холбогдоогүй'):'LoRa, хэвийн'}</dd></div>${REAL&&g.batt!=null?`<div><dt>Батарей</dt><dd class="m">${Math.round(g.batt)}%</dd></div>`:''}</dl></div>`;}
+function wireSet(g){const a=$('#sA');const chg=()=>{$('#sSave').disabled=+a.value===g.alertMin&&(!REAL||($('#sN').checked===g.night&&$('#sO').checked===g.obst));};a.oninput=()=>{a.style.setProperty('--p',(a.value-5)/115*100+'%');$('#oA').textContent=a.value+' мин';chg();};if(REAL){$('#sN').onchange=chg;$('#sO').onchange=chg;}$('#sSave').onclick=()=>{if(REAL){const c=$('#sCmd');c.className='cmd busy';c.innerHTML='<span class="spin"></span> Хадгалж байна…';$('#sSave').disabled=true;saveGate(g,{alertMin:+a.value,night:$('#sN').checked,obst:$('#sO').checked}).then(()=>{c.className='cmd ok';c.textContent='Хадгалагдлаа';refreshAll();}).catch(e=>{c.className='cmd err';c.textContent=e.message;$('#sSave').disabled=false;});return;}const c=$('#sCmd');c.className='cmd busy';c.innerHTML='<span class="spin"></span> Хадгалж байна…';$('#sSave').disabled=true;setTimeout(()=>{g.alertMin=+a.value;c.className='cmd ok';c.textContent='Хадгалагдлаа';refreshAll();},600);};}
+function infoHTML(g){const ll=REAL?[]:fLL(g.x,g.y);return `<div class="card"><h3>Бүртгэл<span class="sp"></span><button class="btn sm" id="iEdit">Засах</button></h3><dl class="dl"><div><dt>Нэр</dt><dd>${esc(g.name)}</dd></div><div><dt>Төрөл</dt><dd>${GTYPE[g.type]}</dd></div><div><dt>Өргөн</dt><dd class="m">${g.width.toFixed(1)} м</dd></div>
+   <div><dt>Хоёр тал</dt><dd>${esc(ZONES[g.a])} ↔ ${esc(ZONES[g.b])}</dd></div><div><dt>Байршил</dt><dd>${esc(LOCS[g.loc]||'—')}</dd></div><div><dt>Координат</dt><dd class="m">${REAL?(g.lat!=null&&g.lng!=null?`${(+g.lat).toFixed(5)}, ${(+g.lng).toFixed(5)}`:'—'):`${ll[0]}, ${ll[1]}`}</dd></div><div><dt>Суурилуулсан</dt><dd class="m">${fD(g.installed)}</dd></div></dl></div>`;}
 $('#dBack').onclick=()=>nav('back',()=>{if(DET&&DET._w!=null){DET.width=DET._w;DET._w=null;STO&&STO.rebuild();}showPage('pOv');STD&&STD.dispose();STD=null;DET=null;refreshAll();});$('#dEdit').onclick=()=>openAdd(DET);
 const rW=$('#rW');
 function setW(w,init){const base=DET._w??DET.width;rW.style.setProperty('--p',((w-.6)/3.4*100)+'%');$('#oW').textContent=w.toFixed(1)+' м';
   const ch=Math.abs(w-base)>.01;$('#wSave').hidden=!ch;$('#wReset').hidden=!ch;if(!ch&&!init)$('#wCmd').textContent='';}
 let wT;rW.addEventListener('input',()=>{const g=DET;if(g._w==null)g._w=g.width;WPREV=+rW.value;g.width=WPREV;setW(WPREV);clearTimeout(wT);wT=setTimeout(()=>{STD&&STD.rebuild();},40);});
 $('#wReset').onclick=()=>{const g=DET;g.width=g._w??g.width;g._w=null;WPREV=null;rW.value=g.width;setW(g.width);STD&&STD.rebuild();};
-$('#wSave').onclick=()=>{const c=$('#wCmd');c.className='cmd busy';c.innerHTML='<span class="spin"></span> Хадгалж байна…';setTimeout(()=>{const g=DET;g.width=+rW.value;g._w=null;WPREV=null;c.className='cmd ok';c.textContent='Хадгалагдлаа';logEv('ok',`${g.name}: өргөн ${g.width.toFixed(1)} м`,'');setW(g.width);refreshAll();},600);};
+$('#wSave').onclick=()=>{const c=$('#wCmd');c.className='cmd busy';c.innerHTML='<span class="spin"></span> Хадгалж байна…';if(REAL){const g=DET,w=+rW.value;saveGate(g,{width:w}).then(()=>{g._w=null;WPREV=null;g.width=w;c.className='cmd ok';c.textContent='Хадгалагдлаа';setW(g.width);STO&&STO.rebuild();refreshAll();}).catch(e=>{c.className='cmd err';c.textContent=e.message;});return;}setTimeout(()=>{const g=DET;g.width=+rW.value;g._w=null;WPREV=null;c.className='cmd ok';c.textContent='Хадгалагдлаа';logEv('ok',`${g.name}: өргөн ${g.width.toFixed(1)} м`,'');setW(g.width);refreshAll();},600);};
 
 /* ---------- add / edit (no map) ---------- */
 let AD=null;
 function openAdd(edit){nav('fwd',()=>{const g=edit;AD={edit:g||null,id:-1,name:g?g.name:'',type:g?g.type:'single',width:g?g.width:1.2,a:g?g.a:'camp',b:g?g.b:'pasture',rfid:g?g.rfid:false,sensor:g?g.sensor:true,motor:g?g.motor:true,loc:g?g.loc:'S',pos:0,err:{}};
-  showPage('pAdd');$('#aTitle').textContent=g?`${g.name} засах`:'Хаалга нэмэх';$('#aSave').textContent=g?'Хадгалах':'Хаалга нэмэх';renderAddForm();STA&&STA.dispose();STA=null;load3().then(()=>{if(!AD)return;STA=makeStage($('#stAdd'),{gates:()=>[AD],single:true,yaw:.6});});});}
+  showPage('pAdd');$('#aTitle').textContent=g?`${g.name} засах`:'Хаалга нэмэх';$('#aMsg').textContent='';const dl=$('#aDel');dl.hidden=!(REAL&&g);dl.disabled=false;dl.textContent='Устгах';dl.dataset.k='';$('#aSave').textContent=g?'Хадгалах':'Хаалга нэмэх';renderAddForm();STA&&STA.dispose();STA=null;load3().then(()=>{if(!AD)return;STA=makeStage($('#stAdd'),{gates:()=>[AD],single:true,yaw:.6});});});}
 function renderAddForm(){const E2=k=>AD.err[k]?`<div class="ferr">${AD.err[k]}</div>`:'';const zo=Object.entries(ZONES).map(([k,v])=>`<option value="${k}">${v}</option>`).join('');
   $('#aform').innerHTML=`<div class="card"><h3>Мэдээлэл</h3>
    <label class="fl" for="aName" style="margin-top:4px">Нэр</label><input class="inp" id="aName" value="${esc(AD.name)}" placeholder="Жишээ нь: Хойд бэлчээрийн хаалга" aria-invalid="${!!AD.err.name}">${E2('name')}
@@ -884,7 +889,8 @@ function renderAddForm(){const E2=k=>AD.err[k]?`<div class="ferr">${AD.err[k]}</
    <label class="fl" for="aW" style="display:flex;justify-content:space-between">Өргөн<output class="mono" id="oAW">${AD.width.toFixed(1)} м</output></label><input type="range" class="rng" id="aW" min="0.6" max="4" step="0.1" value="${AD.width}" style="--p:${(AD.width-.6)/3.4*100}%">
    <label class="fl">Хаалганы хоёр тал<small>Хаалт баруун тал руу онгойно</small></label><div class="zsel"><select class="inp" id="aA">${zo}</select><span>↔</span><select class="inp" id="aB">${zo}</select></div>${E2('zones')}
    <label class="chk" style="margin-top:6px"><input type="checkbox" id="aM" ${AD.motor?'checked':''}><span>Алсаас удирдах мотортой<small>Апп-аас гулсуураар нээж хаана</small></span></label>
-   <label class="chk"><input type="checkbox" id="aS" ${AD.sensor?'checked':''}><span>Нээлт, хаалтын мэдрэгчтэй</span></label></div>`;
+   <label class="chk"><input type="checkbox" id="aS" ${AD.sensor?'checked':''}><span>Нээлт, хаалтын мэдрэгчтэй</span></label>${REAL?`
+   <label class="chk"><input type="checkbox" id="aR" ${AD.rfid?'checked':''}><span>RFID таг уншигчтай<small>Хаалгаар орсон, гарсан малыг тоолно. ${esc(coverage(AD.width,true).txt)}</small></span></label>`:''}</div>`;
   $('#aA').value=AD.a;$('#aB').value=AD.b;}
 $('#aform').addEventListener('click',e=>{const b=e.target.closest('[data-t]');if(b){AD.type=b.dataset.t;$$('#aT button').forEach(x=>x.setAttribute('aria-pressed',x===b));STA&&STA.rebuild();}});
 let aT2;$('#aform').addEventListener('input',e=>{const t=e.target;if(t.id==='aName')AD.name=t.value;if(t.id==='aW'){AD.width=+t.value;t.style.setProperty('--p',((AD.width-.6)/3.4*100)+'%');$('#oAW').textContent=AD.width.toFixed(1)+' м';clearTimeout(aT2);aT2=setTimeout(()=>STA&&STA.rebuild(),40);}});
@@ -893,7 +899,7 @@ const closeAdd=()=>nav('back',()=>{const was=AD&&AD.edit;STA&&STA.dispose();STA=
 $('#aBack').onclick=closeAdd;$('#aCancel').onclick=closeAdd;
 $('#aSave').onclick=()=>{AD.err={};const nm=AD.name.trim();if(!nm)AD.err.name='Нэр оруулна уу.';else if(GATES.some(g=>g!==AD.edit&&g.name===nm))AD.err.name='Ийм нэртэй хаалга бүртгэлтэй байна.';if(AD.a===AD.b)AD.err.zones='Хаалганы хоёр тал өөр байх ёстой.';
   if(Object.keys(AD.err).length){renderAddForm();$('#aMsg').className='msg err';$('#aMsg').textContent='Алдаатай талбарыг засна уу.';return;}
-  $('#aMsg').textContent='';const b=$('#aSave');b.disabled=true;b.innerHTML='<span class="spin"></span> Хадгалж байна…';
+  $('#aMsg').textContent='';const b=$('#aSave');b.disabled=true;b.innerHTML='<span class="spin"></span> Хадгалж байна…';if(REAL){addReal(nm,b);return;}
   setTimeout(()=>{b.disabled=false;const ed=AD.edit;const data={name:nm,type:AD.type,width:AD.width,a:AD.a,b:AD.b,rfid:AD.rfid,sensor:AD.sensor,motor:AD.motor,loc:AD.loc};let g;
     if(ed){g=ed;Object.assign(g,data);logEv('ok',`${g.name} шинэчлэгдлээ`,'');}else{g={id:GID++,...data,x:300+rnd()*200,y:1030,alertMin:30,pos:0,since:now(),installed:now()};GATES.push(g);logEv('ok',`${g.name} нэмэгдлээ`,'');}
     const wasEdit=!!ed;STA&&STA.dispose();STA=null;AD=null;
@@ -925,14 +931,86 @@ $('#sim').addEventListener('click',e=>{const b=e.target.closest('[data-sim]');if
   if(k==='manual'){const h=GATES[1];h.pos=1;h.since=new Date(+now()-45*60000);refreshAll();}
   if(k==='reset'){MISS=null;GATES.forEach(x=>{x.pos=0;x.moving=false;x.since=now();});LOG.forEach(x=>x.seen=true);refreshAll();}});
 $('#simMin').onclick=()=>{$('#sim').classList.toggle('min');$('#simMin').textContent=$('#sim').classList.contains('min')?'+':'—';};
-$('#gtabs').addEventListener('click',e=>{const b=e.target.closest('[data-g]');if(b)select(+b.dataset.g);});
+$('#gtabs').addEventListener('click',e=>{const b=e.target.closest('[data-g]');if(b)select(GK(b.dataset.g));});
 $('#bAll').onclick=()=>{ALLV=!ALLV;setTimeout(renderStageUI,0);$('#bAll span').textContent=ALLV?'Сонгосон хаалга':'Бүх хаалга';if(!STO)return;ALLV?STO.focusAll():STO.focus(SEL);};
 
 (function(){const h=document.documentElement;h.dataset.pal='dusk';h.dataset.ui='dusk';h.dataset.theme='dark';})();
+/* ---------- real farm data (HLM): items 'gate', journal state/command/obstacle/pass/setup, sensors gate.open:<id>, gate.battery:<id> ---------- */
+let REG=new Map(),PASS0=0;
+const posLab=p=>p<=.03?'хаалттай':p>=.97?'бүрэн нээлттэй':Math.round(p*100)+'% нээлттэй';
+const reqLab=v=>v<=0?'хаах':v>=1?'бүрэн нээх':Math.round(v*100)+'% нээх';
+const BY={app:'Апп-аас, баталгаажсан',manual:'Гараар',auto:'Автоматаар',sensor:'Мэдрэгч'};
+function sinceOf(g,s){const op=isOpen(g);let t=null;
+  for(const e of HLM.logs('state',g.id)){if(((+(e.data||{}).pos||0)>.03)!==op)break;t=e.ts;}
+  if(t!=null)return new Date(t);
+  if(s&&s.h&&s.h.length){let k=s.h.length-1;if((s.h[k][1]>.03)===op){while(k>0&&(s.h[k-1][1]>.03)===op)k--;return new Date(s.h[k][0]);}}
+  return g.seen||now();}
+function syncReal(){const its=HLM.items('gate');const ids=new Set(its.map(i=>i.id));
+  for(let i=GATES.length-1;i>=0;i--)if(!ids.has(GATES[i].id))GATES.splice(i,1);
+  its.forEach(it=>{let g=GATES.find(x=>x.id===it.id);if(!g){g={id:it.id,pos:0};GATES.push(g);}const d=it.data||{};
+    if(g._w==null)g.width=clamp(+d.width||1.2,.6,4);
+    Object.assign(g,{name:String(d.name||'Хаалга').slice(0,60),type:GTYPE[d.type]?d.type:'single',a:ZONES[d.a]?d.a:'camp',b:ZONES[d.b]?d.b:'pasture',rfid:!!d.rfid,sensor:d.sensor!==false,motor:!!d.motor,
+      loc:LOCS[d.loc]?d.loc:'none',alertMin:clamp(+d.alertMin||30,5,120),night:d.night!==false,obst:d.obst!==false,installed:new Date(+d.installed||it.updatedAt||Date.now()),lat:d.lat??null,lng:d.lng??null});
+    const k='gate.open:'+g.id,s=HLM.sensor(k),v=HLM.value(k);g.seen=s?new Date(s.ts):null;g.conn=v!=null;g.pos=g.conn?clamp(+v,0,1):0;g.moving=false;
+    g.batt=HLM.value('gate.battery:'+g.id,6*3600e3);g.since=g.conn?sinceOf(g,s):(g.seen||now());
+    const rq=HLM.logs('command',g.id)[0],st=HLM.logs('state',g.id)[0];g.req=rq&&!(st&&st.ts>=rq.ts)?{t:new Date(rq.ts),v:clamp(+(rq.data||{}).pos||0,0,1)}:null;});
+  GATES.sort((p,q)=>p.installed-q.installed||(p.id<q.id?-1:1));
+  const gn=id=>{const g=GATES.find(x=>x.id===id);return g?g.name:'Хаалга';};
+  EV.length=0;LOG.length=0;
+  HLM.logs().forEach(l=>{const d=l.data||{},t=new Date(l.ts),g=GATES.find(x=>x.id===l.item);
+    if(l.kind==='state')EV.push({t,g:l.item,l:'ok',x:`${gn(l.item)}: ${posLab(clamp(+d.pos||0,0,1))}`,s:BY[d.by]||'Мэдрэгч'});
+    else if(l.kind==='command')EV.push({t,g:l.item,l:'ok',x:`${gn(l.item)}: ${reqLab(clamp(+d.pos||0,0,1))} хүсэлт`,s:`Апп-аас илгээсэн${l.by?' · '+l.by:''}`});
+    else if(l.kind==='obstacle')EV.push({t,g:l.item,l:'warn',x:`${gn(l.item)}: саад илэрсэн`,s:'Замд мал байсан тул хаалт зогслоо'});
+    else if(l.kind==='setup')EV.push({t,g:l.item,l:'ok',x:String(d.text||''),s:l.by||''});
+    else if(l.kind==='pass'&&g){const toB=d.dir!=='out',from=toB?g.a:g.b,to=toB?g.b:g.a;const eids=(Array.isArray(d.eids)?d.eids:[]).slice(0,500).map(String);let unk=0;const tags=[];
+      eids.forEach(e=>{const a=REG.get(e);if(a){LOG.push({t,a,gate:g.id,from,to});tags.push(a.tag);}else{LOG.push({t,a:null,gate:g.id,from,to,unk:true});unk++;}});
+      const n=Math.max(eids.length,Math.round(+d.count||0));if(n>eids.length)LOG.push({t,a:null,gate:g.id,from,to,n:n-eids.length});
+      EV.push({t,g:l.item,pass:true,dir:toB?'in':'out',unk,x:`${n} мал ${toB?'орлоо':'гарлаа'}${unk?`, ${unk} бүртгэлгүй таг`:''}`,s:`${g.name}: ${ZONES[from]} → ${ZONES[to]}${tags.length?' · '+tags.slice(0,3).join(', ')+(tags.length>3?` +${tags.length-3}`:''):''}`});}});}
+function passRow(e){return `<div class="fe"><span class="dir ${e.unk?'unk':e.dir}">${e.dir==='in'?'<svg viewBox="0 0 20 20"><path d="M10 4v12M5.5 11.5L10 16l4.5-4.5"/></svg>':'<svg viewBox="0 0 20 20"><path d="M10 16V4M5.5 8.5L10 4l4.5 4.5"/></svg>'}</span><div><b>${esc(e.x)}</b><small>${esc(e.s)}</small></div><time>${fT(e.t)}</time></div>`;}
+function histReal(g){const W=430,pl=8,pr=8;const X=h=>pl+clamp(h,0,24)/24*(W-pl-pr);const s0=+sodF(),nh=(Date.now()-s0)/36e5;const sn=HLM.sensor('gate.open:'+g.id);let tl;
+  const hs=sn&&sn.h?sn.h.filter(b=>b[0]>=s0):[];
+  if(!hs.length)tl=`<p class="note" style="margin:6px 0 0">${g.sensor?'Өнөөдөр мэдрэгчээс өгөгдөл ирээгүй тул нээлттэй байсан хугацааг харуулах боломжгүй.':'Энэ хаалганд нээлт, хаалтын мэдрэгч байхгүй.'}</p>`;
+  else{const spans=[];hs.forEach(b=>{if(b[3]<=.03)return;const a=(b[0]-s0)/36e5,e=(b[0]+300000-s0)/36e5;const L=spans[spans.length-1];if(L&&a-L[1]<.01)L[1]=e;else spans.push([a,e]);});
+    tl=`<svg class="tline" viewBox="0 0 ${W} 74" role="img" aria-label="Нээгдсэн хугацаа"><rect class="cl" x="${pl}" y="10" width="${W-pl-pr}" height="22" rx="4"/>`;
+    spans.forEach(([a,b])=>{tl+=`<rect class="op ${(b-a)*60>g.alertMin?'w':''}" x="${X(a)}" y="10" width="${Math.max(2,X(b)-X(a))}" height="22" rx="3"/>`;});
+    [0,6,12,18,24].forEach(h=>tl+=`<text x="${X(h)}" y="50" text-anchor="${h===0?'start':h===24?'end':'middle'}">${pad(h)}:00</text>`);tl+=`<line x1="${X(nh)}" x2="${X(nh)}" y1="4" y2="38" stroke="var(--ink)" stroke-width="1.5"/><text x="${X(nh)}" y="68" text-anchor="middle">одоо</text></svg>`;}
+  const today=EV.filter(e=>e.g===g.id&&e.t>=s0&&!e.pass);
+  return `<div class="card"><h3>Өнөөдөр нээлттэй байсан хугацаа</h3>${tl}</div><div class="card" style="margin-top:12px"><h3>Үйл явдал<span class="sp"></span><small>өнөөдөр</small></h3><div class="feed">${today.map(evRow).join('')||'<p class="note" style="margin:10px 0">Өнөөдөр нээж, хаагаагүй.</p>'}</div></div>${g.rfid?`<div style="margin-top:12px">${logHTML(g)}</div>`:''}`;}
+function saveGate(g,patch){const it=HLM.item(g.id);return HLM.save('gate',g.id,{...(it?it.data:{}),...patch});}
+function sendReal(g,v,c){if(!g||!g.motor)return;const say=(cl,t)=>{if(c){c.className='cmd '+cl;c.innerHTML=t;}};
+  if(HLM.gateway==null){say('err','Гарц холбогдоогүй тул илгээх боломжгүй');toast('Гарц холбогдоогүй тул хаалга руу илгээх боломжгүй');return;}
+  say('busy','<span class="spin"></span> Хаалга руу илгээж байна…');
+  HLM.log('command',{pos:v},{item:g.id}).then(()=>toast(`${g.name}: ${reqLab(v)} хүсэлт төхөөрөмж рүү илгээлээ`)).catch(e=>{say('err',esc(e.message));toast(e.message);refreshAll();});}
+function addReal(nm,b){const ed=AD.edit;const id=ed?ed.id:HLM.newId('g');const base=ed?((HLM.item(ed.id)||{}).data||{}):{alertMin:30,night:true,obst:true,installed:Date.now()};
+  const data={...base,name:nm,type:AD.type,width:AD.width,a:AD.a,b:AD.b,rfid:AD.rfid,sensor:AD.sensor,motor:AD.motor,loc:AD.loc};
+  HLM.save('gate',id,data).then(()=>{HLM.log('setup',{text:`${nm} ${ed?'шинэчлэгдлээ':'нэмэгдлээ'}`},{item:id}).catch(()=>{});
+    b.disabled=false;const g=GATES.find(x=>x.id===id);STA&&STA.dispose();STA=null;AD=null;
+    nav('back',()=>{if(ed&&g){showPage('pDet');DET=g;renderDetail();mountDet();}else{showPage('pOv');SEL=id;ALLV=false;STO&&STO.rebuild();STO&&STO.focus(id);refreshAll();}});toast(ed?'Хадгалагдлаа':`${nm} нэмэгдлээ`);})
+  .catch(e=>{b.disabled=false;b.textContent=ed?'Хадгалах':'Хаалга нэмэх';$('#aMsg').className='msg err';$('#aMsg').textContent=e.message;});}
+$('#aDel').onclick=()=>{const dl=$('#aDel');const ed=AD&&AD.edit;if(!REAL||!ed)return;if(dl.dataset.k!=='1'){dl.dataset.k='1';dl.textContent='Дахин дарж устгана';return;}
+  dl.disabled=true;HLM.remove(ed.id).then(()=>{HLM.log('setup',{text:`${ed.name} устгагдлаа`}).catch(()=>{});STA&&STA.dispose();STA=null;AD=null;STD&&STD.dispose();STD=null;DET=null;SEL=GATES[0]?GATES[0].id:null;
+    nav('back',()=>{showPage('pOv');STO&&STO.rebuild();SEL!=null&&STO&&STO.focus(SEL);refreshAll();});toast(`${ed.name} устгагдлаа`);})
+  .catch(e=>{dl.disabled=false;dl.dataset.k='';dl.textContent='Устгах';$('#aMsg').className='msg err';$('#aMsg').textContent=e.message;});};
+function renderEmpty(){const e=!GATES.length;$('#bAll').style.display=e?'none':'';let m=$('#emp3');
+  if(!m){m=document.createElement('div');m.id='emp3';m.style.cssText='position:absolute;inset:0;z-index:2;flex-direction:column;align-items:center;justify-content:center;gap:12px;text-align:center;padding:24px;color:var(--ink3);font-size:14px;pointer-events:none';
+    m.innerHTML='<b style="font:600 17px var(--f-h);color:var(--ink)">Хаалга бүртгээгүй байна</b><span style="max-width:360px">Хашаа, бэлчээрийн хаалгаа нэмбэл нээлттэй, хаалттай эсэх, мал орж гарсан нь энд харагдана.</span><button class="btn primary" style="pointer-events:auto">Хаалга нэмэх</button>';
+    m.querySelector('button').onclick=()=>openAdd(null);$('#stOv').appendChild(m);}
+  m.style.display=e?'flex':'none';}
+const gsig=()=>GATES.map(g=>[g.id,g.type,g.width,g.rfid,g.sensor].join()).join('|');
+function onReal(){const s1=gsig();syncReal();if(gsig()!==s1)STO&&STO.rebuild();
+  if(!GATES.some(g=>g.id===SEL))SEL=GATES[0]?GATES[0].id:null;
+  if(DET&&!GATES.includes(DET)&&!$('#pDet').classList.contains('off')){STD&&STD.dispose();STD=null;DET=null;showPage('pOv');}
+  /* animate passages that arrived since the page opened */
+  const fresh=HLM.logs('pass').filter(l=>l.ts>PASS0);if(fresh.length){PASS0=Math.max(...fresh.map(l=>l.ts));let k=0;fresh.slice(0,4).forEach(l=>{const n=Math.min(6,Math.max(1,Math.round(+(l.data||{}).count||1)));for(let i=0;i<n;i++,k++)setTimeout(()=>[STO,STD].forEach(s=>s&&s.pass(l.item,(l.data||{}).dir!=='out',true)),k*260);});}
+  const a=document.activeElement,busy=a&&a.type==='range';refreshAll(busy);renderFeed();
+  if(DET&&!$('#pDet').classList.contains('off')&&DTAB!=='set')renderDTab();}
+if(REAL){GATES.length=0;ANIM.length=0;LOG.length=0;EV.length=0;$('#sim').hidden=true;const pl=$('.plc');if(pl)pl.textContent=HLM.farmName||'';
+  syncReal();SEL=GATES[0]?GATES[0].id:null;PASS0=HLM.logs('pass').reduce((m,l)=>Math.max(m,l.ts),0);HLM.on(onReal);
+  fetch('/api/farms/'+encodeURIComponent(HLM.farmId)+'/registry',{credentials:'same-origin'}).then(r=>r.ok?r.json():[]).then(a=>{(Array.isArray(a)?a:[]).forEach(x=>{if(x&&x.eid)REG.set(String(x.eid),{tag:String(x.tag||x.eid),species:x.species});});if(REG.size)onReal();}).catch(()=>{});}
 /* ---------- init ---------- */
 layout();renderOverview();
 load3().then(()=>{STO=makeStage($('#stOv'),{gates:()=>GATES,sel:()=>SEL,allv:()=>ALLV,onPick:id=>{if(id===SEL)openDetail(selG());else select(id);},focusId:SEL});}).catch(()=>{$('#stOv .ld').textContent='3D харагдац ачаалагдсангүй. Интернэт холболтоо шалгана уу.';});
-setInterval(()=>{renderGList();renderAlarm();},30000);
+setInterval(()=>{renderGList();renderAlarm();if(REAL){renderStageUI();renderFeed();}},30000);
 window.HLG={GATES,LOG,ANIM,openDetail,openAdd,sendOpen,herd,select};
 </script>
 </body>

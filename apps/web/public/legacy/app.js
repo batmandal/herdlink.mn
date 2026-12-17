@@ -32,6 +32,7 @@ function hhmm(d){ return String(d.getHours()).padStart(2,'0')+':'+String(d.getMi
 const TH={wWarn:35,wAlarm:12,hWarn:8,hAlarm:4,fMin:4,tMin:-15};
 /* platform: live values from the farm's gateway (FarmHub) */
 function hlApplyState(s,seen){ s=s||{};
+  ST.has={water:!!s.water_level, fence:!!s.fence_kv, feed:!!s.hay_days};
   if(s.water_level) ST.waterLevel=Math.max(0,Math.min(1,s.water_level.value/100));
   if(s.fence_kv){ ST.fenceKv=s.fence_kv.value; ST.fenceFault=s.fence_kv.value<TH.fMin; }
   if(s.hay_days) ST.hayDays=Math.max(0,Math.round(s.hay_days.value));
@@ -467,10 +468,10 @@ function buildGate(t){
   const tag=()=>document.querySelector('.tag[data-id="gate"] .m');
   let lastOpen=null, dir=1;
   t.update=(time)=>{
-    const cyc=(time%10)/10; let a=0;
+    const cyc=HL_BOOT?(ST.gateOpenReal?0.7:0):(time%10)/10; let a=0; // platform: the leaf shows the real state and stays still
     if(cyc<0.15) a=0; else if(cyc<0.27) a=(cyc-0.15)/0.12; else if(cyc<0.72) a=1; else if(cyc<0.84) a=1-(cyc-0.72)/0.12; else a=0;
     const e=a<.5?2*a*a:1-Math.pow(-2*a+2,2)/2; pivot.rotation.y = -e*1.45; gateState.amt=e;
-    const open=a>0.05; if(open!==lastOpen){ lastOpen=open; gateState.open=open; t.mod.liveMetric=open?'Нээлттэй':'Хаалттай'; t.mod.metric=t.mod.liveMetric; const m=tag(); if(m) m.textContent=t.mod.metric; const l=document.querySelector('.mlist [data-id="gate"] .m'); if(l) l.textContent=t.mod.metric; document.querySelectorAll('[data-metric="gate"]').forEach(x=>x.textContent=t.mod.metric); }
+    const open=a>0.05; if(open!==lastOpen&&HL_BOOT){ lastOpen=open; gateState.open=open; } if(open!==lastOpen){ lastOpen=open; gateState.open=open; t.mod.liveMetric=open?'Нээлттэй':'Хаалттай'; t.mod.metric=t.mod.liveMetric; const m=tag(); if(m) m.textContent=t.mod.metric; const l=document.querySelector('.mlist [data-id="gate"] .m'); if(l) l.textContent=t.mod.metric; document.querySelectorAll('[data-metric="gate"]').forEach(x=>x.textContent=t.mod.metric); }
     if(cyc<0.01) dir = Math.floor(time/10)%2?1:-1;
     const moving=cyc>0.3&&cyc<0.68; tok.visible=moving;
     const wz=(-1.3+(Math.min(Math.max(cyc,0.3),0.68)-0.3)/0.38*2.6)*dir;
@@ -934,7 +935,7 @@ const GATES=[{n:'Гол',full:'Гол хаалга'},{n:'Хашаа',full:'Ха�
 const closedCount=()=>GATES.filter((g,i)=>!gateOpen(i)).length;
 const GSEG_LOCK='<svg viewBox="0 0 16 16" aria-hidden="true"><rect x="3.5" y="7" width="9" height="6.5" rx="1.3" fill="currentColor"/><path d="M5.3 7V5.3a2.7 2.7 0 0 1 5.4 0V7" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>';
 const GSEG_OPEN='<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 6h10M10 3.5l2.5 2.5L10 8.5M13.5 10h-10M6 7.5 3.5 10 6 12.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
-const gateOpen=i=>i===0?gateState.open:GATES[i].open;
+const gateOpen=i=>HL_BOOT?!!(GATES[i]&&GATES[i].open):i===0?gateState.open:GATES[i].open; // platform: the gate sensors, not the 3D animation
 const gateBadge=o=>o?'<circle r="8" fill="var(--c-blue)"/><path d="M-4.5-1.5h9M1.5-4.5l3 3-3 3M4.5 1.5h-9M-1.5 4.5l-3-3 3-3" fill="none" stroke="var(--g-panel)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" transform="scale(.8)"/>'
   :'<circle r="8" fill="var(--g-ink2)"/><rect x="-3.6" y="-1" width="7.2" height="5.4" rx="1" fill="var(--g-panel)"/><path d="M-2.3-1v-2a2.3 2.3 0 0 1 4.6 0v2" fill="none" stroke="var(--g-panel)" stroke-width="1.4"/>';
 const gateTip=i=>i===0?`Гол хаалга: ${gateState.open?'нээлттэй':'хаалттай'}. Өнөөдөр ↓146 орж, ↑151 гарсан`:`${GATES[i].full}: ${GATES[i].open?'нээлттэй':'хаалттай'}, ${GATES[i].since}`;
@@ -1010,7 +1011,7 @@ function renderPanels(){
   boardLayout();
   BENTO.forEach(([id,cls])=>{ const m=MODULES.find(x=>x.id===id), el=ggrid.querySelector(`.pnl[data-id="${id}"]`); if(!el) return; el.hidden=!isOn(id);
     el.className=`pnl gcard ${m.status} ${cls}${selected===id?' sel':''}`;
-    let ln=LINE[id](m); if(ST.offline&&id!=='drone') ln+=ST.neverSeen?', жишээ утга':`, ${offAgo()} мин өмнөх`;
+    let ln=LINE[id](m); if(ST.offline&&id!=='drone') ln+=ST.neverSeen?', мэдрэгчгүй':`, ${offAgo()} мин өмнөх`;
     el.setAttribute('aria-label',`${m.name}: ${ln}. ${STATUS_TEXT[m.status]}. Дэлгэрэнгүй, тохиргоо`);
     document.getElementById('st-'+id).innerHTML=STAT_SVG[m.status]||STAT_SVG.ok;
     document.getElementById('viz-'+id).innerHTML=ART[id](m); document.getElementById('ln-'+id).textContent=ln; });
@@ -1020,7 +1021,7 @@ function renderPanelsOld(){
     const open=OPEN.has(id)||m.status==='alarm'||m.status==='warn';
     el.className=`pnl gcard ${m.status}${selected===id?' sel':''}${open?' open':''}`; const b=el.querySelector('.badge'); b.className='badge '+m.status; b.textContent=BADGE[m.status];
     const sm=document.getElementById('sum-'+id); sm.textContent=SUM[id](m); sm.className='sum '+(m.status==='ok'||m.status==='off'?'':m.status);
-    document.getElementById('upd-'+id).textContent=id==='drone'?'':ST.offline?(ST.neverSeen?'Төхөөрөмж холбогдоогүй, жишээ утга':`Холболтгүй, сүүлд ${offAgo()} мин өмнө`):'Шинэчлэгдсэн 1 мин өмнө';
+    document.getElementById('upd-'+id).textContent=id==='drone'?'':ST.offline?(ST.neverSeen?'Төхөөрөмж холбогдоогүй':`Холболтгүй, сүүлд ${offAgo()} мин өмнө`):'Шинэчлэгдсэн 1 мин өмнө';
     const mb=el.querySelector('.more2'); if(mb) mb.textContent=open?'Графикийг нуух':'Графикийг харах';
     document.getElementById('viz-'+id).innerHTML=VIZ[id](); document.getElementById('lg-'+id).innerHTML=LG[id]||''; });
   waterLvl=null; renderKPIs(); }
@@ -1087,7 +1088,7 @@ function refresh(){
   evalAll();
   const list=activeAlerts(), n={ok:0,warn:0,alarm:0}; MODULES.forEach(m=>{ if(n[m.status]!==undefined) n[m.status]++; });
   // summary
-  if(ST.offline) countsEl.innerHTML=`<span class="count">${ST.neverSeen?'Төхөөрөмж холбогдоогүй, жишээ утга':`Холболтгүй, төлөв ${offAgo()} мин хуучин`}</span>`;
+  if(ST.offline) countsEl.innerHTML=`<span class="count">${ST.neverSeen?'Төхөөрөмж холбогдоогүй':`Холболтгүй, төлөв ${offAgo()} мин хуучин`}</span>`;
   else if(!n.alarm && !n.warn) countsEl.innerHTML=`<span class="count allok">${CHECK_SVG}Бүгд хэвийн</span>`;
   else { const firstA=list.find(x=>x.m.status==='alarm'), firstW=list.find(x=>x.m.status==='warn');
     countsEl.innerHTML=(n.alarm?`<button class="count alarm" data-go="${firstA.m.id}"><i style="background:var(--alarm)"></i>${n.alarm} аюул</button>`:'')+
@@ -1132,11 +1133,11 @@ function activateDroneOld(){ if(ROLE!=='owner') return; confirmBox({title:'Др�
 function droneOn(){ moduleOn('drone'); }
 addEventListener('message',e=>{ if(e.data==='hl:drone-on') droneOn(); });
 function renderNext(){ const el=document.getElementById('nextCard'); const list=activeAlerts();
-  if(ST.offline){ el.hidden=false; el.className='nextcard off'; el.innerHTML=ST.neverSeen?`<small>Дараагийн алхам</small><b>Төхөөрөмж холбох</b><span>Хот айлын gateway-г Тохиргоо → Төхөөрөмж хэсгээс холбоно уу. Түүнийг холбох хүртэл самбар дээрх тоонууд жишээ утга.</span>`:`<small>Дараагийн алхам</small><b>Холболтыг шалгах</b><span>Starlink-ийн тэжээл, антенн дээрх цасыг шалгана уу. Өгөгдөл ${offAgo()} минутын өмнөх.</span>`; return; }
+  if(ST.offline){ el.hidden=false; el.className='nextcard off'; el.innerHTML=ST.neverSeen?`<small>Дараагийн алхам</small><b>Төхөөрөмж холбох</b><span>Хот айлын gateway-г Тохиргоо → Төхөөрөмж хэсгээс холбоно уу. Холбосны дараа мэдрэгчийн утга энд гарна.</span>`:`<small>Дараагийн алхам</small><b>Холболтыг шалгах</b><span>Starlink-ийн тэжээл, антенн дээрх цасыг шалгана уу. Өгөгдөл ${offAgo()} минутын өмнөх.</span>`; return; }
   el.hidden=true; } // no standing "next step" card; only the offline notice above is shown
 document.getElementById('nextCard').addEventListener('click',e=>{ const b=e.target.closest('[data-go]'); if(b) select(b.dataset.go); });
 function renderNet(){ const nb=document.getElementById('netbar'); document.body.classList.toggle('offline',!!ST.offline); nb.hidden=!ST.offline;
-  if(ST.offline&&ST.neverSeen){ nb.innerHTML='<b>Төхөөрөмж холбогдоогүй.</b> Харагдаж буй ус, хашаа, өвсний тоонууд жишээ утга. Gateway-г Тохиргоо → Төхөөрөмж хэсгээс холбоно уу.'; }
+  if(ST.offline&&ST.neverSeen){ nb.innerHTML='<b>Төхөөрөмж холбогдоогүй.</b> Ус, хашаа, өвсний мэдрэгчийн утга gateway холбосны дараа гарна. Gateway-г Тохиргоо → Төхөөрөмж хэсгээс холбоно уу.'; }
   else if(ST.offline){ const t=new Date(ST.offSince); nb.innerHTML=`<b>Starlink холболт тасарсан.</b> Сүүлд ${hhmm(t)}-д шинэчлэгдсэн, ${offAgo()} минутын өмнөх өгөгдөл харагдаж байна.`; } }
 setInterval(()=>{ if(ST.offline){ renderNet(); renderNext(); } },30000);
 /* search: the most common task gets one field */
@@ -1197,7 +1198,7 @@ function themeDoc(html,mode,id){
   const ad=(typeof MODADAPT!=='undefined'&&MODADAPT[id])||{css:'',js:''};
   const inj=`<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;500;600;700;800&display=swap"><style id="hl-theme">${thCSS(mode)}</style><style id="hl-adapt">${ad.css}</style>${HL_BOOT?'<style id="hl-real">/* real system: no prototype test controls */#sim,.rsim,#testBtn,#test,.sim-card{display:none!important}</style>':''}<script>(function(){var h=document.documentElement;h.setAttribute('data-theme','${mode}');h.removeAttribute('data-pal');})();<\/script><script id="hl-adapt-js">${ad.js.replace(/<\/script/gi,'<\\/script')}<\/script>`;
   html=html.replace(/<html([^>]*)>/i,(m,a)=>`<html${a.replace(/\sdata-theme="[^"]*"/,'')} data-theme="${mode}">`);
-  html=html.replace(/<head([^>]*)>/i,(m,a)=>`<head${a}><script>window.HL_STATE=${JSON.stringify({wolf:!!ST.wolf,fence:!!ST.fenceFault,water:ST.waterLevel,hay:ST.hayDays,drone:!!ST.droneOn})};window.HL_DATA=${JSON.stringify((window.HL_MODDATA&&window.HL_MODDATA[id])||null).replace(/</g,'\\u003c')}<\/script>`);
+  html=html.replace(/<head([^>]*)>/i,(m,a)=>`<head${a}><script>window.HL_STATE=${JSON.stringify({wolf:!!ST.wolf,fence:!!ST.fenceFault,water:ST.waterLevel,hay:ST.hayDays,drone:!!ST.droneOn})};window.HL_DATA=${JSON.stringify((window.HL_MODDATA&&window.HL_MODDATA[id])||null).replace(/</g,'\\u003c')}<\/script>${window.HL_MODDATA&&window.HL_MODDATA[id]?'<script src="/mod/platform.js"><\/script>':''}`);
   const i=html.lastIndexOf('</body>'); return i>0?html.slice(0,i)+inj+html.slice(i):html+inj; }
 function loadModule(id,enter){ const m=MODULES.find(x=>x.id===id); document.getElementById('modTitle').textContent=m.name; modframe.title=m.name; renderModTabs();
   modframe.className=enter||''; modload.hidden=false;
@@ -2135,7 +2136,7 @@ addEventListener('resize',()=>resize());
     const t=h.querySelector('h1,h3'), sub=h.querySelector('.hs,.sub'), w=h.querySelector('.when');
     if(w) w.textContent=ST.neverSeen?'Төхөөрөмжгүй':'Холболтгүй';
     if(t) t.textContent=ST.neverSeen?'Төхөөрөмж холбогдоогүй':'Холболт тасарсан';
-    if(sub) sub.textContent=ST.neverSeen?'Хот айлын gateway-г Тохиргоо → Төхөөрөмж хэсгээс холбоно уу. Одоогоор харагдаж буй тоонууд жишээ утга.':`Starlink-ийн тэжээл, антенн дээрх цасыг шалгана уу. Өгөгдөл ${offAgo()} минутын өмнөх.`; } } }; }
+    if(sub) sub.textContent=ST.neverSeen?'Хот айлын gateway-г Тохиргоо → Төхөөрөмж хэсгээс холбоно уу. Мэдрэгчийн утга түүний дараа гарна.':`Starlink-ийн тэжээл, антенн дээрх цасыг шалгана уу. Өгөгдөл ${offAgo()} минутын өмнөх.`; } } }; }
 
 /* ===== v9: Туслах card at the bottom of the right column ===== */
 const aiCard=document.createElement('button'); aiCard.type='button'; aiCard.className='lv lvai'; aiCard.setAttribute('aria-label','Туслах нээх');
@@ -2306,21 +2307,110 @@ if(HL_BOOT){ (function(){
   else if(location.pathname!=='/'){ history.replaceState(null,'','/'); }
 
   /* the registry page saved: herd size on home and the board follows */
-  addEventListener('message',e=>{ if(!e.data||e.data.hl!=='registry-changed') return;
+  addEventListener('message',e=>{ if(!e.data||(e.data.hl!=='registry-changed'&&e.data.hl!=='mod-changed')) return;
     api(`/farms/${farmId}/overview`).then(ov=>{ ST.herd=ov.animals; const m=MODULES.find(x=>x.id==='registry'); if(m) m.baseMetric=`${ST.herd.toLocaleString('ru-RU')} толгой`; refresh(); }).catch(()=>{}); });
+
+  /* a farm's own numbers only: no sensor yet → "—", never the sample figure */
+  STATUS_DOT.none='var(--off)'; MET_COL.none=MET_COL.off;
+  const NONE={water:'Мэдрэгчгүй',fence:'Мэдрэгчгүй',feed:'Бүртгэлгүй',camera:'Камергүй',gate:'Төхөөрөмжгүй',env:'Мэдрэгчгүй',drone:'Төхөөрөмжгүй',gps:'Хүзүүвчгүй'};
+  const MODSUM={}, MODRAW={}; // filled from the module stores below (MODRAW: the last /mod/<id> answer)
+  let CAMALARM=null; // the newest camera alarm of the last hour nobody acknowledged (camera events + /mod/camera "ack" logs)
+  { const _ev=evalModule; evalModule=function(id){ if(!isOn(id)) return _ev(id);
+      if((id==='water'||id==='fence')&&!(ST.has&&ST.has[id])) return {s:'none',m:NONE[id]};
+      if(id==='feed') { const d=MODSUM.feed&&MODSUM.feed.days; if(d==null) return {s:'none',m:MODSUM.feed?MODSUM.feed.m:NONE.feed};
+        ST.hayDays=d; const m=`Өвс ${d} хоног`; return d<TH.hAlarm?{s:'alarm',m}:d<TH.hWarn?{s:'warn',m}:{s:'ok',m}; }
+      if(id==='camera'&&!(camData&&camData.cameras.length)) return ST.wolf?_ev(id):{s:'none',m:NONE.camera};
+      if(id==='gate'||id==='env'||id==='drone') { const x=MODSUM[id]; return x?{s:x.s||'ok',m:x.m}:{s:'none',m:NONE[id]}; }
+      return _ev(id); }; }
+  { const _mf=metFor; metFor=function(m){ const r=_mf(m), none=m.status==='none';
+      switch(m.id){
+        case 'water': return [none?'—':r[0],r[1]];
+        case 'fence': return [none?'—':ST.fenceFault?'0 кВ':(ST.fenceKv!=null?ST.fenceKv.toFixed(1)+' кВ':'—'),r[1]];
+        case 'feed': return [none?'—':r[0],r[1]];
+        case 'camera': return [ST.wolf?(CAMALARM&&/чоно/i.test(CAMALARM.text)?'Чоно':'Дохио'):none?'—':((m.metric||'').split(' ')[0]||'—'),r[1]];
+        case 'registry': return [ST.herd!=null?ST.herd.toLocaleString('ru-RU'):'—',r[1]];
+        case 'gps': return [none?'—':r[0],r[1]];
+        case 'env': case 'drone': case 'gate': { const x=MODSUM[m.id]; return [x&&x.big!=null?x.big:'—',r[1]]; } }
+      return r; }; }
+  NUM_MAT.none=NUM_MAT.ok;
+  { const _nf=numFor; numFor=function(m){ const r=_nf(m), none=m.status==='none', N=t=>['',`${NONE[m.id]} · ${t}`];
+      switch(m.id){
+        case 'water': return none?N('Усны сав'):r;
+        case 'fence': return none?N('Хашаа'):[ST.fenceFault?'0':ST.fenceKv!=null?ST.fenceKv.toFixed(1):'',r[1]];
+        case 'feed': return none?N('Өвс'):r;
+        case 'camera': return ST.wolf?['',`${CAMALARM?CAMALARM.text:'Дохио'} · Камер`]:none?N('Камер'):[((m.metric||'').split(' ')[0]||''),'Камер'];
+        case 'registry': return ['',ST.herd!=null?`${ST.herd.toLocaleString('ru-RU')} толгой мал`:r[1]];
+        case 'env': { const x=MODSUM.env; return x&&x.big?[x.big,'Хашааны хэм']:N('Хашааны орчин'); }
+        case 'drone': { const x=MODSUM.drone; return x&&x.big&&x.big!=='—'?[x.big,'Дрон цэнэг']:N('Дрон'); }
+        case 'gate': { const x=MODSUM.gate; return ['',x?x.m:`${NONE.gate} · Хаалга`]; } }
+      return r; }; }
+  { const _hv=homeVitals; homeVitals=function(){ const out=_hv(), M=id=>MODULES.find(x=>x.id===id)||{};
+      return out.map(([lab,val])=>{
+        if(lab==='Ус') return [lab,ST.has&&ST.has.water?val:'—'];
+        if(lab==='Өвс') return [lab,MODSUM.feed&&MODSUM.feed.days!=null?`${MODSUM.feed.days} хоног`:'—'];
+        if(lab==='Хашаа') return [lab,ST.has&&ST.has.fence?val:'—'];
+        if(lab==='Камер') return [lab,camData&&camData.cameras.length?val:'—'];
+        if(lab==='Мал') return [lab,ST.herd!=null?val:'—'];
+        return [lab,val]; }); }; }
+  /* gate / env / drone / feed summaries from the farm's module store (what the module page saved and the gateway sent) */
+  const fresh=(s,ms)=>s&&Date.now()-s.ts<(ms||30*60000);
+  const SUMF={
+    env:d=>{ const t=Object.keys(d.sensors).filter(k=>/^env\.temp(:|$)/.test(k)&&!/:out$/.test(k)).map(k=>d.sensors[k]).filter(x=>fresh(x));
+      if(!t.length) return d.items.length?{m:'Мэдрэгч холбогдоогүй',s:'none'}:null; const v=Math.round(t.reduce((a,x)=>a+x.v,0)/t.length);
+      return {m:`${v<0?'−'+Math.abs(v):v}°C`,big:`${v<0?'−'+Math.abs(v):v}°`}; },
+    gate:d=>{ const g=d.items.filter(i=>i.kind==='gate'); if(!g.length) return null;
+      const open=g.filter(i=>{ const s=d.sensors['gate.open:'+i.id]; return fresh(s)&&s.v>=0.5; }).length, known=g.filter(i=>fresh(d.sensors['gate.open:'+i.id])).length;
+      if(!known) return {m:`${g.length} хаалга, мэдрэгчгүй`,big:String(g.length),s:'none'};
+      return {m:open?`${open} нээлттэй`:'Хаалттай',big:open?`${open} нээлттэй`:'Хаалттай'}; },
+    drone:d=>{ const dr=d.items.filter(i=>i.kind==='drone'); if(!dr.length) return null;
+      const b=dr.map(i=>d.sensors['drone.batt:'+i.id]).filter(x=>fresh(x,3600e3));
+      if(!b.length) return {m:'Холбогдоогүй',big:'—',s:'none'}; const v=Math.round(Math.max(...b.map(x=>x.v))); return {m:`Бэлэн, ${v}%`,big:`${v}%`}; },
+    feed:d=>d.summary||null,
+  };
+  const ymd=t=>{ const d=new Date(t); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; };
+  const dOf=s=>{ const [y,m,d]=String(s).split('-').map(Number); return new Date(y,(m||1)-1,d||1); };
+  function feedSum(d){ const feeds=d.items.filter(i=>i.kind==='feed'); if(!feeds.length) return null;
+    const hay=feeds.find(i=>/^өвс/i.test(String(i.data.name||'').trim())); if(!hay) return {m:'Өвс бүртгээгүй',days:null};
+    const x=hay.data, today=ymd(Date.now()), cut=String(x.cut||x.start||today), start=String(x.start||cut), daily=+x.daily||0;
+    const logs=d.logs.filter(l=>l.item===hay.id), fed={};
+    logs.forEach(l=>{ if(l.kind==='feeding'&&l.data&&l.data.d&&!(l.data.d in fed)) fed[l.data.d]=+l.data.a||0; }); // logs come newest first
+    const deliv=logs.filter(l=>l.kind==='delivery'&&l.data&&String(l.data.d)>=cut).reduce((a,l)=>a+(+l.data.a||0),0);
+    const use=day=>day in fed?fed[day]:daily; let used=0;
+    for(let t=dOf(start>cut?start:cut);ymd(t)<=today;t.setDate(t.getDate()+1)) used+=use(ymd(t));
+    const left=(+x.total||0)+deliv-(+x.used0||0)-used;
+    let rate=daily; if(!rate){ let s7=0; for(let k=0;k<7;k++){ const t=new Date(); t.setDate(t.getDate()-k); s7+=use(ymd(t)); } rate=s7/7; }
+    if(!(rate>0)) return {m:'Өдрийн хэрэглээ бүртгээгүй',days:null};
+    return {days:Math.max(0,Math.floor(left/rate)),left,unit:x.unit||''}; }
+  const loadSum=id=>{ if(!isOn(id)) return; api(`/farms/${farmId}/mod/${id}?hours=${id==='env'?24:2}&days=${id==='feed'?30:1}`).then(d=>{ MODRAW[id]=d;
+      if(id==='feed') d.summary=feedSum(d);
+      const r=SUMF[id](d); if(r) MODSUM[id]=r; else delete MODSUM[id]; refresh(); }).catch(()=>{}); };
+  const loadSums=()=>['env','gate','drone','feed'].forEach(loadSum);
+  ISS.forEach(x=>{ if(!x.legacy) return; const on=x.on; // a module without its own sensor/data never raises the old prototype alerts
+    if(x.mod==='feed') x.on=()=>!!(MODSUM.feed&&MODSUM.feed.days!=null)&&on();
+    if(x.mod==='water') x.on=()=>!!(ST.has&&ST.has.water)&&on();
+    if(x.mod==='fence') x.on=()=>!!(ST.has&&ST.has.fence)&&on(); });
+  loadSums(); setInterval(loadSums,120000);
+  addEventListener('message',e=>{ if(e.data&&e.data.hl==='mod-changed'&&SUMF[e.data.module]) loadSum(e.data.module); });
 
   /* module summary lines from the farm's data */
   let gpsData=null, camData=null, loadGps=()=>{}, loadCams=()=>{};
   { const setM=(id,t)=>{ const m=MODULES.find(x=>x.id===id); if(m){ m.baseMetric=t; } };
     setM('registry',`${ST.herd.toLocaleString('ru-RU')} толгой`);
     loadGps=()=>api(`/farms/${farmId}/gps`).then(c=>{ gpsData=c; if(c.length) setM('gps',`${c.length} хүзүүвч`); drawCollars(); refresh(); }).catch(()=>{});
-    loadCams=()=>api(`/farms/${farmId}/cameras`).then(r=>{ camData=r; const on=r.cameras.filter(c=>c.online).length; if(r.cameras.length) setM('camera',`${on}/${r.cameras.length} бичиж байна`); camCard(); refresh(); }).catch(()=>{});
+    loadCams=()=>Promise.all([api(`/farms/${farmId}/cameras`),isOn('camera')?api(`/farms/${farmId}/mod/camera?hours=1&days=2`).catch(()=>null):null]).then(([r,cm])=>{ camData=r;
+      const acks=((cm&&cm.logs)||[]).filter(l=>l.kind==='ack'), acked=e=>acks.some(l=>l.data&&(l.data.det===e.id||(l.item==='cam'+e.cameraId&&+l.data.ts===e.ts)));
+      CAMALARM=r.events.filter(e=>e.level==='alarm'&&Date.now()-e.ts<3600e3&&!acked(e)).pop()||null;
+      if(CAMALARM){ const c=r.cameras.find(k=>k.id===CAMALARM.cameraId); CAMALARM.cam=c?c.name:''; }
+      if(!!CAMALARM!==!!ST.wolf){ ST.wolf=!!CAMALARM; if(CAMALARM){ ST.since.camera=new Date(CAMALARM.ts); } } const on=r.cameras.filter(c=>c.online).length; if(r.cameras.length) setM('camera',`${on}/${r.cameras.length} бичиж байна`); camCard(); refresh(); }).catch(()=>{});
     loadGps(); loadCams(); setInterval(()=>{ loadGps(); loadCams(); },60000); }
 
   /* board cards: the farm's cameras and collars instead of the 3D samples */
   function camCard(){ const cams=(camData&&camData.cameras||[]).filter(c=>c.online).slice(0,3), card=lcamCard, v=document.getElementById('lcamV');
     let no=v.querySelector('.hl-no'); if(!no){ no=document.createElement('div'); no.className='hl-no'; v.appendChild(no); }
     no.hidden=!!cams.length; no.innerHTML='<b>Камер холбогдоогүй</b><span>Камерыг gateway-д холбоход энд гарна</span>';
+    { const res=document.getElementById('camRes'), rec=card.querySelector('.o-tr'); if(res) res.hidden=true; if(rec) rec.hidden=!cams.length; // no video stream: no resolution / recording claims
+      if(!cams.length){ LCAMS[0].n=(camData&&camData.cameras.length)?'Камер салсан':'Камер'; LCAMS[0].w=''; }
+      const tabs=card.querySelector('.cam-tabs'); if(tabs) tabs.hidden=cams.length<2; }
     card.querySelectorAll('[data-cam]').forEach((b,i)=>{ const c=cams[i]; b.hidden=cams.length?!c:i>0; if(c) b.textContent=c.name; if(c&&LCAMS[i]){ LCAMS[i].n=c.name; LCAMS[i].w=''; } });
     if(lcamIx>=Math.max(1,cams.length)) lcamSel(0); else lcamSel(lcamIx);
     const recent=(camData&&camData.events||[]).filter(e=>e.level!=='info'&&Date.now()-e.ts<3600e3).pop(), det=card.querySelector('.det');
@@ -2355,6 +2445,7 @@ if(HL_BOOT){ (function(){
   const ackT={...ST.ack}; let quiet=false;
   const syncAcks=()=>{ quiet=true; alerts.forEach(a=>{ if(a.ackedAt) ackT[a.module]=true; }); quiet=false; };
   ST.ack=new Proxy(ackT,{ set(t,k,v){ const was=t[k]; t[k]=v;
+    if(v===true&&!was&&!quiet&&k==='camera'&&CAMALARM){ const e=CAMALARM; api(`/farms/${farmId}/mod/camera/logs`,{method:'POST',body:{kind:'ack',item:'cam'+e.cameraId,data:{det:e.id,ts:e.ts,level:e.level,text:e.text}}}).then(()=>loadCams()).catch(fail); }
     if(v===true&&!was&&!quiet){ const a=alerts.find(x=>x.module===k&&!x.ackedAt); if(a) api(`/farms/${farmId}/alerts/${a.id}`,{method:'PATCH',body:{ack:true}}).catch(fail); }
     return true; } });
   syncAcks();
@@ -2399,8 +2490,284 @@ if(HL_BOOT){ (function(){
   /* settings: connect a gateway, invite a helper; the dialogs are React (src/islands/Dialogs.tsx) */
   document.addEventListener('click',e=>{ const a=e.target.closest('[data-act="pair"],[data-act="invite"]'); if(!a) return; e.stopImmediatePropagation();
     if(!owner){ showToast('Зөвхөн эзэн хийх боломжтой'); return; }
-    window.HL_UI[a.dataset.act==='pair'?'pair':'invite']({ farmId, onDone:showToast });
+    window.HL_UI[a.dataset.act==='pair'?'pair':'invite']({ farmId, onDone:m=>{ showToast(m); if(a.dataset.act==='invite') loadMembers(); else { DEVICES=null; loadDevices(); } } });
   },true);
+
+  /* ===== the farm's own data everywhere else: no sample names, places, figures or events ===== */
+  if(!owner) ROLE='viewer';
+  const M_=id=>MODULES.find(x=>x.id===id);
+  const fmtN=n=>Number(n||0).toLocaleString('ru-RU');
+  const whenTs=ts=>{ const d=new Date(ts), t=new Date(); if(d.toDateString()===t.toDateString()) return hhmm(d);
+    const y=new Date(t.getTime()-864e5); if(d.toDateString()===y.toDateString()) return 'Өчигдөр '+hhmm(d); return `${d.getMonth()+1}/${d.getDate()}`; };
+  const agoTx=()=>{ const m=offAgo(); return m<60?`${m} минутын`:m<48*60?`${Math.round(m/60)} цагийн`:`${Math.round(m/1440)} хоногийн`; };
+  const pct=()=>Math.round(ST.waterLevel*100), kvTx=()=>ST.fenceKv!=null?ST.fenceKv.toFixed(1):'—';
+  STATUS_TEXT.none='Мэдээгүй'; BADGE.none='МЭДЭЭГҮЙ'; STAT_SVG.none=STAT_SVG.off;
+  ['site','abCrumb'].forEach(id=>{ const el=document.getElementById(id); if(el) el.textContent=B.farm.name; });
+  { const t=document.querySelector('.ghd .ttl small'); if(t) t.textContent=B.farm.name; }
+  /* decoration that read as data: the weighing scale screen on the feed plot */
+  { const c=scaleTex.image, g=c.getContext('2d'); g.fillStyle='#16201A'; g.fillRect(0,0,c.width,c.height); g.fillStyle='#7EE08F'; g.font='bold 68px system-ui,sans-serif'; g.textAlign='center'; g.textBaseline='middle'; g.fillText('--.-',c.width/2,c.height/2+4); scaleTex.needsUpdate=true; }
+  /* the water tank's size and daily use are not known: thresholds speak in % only */
+  THDEF[0][5]=v=>`${v}%-иас доош ороход`; THDEF[1][5]=v=>`${v}%-иас доош ороход`;
+
+  /* ---- registry: species, sex / young split, registrations this month ---- */
+  const SP_COL={хонь:'#3F8F5A',ямаа:'#D9A23A',үхэр:'#A0623E',адуу:'#4F6FA8',тэмээ:'#B98E6C'};
+  const cap=s=>s?s[0].toUpperCase()+s.slice(1):s;
+  let REG={total:ST.herd||0,month:0,list:[]};
+  SPECIES.length=0; REG_SPLIT.length=0;
+  function regRing(){ const ring=regT.content.children.find(g=>g.isGroup&&g.children.length&&g.children.every(c=>c.geometry&&c.geometry.type==='ExtrudeGeometry'))||regT._hlRing; if(!ring) return; regT._hlRing=ring;
+    ring.children.slice().forEach(c=>{ ring.remove(c); c.geometry.dispose(); });
+    const tot=SPECIES.reduce((a,x)=>a+x[1],0); ring.visible=!!tot; if(!tot) return; const RO=0.86, RI=0.6; let a=-Math.PI/4;
+    SPECIES.forEach(([n,k])=>{ const da=k/tot*Math.PI*2, g=SPECIES.length>1?0.035:0, a0=a+g, a1=a+da-g; a+=da;
+      const sh=new THREE.Shape(); sh.absarc(0,0,RO,a0,a1,false); sh.absarc(0,0,RI,a1,a0,true);
+      const geo=new THREE.ExtrudeGeometry(sh,{depth:0.09,bevelEnabled:true,bevelThickness:0.02,bevelSize:0.015,bevelSegments:1,curveSegments:24});
+      const m=new THREE.Mesh(geo,mat(SP_COL[n.toLowerCase()]||'#8A8A80',{roughness:0.6})); m.rotation.x=-Math.PI/2; m.position.y=0.005; m.castShadow=true; m.receiveShadow=true; ring.add(m); }); }
+  const loadReg=()=>api(`/farms/${farmId}/registry`).then(list=>{ const live=list.filter(a=>!a.exitAt), y=new Date().getFullYear(), m0=new Date(); m0.setDate(1); m0.setHours(0,0,0,0);
+      const by={}; live.forEach(a=>{ const k=a.species; const e=by[k]||(by[k]=[0,0,0,0]); e[0]++; const young=a.birthYear!=null&&a.birthYear>=y; e[young?3:a.sex==='эм'?1:2]++; });
+      const order=['хонь','ямаа','үхэр','адуу','тэмээ'], keys=Object.keys(by).sort((a,b)=>(order.indexOf(a)+99*(order.indexOf(a)<0))-(order.indexOf(b)+99*(order.indexOf(b)<0)));
+      SPECIES.length=0; REG_SPLIT.length=0; keys.forEach(k=>{ SPECIES.push([cap(k),by[k][0],SP_COL[k]||'#8A8A80']); REG_SPLIT.push([by[k][1],by[k][2],by[k][3]]); });
+      if(regSel>=SPECIES.length) regSel=0;
+      REG={total:live.length,month:list.filter(a=>a.createdAt>=m0.getTime()).length,list};
+      HISTORY.length=0; [...list.map(a=>({ts:a.createdAt,t:`${a.tag}${a.name?' «'+a.name+'»':''} бүртгэсэн`,w:cap(a.species)})),
+        ...list.filter(a=>a.exitAt).map(a=>({ts:a.exitAt,t:`${a.tag} бүртгэлээс гарсан${a.exitReason?', '+a.exitReason:''}`,w:cap(a.species)}))]
+        .filter(e=>e.ts&&e.ts<=Date.now()).sort((a,b)=>b.ts-a.ts).slice(0,5).forEach(e=>HISTORY.push([whenTs(e.ts),esc(e.t),esc(e.w),'ok','registry']));
+      regRing(); refresh(); }).catch(()=>{});
+  loadReg(); addEventListener('message',e=>{ if(e.data&&e.data.hl==='registry-changed') loadReg(); });
+  regRing();
+
+  /* ---- gates, cameras: the farm's own lists ---- */
+  GATES.length=0; CAMS.length=0;
+  const syncLists=()=>{ const g=MODRAW.gate, gs=g?g.items.filter(i=>i.kind==='gate'):[];
+    GATES.length=0; gs.forEach(i=>{ const s=g.sensors['gate.open:'+i.id], nm=String(i.data.name||i.id); GATES.push({n:nm.length>8?nm.slice(0,7)+'…':nm,full:nm,open:!!(fresh(s)&&s.v>=0.5),known:fresh(s)}); });
+    ST.gateOpenReal=GATES.some(x=>x.open);
+    const cams=camData?camData.cameras:[]; CAMS.length=0; cams.forEach(c=>CAMS.push(c.name)); if(camSel>=CAMS.length) camSel=0; };
+  { const _r=refresh; refresh=function(){ syncLists(); _r(); }; }
+
+  /* ---- what each card, tag and line says ---- */
+  const NONE_LINE={water:'Түвшний мэдрэгч холбогдоогүй',fence:'Хүчдэлийн мэдрэгч холбогдоогүй',feed:'Өвсний нөөц бүртгээгүй',camera:'Камер холбогдоогүй',
+    gate:'Хаалга бүртгээгүй',env:'Мэдрэгч холбогдоогүй',drone:'Дрон холбогдоогүй',gps:'Хүзүүвч холбогдоогүй',registry:'Мал бүртгээгүй'};
+  const gpsList=()=>(gpsData||[]).filter(c=>c.fixes.length);
+  { const _ev=evalModule; evalModule=function(id){ const r=_ev(id); if(r.s==='off') return r;
+      if(id==='gps'&&!gpsList().length) return {s:'none',m:NONE.gps};
+      if(id==='camera'&&r.s==='alarm'&&CAMALARM) return Object.assign({},r,{m:CAMALARM.text});
+      if(id==='drone'&&r.s!=='none'&&!MODSUM.drone) return {s:'none',m:NONE.drone};
+      return r; }; }
+  Object.assign(LINE,{
+    water:m=>m.status==='alarm'?`Түвшин ${pct()}%, яаралтай дүүргэ`:m.status==='warn'?`Түвшин ${pct()}%, дүүргэх цаг болсон`:`Түвшин ${pct()}%`,
+    fence:m=>m.status==='alarm'?`Хүчдэл ${kvTx()} кВ, хашааг шалга`:`Хүчдэл ${kvTx()} кВ`,
+    gate:()=>{ if(!GATES.length) return NONE_LINE.gate; const op=GATES.filter(g=>g.open); if(!GATES.some(g=>g.known)) return `${GATES.length} хаалга, мэдрэгчгүй`;
+      return op.length===0?'Бүх хаалга хаалттай':op.length<=2?op.map(g=>g.full).join(', ')+' нээлттэй':`${op.length} хаалга нээлттэй`; },
+    camera:m=>{ const c=camData?camData.cameras:[]; if(m.status==='alarm'&&CAMALARM) return `${CAMALARM.cam?CAMALARM.cam+': ':''}${CAMALARM.text}`;
+      return `${c.filter(x=>x.online).length}/${c.length} камер онлайн`; },
+    gps:()=>{ const l=gpsList(), f=l.filter(c=>Date.now()-c.fixes[c.fixes.length-1][0]<3600e3).length; return `${l.length} хүзүүвч, ${f} нь сүүлийн 1 цагт`; },
+    registry:()=>`Нийт ${fmtN(ST.herd!=null?ST.herd:REG.total)} толгой${REG.month?`, +${REG.month} энэ сард`:''}`,
+    env:()=>{ const x=MODSUM.env, o=outT(); return x&&x.big?`Хашаанд ${x.big}${o!=null?`, гадна ${fmtT(o)}°`:''}`:NONE_LINE.env; },
+    feed:m=>{ const x=MODSUM.feed; if(!x||x.days==null) return NONE_LINE.feed; return `${feedDate(x.days)} хүртэл хүрнэ${m.status==='alarm'?', яаралтай нэм':m.status==='warn'?', нөөц нэмэх цаг':''}`; },
+    drone:m=>m.status==='off'?'Идэвхжүүлээгүй':MODSUM.drone?MODSUM.drone.m:NONE_LINE.drone});
+  Object.keys(SUM).forEach(k=>{ SUM[k]=m=>LINE[k](m); }); Object.keys(PANEL_SUB).forEach(k=>{ PANEL_SUB[k]=M_(k)?M_(k).name:''; });
+  const outT=()=>{ const s=MODRAW.env&&MODRAW.env.sensors['env.temp:out']; return fresh(s)?Math.round(s.v):null; };
+
+  /* grid cards: modules without data say so instead of drawing sample figures */
+  const emptyArt=(id,t,s)=>`<div style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;padding:18px 18px 54px;text-align:center;color:var(--ci,var(--g-ink))"><i aria-hidden="true" style="width:46px;height:46px;flex:none;opacity:.45;background:currentColor;-webkit-mask:url('data:image/svg+xml;utf8,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="black" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">${RAIL_ICON[id]||''}</svg>`)}') center/contain no-repeat;mask:url('data:image/svg+xml;utf8,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="black" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">${RAIL_ICON[id]||''}</svg>`)}') center/contain no-repeat"></i><b style="font:700 17px 'Golos Text',sans-serif">${t}</b><small style="font-size:13px;opacity:.72;max-width:30ch">${s}</small></div>`;
+  const EMPTY={water:['Мэдрэгчгүй','Усны түвшний мэдрэгчийг gateway-д холбоход энд гарна'],fence:['Мэдрэгчгүй','Хашааны хүчдэлийн мэдрэгчийг холбоход энд гарна'],
+    feed:['Нөөц бүртгээгүй','Тэжээлийн хуудаснаас «Өвс» нөөцөө бүртгэнэ үү'],camera:['Камергүй','Камерыг gateway-д холбоход энд гарна'],
+    gate:['Хаалга бүртгээгүй','Хаалганы хуудаснаас хаалгаа нэмнэ үү'],env:['Мэдрэгчгүй','Хашааны хэм, чийгийн мэдрэгч холбоход энд гарна'],
+    drone:['Дрон холбогдоогүй','Дроныг gateway-д холбоход цэнэг, төлөв энд гарна'],gps:['Хүзүүвчгүй','GPS хүзүүвч байршлаа илгээхэд энд гарна'],registry:['Мал бүртгээгүй','Малын бүртгэлээс малаа нэмнэ үү']};
+  const E=id=>emptyArt(id,EMPTY[id][0],EMPTY[id][1]);
+  { const _w=ART.water; ART.water=m=>m.status==='none'?E('water'):_w(m).replace(/<small class="wt"[^>]*>[^<]*<\/small>/,''); }
+  { const _f=ART.fence; ART.fence=m=>{ if(m.status==='none') return E('fence'); const kv=ST.fenceFault?(ST.fenceKv!=null?ST.fenceKv.toFixed(1):'0.0'):kvTx();
+      return _f(m).replace(/(<text class="kv[^"]*"[^>]*>)[^<]*/,`$1${kv}`).replace(/data-tip2="[^"]*"/g,`data-tip2="Хүчдэл ${kv} кВ"`); }; }
+  { const _g=ART.gate; ART.gate=m=>{ if(!GATES.length) return E('gate'); const N=GATES.length, op=GATES.filter(g=>g.open).length;
+      return _g(m).replace(/<div class="fl" data-tip2="Хашаан дотор">.*?<\/div><div class="fl" data-tip2="Хашаанаас гадна">.*?<\/div>/,`<div class="fl"><b>${N-op}</b><span class="lb">хаалттай</span></div>`).replace(/data-tip2="([^"]*)"/g,(x,t)=>`data-tip2="${esc(t)}"`); }; }
+  ART.camera=m=>{ const cams=camData?camData.cameras:[]; if(!cams.length) return E('camera'); const al=CAMALARM;
+    if(al){ const k=cams.findIndex(c=>c.id===al.cameraId); if(k>=0&&camSel!==k&&camT>=camHold) camSel=k; } if(camSel>=cams.length) camSel=0;
+    const wolfOn=i=>!!al&&al.cameraId===cams[i].id&&/чоно/i.test(al.text), c=cams[camSel], sv=i=>camSvg(i,wolfOn(i)).replace('ЧОНО 94%',al?`ЧОНО${al.confidence?' '+al.confidence+'%':''}`:'ЧОНО');
+    const list=cams.map((k,i)=>i===camSel?'':`<li data-cam="${i}" class="${al&&al.cameraId===k.id?'wolf':''}"><span class="th">${sv(i)}</span><span class="tx"><b>${esc(k.name)}</b><small>${al&&al.cameraId===k.id?esc(al.text):k.online?'Онлайн':'Салсан'}</small></span></li>`).join('');
+    camShown=camSel;
+    return `<div class="c-cam"><div class="cmain"><span id="camMain">${sv(camSel)}</span><span class="scan2"></span><time id="camClock">${hhmm(new Date())}</time><span class="nm">${esc(c.name)} · ${c.online?'онлайн':'салсан'}</span></div><ul>${list}</ul></div>`; };
+  { const _rg=ART.registry; ART.registry=m=>{ if(!SPECIES.length) return E('registry'); if(!(regSel<SPECIES.length)) regSel=0;
+      return _rg(m).replace(/data-tip2="Эм: /g,'data-tip2="Эм (том мал): ').replace(/data-tip2="Эр: /g,'data-tip2="Эр (том мал): ').replace(/data-tip2="Төл: /g,`data-tip2="Төл (${new Date().getFullYear()} онд төрсөн): `); }; }
+  ART.feed=m=>{ const x=MODSUM.feed; if(!x||x.days==null) return emptyArt('feed',x?x.m:EMPTY.feed[0],EMPTY.feed[1]); const d=x.days, tot=Math.max(d,1);
+    ST.hayDays=d; ST.hayTotalDays=d; // no "used" history on the card: the bars are the days that are left
+    return `<div class="c-f4"><div class="hd"><b>${d}<small>хоногийн өвс</small></b><span class="fhint">${feedDate(d)} хүртэл</span></div>
+      <div class="fbars" style="--used:0;--tot:${tot}">${Array.from({length:Math.min(tot,60)},(_,k)=>`<i class="r" data-fb="${k}"></i>`).join('')}<em class="today" style="left:0%">Өнөөдөр</em></div>
+      <div class="flg"><span data-fg="r"><i></i>Үлдсэн <b>${fmtN(Math.round(x.left))} ${esc(x.unit)}</b></span></div></div>`; };
+  { const _d=ART.drone; ART.drone=m=>m.status==='off'?_d(m):!MODSUM.drone||MODSUM.drone.s==='none'?E('drone'):_d(m); }
+  ART.env=m=>{ const d=MODRAW.env; if(m.status==='none'||!d) return E('env');
+    const keys=p=>Object.keys(d.sensors).filter(k=>k.startsWith(p+':')&&!/:out$/.test(k));
+    const ser=p=>{ const mp=new Map(); keys(p).forEach(k=>d.sensors[k].h.forEach(([b,v])=>{ const e=mp.get(b)||[0,0]; e[0]+=v; e[1]++; mp.set(b,e); })); return [...mp].sort((a,b)=>a[0]-b[0]).map(([b,[s,n]])=>[b,s/n]); };
+    const out=d.sensors['env.temp:out'], MET={t:['Хэм','°',ser('env.temp')],h:['Чийг','%',ser('env.hum')],o:['O₂','%',ser('env.o2')]};
+    const av=Object.keys(MET).filter(k=>MET[k][2].length); if(!av.length) return E('env'); const k=av.includes(envMet)?envMet:av[0], [,u,s]=MET[k];
+    const now=Date.now(), t0=now-24*3600e3, all=s.map(p=>p[1]).concat(k==='t'&&out?out.h.map(p=>p[1]):[]), lo=Math.min(...all)-1, hi=Math.max(...all)+1;
+    const path=pts=>pts.filter(p=>p[0]>=t0).map((p,i)=>`${i?'L':'M'}${((p[0]-t0)/(now-t0)*100).toFixed(2)} ${(8+(1-(p[1]-lo)/(hi-lo))*84).toFixed(2)}`).join('');
+    const cur=s[s.length-1][1], r1=v=>k==='o'?v.toFixed(1):String(Math.round(v));
+    return `<div class="c-env c-e3"><div class="etop"><div class="now">${fmtT(r1(cur))}${u}<small>${k==='t'&&fresh(out)?`гадна ${fmtT(Math.round(out.v))}°`:'хашаанд'}</small></div>
+      <div class="ix-tabs" role="group" aria-label="Хэмжигдэхүүн">${av.map(x=>`<button data-ix data-met="${x}" aria-pressed="${x===k}">${MET[x][0]}</button>`).join('')}</div></div>
+      <div class="ch"><svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path class="l1 hist" d="${path(s)}"/>${k==='t'&&out?`<path class="l2 hist" d="${path(out.h)}"/>`:''}</svg>
+      <div class="ax"><span>−24ц</span><span>−12ц</span><span>Одоо</span></div></div></div>`; };
+  /* gps card: the collars' last positions over satellite tiles of their own area */
+  ART.gps=m=>{ const l=gpsList(); if(!l.length) return E('gps');
+    const pts=l.map(c=>{ const f=c.fixes[c.fixes.length-1]; return {c,lat:f[1],lng:f[2]}; }), lat0=pts.reduce((a,p)=>a+p.lat,0)/pts.length, lng0=pts.reduce((a,p)=>a+p.lng,0)/pts.length;
+    const MLA=111320, MLN=111320*Math.cos(lat0*Math.PI/180), X=p=>(p.lng-lng0)*MLN, Y=p=>(lat0-p.lat)*MLA;
+    const xs=pts.map(X), ys=pts.map(Y); let x0=Math.min(...xs), x1=Math.max(...xs), y0=Math.min(...ys), y1=Math.max(...ys);
+    let w=Math.max(x1-x0,300), h=Math.max(y1-y0,200); const pad=Math.max(w,h)*0.18; w+=2*pad; h+=2*pad; if(w/h<1.5) w=h*1.5; else h=w/1.5;
+    const cx=(x0+x1)/2, cy=(y0+y1)/2; x0=cx-w/2; y0=cy-h/2;
+    let z=17; while(z>3&&w/(40075016*Math.cos(lat0*Math.PI/180)/2**z)>5) z--; const n=2**z;
+    const tx=lng=>(lng+180)/360*n, ty=lat=>{ const r=lat*Math.PI/180; return (1-Math.log(Math.tan(r)+1/Math.cos(r))/Math.PI)/2*n; };
+    const lngOf=x=>x/n*360-180, latOf=y=>Math.atan(Math.sinh(Math.PI*(1-2*y/n)))*180/Math.PI;
+    let img=''; for(let ix=Math.floor(tx(lng0+x0/MLN));ix<=Math.floor(tx(lng0+(x0+w)/MLN));ix++) for(let iy=Math.floor(ty(lat0-y0/MLA));iy<=Math.floor(ty(lat0-(y0+h)/MLA));iy++){
+      const mx=(lngOf(ix)-lng0)*MLN, my=(lat0-latOf(iy))*MLA, mw=(lngOf(ix+1)-lngOf(ix))*MLN, mh=(latOf(iy)-latOf(iy+1))*MLA;
+      img+=`<image href="https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/${z}/${iy}/${ix}" x="${mx.toFixed(1)}" y="${my.toFixed(1)}" width="${(mw+1).toFixed(1)}" height="${(mh+1).toFixed(1)}" preserveAspectRatio="none"/>`; }
+    const r=w/90, per={}; pts.forEach(p=>{ const k=HERD_N[p.c.herd]||p.c.herd; per[k]=(per[k]||0)+1; });
+    return `<div class="c-gps"><svg viewBox="${x0.toFixed(0)} ${y0.toFixed(0)} ${w.toFixed(0)} ${h.toFixed(0)}" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><rect x="${x0-w}" y="${y0-h}" width="${w*3}" height="${h*3}" fill="#7D8460"/>${img}
+      <g class="hd">${pts.map(p=>`<circle cx="${X(p).toFixed(1)}" cy="${Y(p).toFixed(1)}" r="${r.toFixed(1)}" fill="${HERD_COL[p.c.herd]||'#fff'}" style="stroke-width:${(r/3).toFixed(1)}" data-tip2="${esc(p.c.animalTag||p.c.serial)} · ${hhmm(new Date(p.c.fixes[p.c.fixes.length-1][0]))}"/>`).join('')}</g></svg>
+      <div style="position:absolute;left:10px;top:10px;display:flex;gap:6px;flex-wrap:wrap;z-index:3">${Object.entries(per).map(([k,v])=>`<span style="font:600 11.5px 'Golos Text',sans-serif;color:#fff;background:rgba(8,14,24,.55);border-radius:999px;padding:3px 8px">${esc(k)} ${v}</span>`).join('')}</div></div>`; };
+  /* the grid header: the farm's own figures, no weather source */
+  renderKPIs=function(){ const n={ok:0,warn:0,alarm:0}; MODULES.forEach(m=>{ if(n[m.status]!==undefined) n[m.status]++; }); const act=MODULES.filter(m=>m.status!=='off').length, prob=n.warn+n.alarm;
+    const firstBad=MODULES.find(m=>m.status==='alarm')||MODULES.find(m=>m.status==='warn'), env=MODSUM.env&&MODSUM.env.big, o=outT();
+    document.getElementById('kpis').innerHTML=(o!=null?`<div class="kpi"><small>Гадна хэм</small><b class="cold">${fmtT(o)}°C</b></div>`:'')+(env?`<div class="kpi"><small>Хашаанд</small><b>${env}C</b></div>`:'')+
+      `<div class="kpi"><small>Мал</small><b>${fmtN(ST.herd)}</b></div><div class="kpi"><small>Модуль хэвийн</small><b class="${prob?'':'good'}">${n.ok} / ${act}</b></div>
+      <button class="kpi btn" ${firstBad?`data-go="${firstBad.id}"`:''}><small>Асуудал</small><b class="${n.alarm?'bad':n.warn?'amb':'good'}">${prob?prob+(n.alarm?' аюул':' анхааруулга'):'Байхгүй'}</b></button>
+      <div class="kpi"><small>Gateway</small><b class="${ST.offline?'amb':'good'}">${ST.offline?(ST.neverSeen?'Холбогдоогүй':'Тасарсан'):'Холбогдсон'}</b></div>`; };
+  { const _rp=renderPanels; renderPanels=function(){ _rp(); MODULES.forEach(m=>{ if(m.status!=='none') return; const el=document.getElementById('ln-'+m.id); if(el) el.textContent=NONE_LINE[m.id]||''; }); }; }
+
+  /* ---- alerts: what the farm's sensors and cameras actually said ---- */
+  const srvAlert=mod=>alerts.find(a=>a.module===mod);
+  legacySub=function(x){ const s=srvAlert(x.mod);
+    if(x.mod==='water') return s?s.detail:`Усны сав ${pct()}%`;
+    if(x.mod==='fence') return s?s.detail:`Хүчдэл ${kvTx()} кВ`;
+    if(x.mod==='camera') return CAMALARM?`${CAMALARM.cam?CAMALARM.cam+', ':''}${hhmm(new Date(CAMALARM.ts))}${CAMALARM.confidence?`, ${CAMALARM.confidence}% магадлалтай`:''}`:'';
+    if(x.mod==='feed') return `${ST.hayDays} хоногийн өвс үлдлээ`; return ''; };
+  alertFor=function(m){ if(m.status!=='alarm'&&m.status!=='warn') return null; let t=null;
+    if(m.id==='water') t=[m.status==='alarm'?'Усны сав хоосорч байна':'Ус багасч байна',legacySub({mod:'water'})];
+    if(m.id==='fence') t=['Хашааны хүчдэл буурсан',legacySub({mod:'fence'})];
+    if(m.id==='camera') t=[CAMALARM?CAMALARM.text:'Камерын дохио',legacySub({mod:'camera'})];
+    if(m.id==='feed') t=[m.status==='alarm'?'Өвс дуусах дөхлөө':'Өвсний нөөц багасаж байна',legacySub({mod:'feed'})];
+    if(!t) return null; const s=srvAlert(m.id); return {title:t[0],sub:t[1],time:hhmm(s?new Date(s.startedAt):ST.since[m.id]||new Date())}; };
+  { const _aa=activeAlerts; activeAlerts=function(){ return _aa().map(x=>{ if(x.iss&&x.iss.legacy){ const s=srvAlert(x.m.id);
+      if(x.m.id==='camera'&&CAMALARM) x.a.title=CAMALARM.text; if(s) x.a.time=hhmm(new Date(s.startedAt)); else if(x.m.id==='camera'&&CAMALARM) x.a.time=hhmm(new Date(CAMALARM.ts)); } return x; }); }; }
+  whenTx=function(m){ if(m.id==='feed') return `${ST.hayDays} хоногийн дотор`; return m.status==='alarm'?'Одоо':'Өнөөдөр'; };
+  VIZ_CAP.camera='Камер'; VIZ_CAP.fence='Хашаа';
+  ISSUE_ACT.fence=['Хашааг харах',()=>goModule('fence')]; ISSUE_ACT.camera=['Камер харах',()=>goModule('camera')]; ISSUE_ACT.feed=['Нөөц харах',()=>goModule('feed')];
+  NEXT.water=[{l:'Насосыг алсаас асаах',ctl:true,c:()=>({title:'Насос асаах уу?',lead:'Gateway-д насос асаах команд илгээнэ.',rows:[['Үйлдэл','Насос асаах команд gateway руу очно'],['Үр дүн','Gateway гүйцэтгэсэн эсэхийг мэдэгдэнэ']],ok:'Насос асаах',run:()=>cmd('pump_on')})},
+    {l:'Усны савны хуудас нээх',run:()=>goModule('water')}];
+  NEXT.fence=[{l:'Цахилгаан хашааны хуудас нээх',run:()=>goModule('fence')}];
+  NEXT.camera=[{l:'Камерын хуудас нээх',run:()=>goModule('camera')}];
+  ['water','fence','camera','feed'].forEach(k=>Object.defineProperty(AI_HINT,k,{configurable:true,get:()=>({
+    water:`Ус ${pct()}%. ${M_('water').status==='alarm'?'Яаралтай дүүргэх хэрэгтэй':'Дүүргэхээр төлөвлөөрэй'}, насосыг алсаас асааж болно.`,
+    fence:`Хүчдэл ${kvTx()} кВ. Хашааны утас, энергизаторыг шалгуулна уу.`,
+    camera:CAMALARM?`${CAMALARM.cam?CAMALARM.cam+': ':''}${CAMALARM.text}, ${hhmm(new Date(CAMALARM.ts))}. Камерын хуудсаас шалгана уу.`:'Камерын хуудсаас шалгана уу.',
+    feed:`${ST.hayDays} хоногийн өвс үлдлээ. Нөөцөө нэмэх хэрэгтэй.`})[k]}));
+  resolve=function(id){ ST.ack[id]=true; refresh(); showToast('Тэмдэглэлээ. Мэдрэгч хэвийн болоход дохио өөрөө хаагдана'); };
+
+  /* ---- detail panels ---- */
+  const calmFacts=()=>{ const p=[]; if(ST.has&&ST.has.water) p.push(`ус ${pct()}%`); if(MODSUM.feed&&MODSUM.feed.days!=null) p.push(`өвс ${MODSUM.feed.days} хоног`);
+    if(ST.has&&ST.has.fence) p.push(`хашаа ${kvTx()} кВ`); p.push(`${fmtN(ST.herd)} толгой мал бүртгэлтэй`); const s=p.join(', '); return s[0].toUpperCase()+s.slice(1)+'.'; };
+  const P=(id,lead,r)=>({lead,body:rows(r),action:`${M_(id).name} нээх`});
+  Object.assign(DETAIL,{
+    water:()=>M_('water').status==='none'?P('water','Усны түвшний мэдрэгч холбогдоогүй байна.',[['Төлөв','Мэдрэгчгүй']]):P('water',`Усны сав ${pct()}%.`,[['Түвшин',pct()+'%',M_('water').status==='ok'?'':M_('water').status],['Анхааруулах',`${TH.wWarn}%-иас доош`],['Аюул',`${TH.wAlarm}%-иас доош`]]),
+    fence:()=>M_('fence').status==='none'?P('fence','Хүчдэлийн мэдрэгч холбогдоогүй байна.',[['Төлөв','Мэдрэгчгүй']]):P('fence',ST.fenceFault?'Хүчдэл доод хэмжээнээс бага байна.':'Хүчдэл хэвийн.',[['Хүчдэл',kvTx()+' кВ',ST.fenceFault?'alarm':''],['Доод хүчдэл',`${TH.fMin} кВ`]]),
+    gate:()=>P('gate',GATES.length?LINE.gate():'Хаалга бүртгээгүй байна.',GATES.map(g=>[esc(g.full),g.known?(g.open?'Нээлттэй':'Хаалттай'):'Мэдрэгчгүй'])),
+    camera:()=>{ const c=camData?camData.cameras:[]; return P('camera',c.length?LINE.camera(M_('camera')):'Камер холбогдоогүй байна.',c.map(k=>[esc(k.name),k.online?'Онлайн':'Салсан'])); },
+    registry:()=>P('registry',`Нийт ${fmtN(ST.herd)} толгой мал бүртгэлтэй.`,SPECIES.map(([n,v])=>[n,fmtN(v)]).concat([['Энэ сард бүртгэсэн',String(REG.month)]])),
+    env:()=>P('env',MODSUM.env?LINE.env():'Хашааны орчны мэдрэгч холбогдоогүй байна.',MODSUM.env&&MODSUM.env.big?[['Хашаан дотор',MODSUM.env.big+'C']].concat(outT()!=null?[['Гадна',fmtT(outT())+'°C']]:[]):[['Төлөв','Мэдрэгчгүй']]),
+    gps:()=>P('gps',gpsList().length?LINE.gps():'GPS хүзүүвч холбогдоогүй байна.',gpsList().length?[['Хүзүүвч',String(gpsList().length)],['Батарей 20%-иас бага',String(gpsList().filter(c=>c.battery<20).length)]]:[['Төлөв','Хүзүүвчгүй']]),
+    feed:()=>P('feed',MODSUM.feed&&MODSUM.feed.days!=null?`Өвсний нөөц ${feedDate(MODSUM.feed.days)} хүртэл хүрнэ.`:'Өвсний нөөц бүртгээгүй байна.',MODSUM.feed&&MODSUM.feed.days!=null?[['Үлдсэн',`${fmtN(Math.round(MODSUM.feed.left))} ${esc(MODSUM.feed.unit)}`],['Хүрэх хугацаа',`${MODSUM.feed.days} хоног`]]:[['Төлөв','Бүртгэлгүй']]),
+    drone:()=>P('drone',MODSUM.drone?MODSUM.drone.m:'Дрон холбогдоогүй байна.',[['Төлөв',MODSUM.drone?MODSUM.drone.m:'Холбогдоогүй']]),
+    weather:()=>{ const d=MODRAW.env, S=k=>d&&fresh(d.sensors[k])?d.sensors[k].v:null, o=S('env.temp:out'), w=S('env.wind:out'), h=S('env.hum:out');
+      return o==null?{lead:'Цаг агаарын мэдээ холбогдоогүй байна. Гадна мэдрэгч холбох эсвэл Хашааны орчин модульд фермийн байршлаа оруулбал урьдчилсан мэдээ модулийн хуудсанд гарна.',body:'',action:'Хашааны орчин нээх',title:'Цаг агаар',status:'none'}
+        :{lead:'Фермийн гадна мэдрэгчийн хэмжилт.',body:rows([['Гадна',fmtT(Math.round(o))+'°C']].concat(w!=null?[['Салхи',w.toFixed(0)+' м/с']]:[]).concat(h!=null?[['Чийгшил',Math.round(h)+'%']]:[])),action:'Хашааны орчин нээх',title:'Цаг агаар',status:'ok'}; }});
+  pAction.addEventListener('click',e=>{ if(pAction.dataset.id==='weather'){ e.stopImmediatePropagation(); deselect(); openOr('env',null); } },true);
+  { const _ai=DETAIL.ai; DETAIL.ai=()=>{ const r=_ai(); r.body=r.body.replace(/<div class="note"><b>Өнөөдөр<\/b>[^<]*<\/div>/,`<div class="note"><b>Өнөөдөр</b>Анхаарах зүйл алга. ${esc(calmFacts())}</div>`)
+      .replace('Энэ сард хэдэн мал жин нэмсэн бэ?','Энэ сард хэдэн мал бүртгэсэн бэ?'); return r; }; }
+  /* the assistant answers only from the farm's own data */
+  pBody.addEventListener('keydown',e=>{ const inp=e.target.closest&&e.target.closest('.ask input'); if(!inp||e.key!=='Enter') return; const q=inp.value.trim().toLowerCase(); if(!q) return;
+    const fd=MODSUM.feed; let a;
+    if(/өвс|тэжээл/.test(q)) a=fd&&fd.days!=null?`Өвс ${fd.days} хоног, ${feedDate(fd.days)} хүртэл хүрнэ.`:'Өвсний нөөц бүртгээгүй тул тооцох боломжгүй. Тэжээлийн хуудаснаас бүртгэнэ үү.';
+    else if(/бүртг|толгой|хэдэн мал/.test(q)) a=`Нийт ${fmtN(ST.herd)} толгой мал бүртгэлтэй, энэ сард ${REG.month} шинээр бүртгэсэн.${SPECIES.length?' '+SPECIES.map(([n,v])=>`${n} ${v}`).join(', ')+'.':''}`;
+    else if(/ус/.test(q)) a=ST.has&&ST.has.water?`Усны сав ${pct()}%.`:'Усны түвшний мэдрэгч холбогдоогүй байна.';
+    else if(/хашаа|хүчдэл/.test(q)) a=ST.has&&ST.has.fence?`Хашааны хүчдэл ${kvTx()} кВ.`:'Хашааны мэдрэгч холбогдоогүй байна.';
+    else a='Энэ асуултад одоогоор хариулж чадахгүй. Ус, өвс, хашаа, бүртгэлийн талаар асууна уу.';
+    inp.closest('.ask').insertAdjacentHTML('beforebegin',`<div class="note"><b>${esc(inp.value.trim())}</b>${esc(a)}</div>`); inp.value=''; });
+  aiText=function(){ const n=activeAlerts().length;
+    document.getElementById('aiSt').textContent=n?`${n} зөвлөгөө`:'Хэвийн';
+    document.getElementById('aiNote').textContent=n?'Асуудлуудыг хооронд нь холбож юу хийхийг зөвлөнө.':ST.neverSeen?'Төхөөрөмж холбогдоогүй тул мэдрэгчийн өгөгдөл алга. Gateway-г холбосны дараа зөвлөгөө өгнө.':`Анхаарах зүйл алга. ${calmFacts()}`; };
+
+  /* ---- connection notices and the calm home card ---- */
+  renderNext=function(){ const el=document.getElementById('nextCard');
+    if(ST.offline){ el.hidden=false; el.className='nextcard off'; el.innerHTML=ST.neverSeen?`<small>Дараагийн алхам</small><b>Төхөөрөмж холбох</b><span>Хот айлын gateway-г Тохиргоо → Төхөөрөмж хэсгээс холбоно уу. Холбосны дараа мэдрэгчийн утга энд гарна.</span>`:`<small>Дараагийн алхам</small><b>Холболтыг шалгах</b><span>Gateway-ийн тэжээл, интернет холболтыг шалгана уу. Өгөгдөл ${agoTx()} өмнөх.</span>`; return; }
+    el.hidden=true; };
+  renderNet=function(){ const nb=document.getElementById('netbar'); document.body.classList.toggle('offline',!!ST.offline); nb.hidden=!ST.offline;
+    if(ST.offline&&ST.neverSeen) nb.innerHTML='<b>Төхөөрөмж холбогдоогүй.</b> Ус, хашаа, өвсний мэдрэгчийн утга gateway холбосны дараа гарна. Gateway-г Тохиргоо → Төхөөрөмж хэсгээс холбоно уу.';
+    else if(ST.offline) nb.innerHTML=`<b>Gateway холболт тасарсан.</b> Сүүлд ${whenTs(ST.offSince)}-д шинэчлэгдсэн, ${agoTx()} өмнөх өгөгдөл харагдаж байна.`; };
+  { const _rh=renderHome; renderHome=function(list){ _rh(list); if(list.length) return; const h=hwrap.querySelector('.hcalm'); if(!h) return;
+      if(ST.offline){ if(!ST.neverSeen){ const sub=h.querySelector('.sub'); if(sub) sub.textContent=`Gateway-ийн тэжээл, интернет холболтыг шалгана уу. Өгөгдөл ${agoTx()} өмнөх.`; } return; }
+      h.querySelector('h3').textContent='Анхаарах асуудал алга'; h.querySelector('.sub').textContent=`${calmFacts()} ${hhmm(new Date())}-д шалгасан`; }; }
+  { const _r=refresh; refresh=function(){ _r(); if(ST.offline&&!ST.neverSeen) countsEl.innerHTML=`<span class="count">Холболтгүй, ${agoTx()} өмнөх төлөв</span>`;
+      const o=outT(), wt=document.getElementById('wxTemp'); if(wt){ wt.hidden=o==null; if(o!=null) wt.textContent=fmtT(o)+'°'; } }; }
+
+  /* ---- store: prices stay, but nothing is billed yet ---- */
+  activateModule=function(id){ const m=M_(id); if(!m||isOn(id)) return;
+    if(ROLE!=='owner'){ showToast('Модулийг зөвхөн эзэн идэвхжүүлнэ'); return; }
+    const p=MOD_PLAN[id]||['—','—'];
+    confirmBox({title:`${m.name} модулийг идэвхжүүлэх үү?`,lead:'Идэвхжүүлсний дараа модулийн хуудас нээгдэж, Самбарт нэмэгдэнэ.',
+      rows:[['Сарын төлбөр',`${p[0]} (жишээ үнэ). Төлбөр хараахан холбогдоогүй, одоогоор нэхэмжлэл үүсэхгүй`],['Шаардлагатай',`${p[1]}, тусдаа худалдаж авна`]],ok:'Идэвхжүүлэх',
+      run:()=>{ if(!settingsEl.hidden) closeSettings(); if(!profileEl.hidden) closeProfile(); moduleOn(id); showToast(`${m.name} модуль идэвхжлээ`); setTimeout(()=>goModule(id,modEl(id)),REDUCED?0:750); }}); };
+
+  /* ---- settings: real members, devices, plan; features that do not exist yet say so ---- */
+  let MEMBERS=B.ov.members||[], DEVICES=null;
+  const loadMembers=()=>api(`/farms/${farmId}/members`).then(l=>{ MEMBERS=l; if(!settingsEl.hidden&&setCur==='users') renderSettings(); if(!profileEl.hidden&&!pfEdit) renderProfile(); }).catch(()=>{});
+  const loadDevices=()=>owner?api(`/farms/${farmId}/devices`).then(l=>{ DEVICES=l; if(!settingsEl.hidden&&setCur==='devices') renderSettings(); }).catch(()=>{}):null;
+  const row=(b,s,r)=>`<div class="srow"><div class="t"><b>${b}</b><small>${s}</small></div>${r||''}</div>`;
+  const pill=(t,c)=>`<span class="pill${c?' '+c:''}">${t}</span>`;
+  const SX={
+    notif:(own,dis)=>`<h3>Мэдэгдэл</h3><p class="d">Дохио апп дотор болон самбар дээр гарна. SMS, дуудлагаар мэдэгдэх хараахан холбогдоогүй.</p>
+      <div class="sgroup">${[['Хашаа тасрах, хүчдэл буурах','Аюул'],['Ус дуусах','Аюул'],['Камерын илрүүлэлт','Аюул'],['Өвс, тэжээл багасах','Анхааруулга'],['Gateway-н холболт тасрах','Мэдээлэл']]
+        .map(([n,l])=>`<div class="srow"><div class="t"><b>${n}</b><small>${l}</small></div><div class="chips3"><label><input type="checkbox" checked disabled> Апп</label><label><input type="checkbox" disabled> SMS</label><label><input type="checkbox" disabled> Дуудлага</label></div></div>`).join('')}</div>`,
+    users:(own,dis)=>`<h3>Хэрэглэгч ба эрх</h3><p class="d">Эзэн бүх эрхтэй. Туслах малчин дохиог харж, хүлээн авна.</p>
+      <div class="sgroup">${MEMBERS.map(m=>row(esc(m.name)+(m.id===B.me.id?' (Та)':''),esc(m.phone),m.role==='owner'?pill('Эзэн'):(own?`${pill('Туслах малчин','grey')} <button class="sbtn" data-hlrm="${esc(m.id)}">Хасах</button>`:pill('Туслах малчин','grey')))).join('')}</div>
+      <div class="sgroup">${row('Шинэ хүн урих','Утасны дугаар, нууц үгээр туслах малчин нэмнэ',`<button class="sbtn pri" data-act="invite" ${dis}>Хүн урих</button>`)}</div>`,
+    camps:()=>`<h3>Бууц</h3><p class="d">Улирлын бууц бүртгэх боломж хараахан нэмэгдээгүй.</p><div class="sgroup">${row(esc(B.farm.name),'Одоогийн аж ахуй',pill('Одоо энд'))}</div>`,
+    devices:(own,dis)=>{ const cams=camData?camData.cameras:[], col=gpsData||[], gw=DEVICES;
+      return `<h3>Төхөөрөмж</h3><p class="d">Gateway, камер, хүзүүвчийн холболт. Шинэ gateway-г токеноор холбоно.</p>
+      <div class="sgroup">${!own?row('Gateway','Зөвхөн эзэн харна'):gw==null?row('Gateway','Ачаалж байна…'):gw.length?gw.map(d=>row(esc(d.name),d.lastSeen?`Сүүлд ${whenTs(d.lastSeen)}`:'Хэзээ ч холбогдоогүй',pill(d.lastSeen&&Date.now()-d.lastSeen<15*60000?'Холбогдсон':'Холболтгүй',d.lastSeen&&Date.now()-d.lastSeen<15*60000?'':'grey'))).join(''):row('Gateway','Холбогдоогүй',pill('Байхгүй','grey'))}
+        ${cams.map(c=>row(esc(c.name),'Камер',pill(c.online?'Онлайн':'Салсан',c.online?'':'grey'))).join('')}
+        ${col.length?row(`GPS хүзүүвч, ${col.length}`,`${col.filter(c=>c.battery<20).length} нь батарей 20%-иас бага`,pill(`${col.filter(c=>c.fixes.length&&Date.now()-c.fixes[c.fixes.length-1][0]<3600e3).length} идэвхтэй`)):''}
+        ${row('Шинэ gateway','Холбох токен үүсгэнэ',`<button class="sbtn pri" data-act="pair" ${dis}>Gateway холбох</button>`)}</div>`; },
+    plan:(own,dis)=>`<h3>Багц ба төлбөр</h3><p class="d">Үнэ нь жишээ. Төлбөр хараахан холбогдоогүй тул нэхэмжлэл үүсэхгүй.</p>
+      <div class="sgroup">${row('Үндсэн: Малын бүртгэл ба AI туслах','Бүх багцад орно',pill('Идэвхтэй'))}
+        ${MOD_ORDER.filter(id=>id!=='registry').map(id=>{ const a=isOn(id); return row(M_(id).name,a?'Идэвхтэй':(MOD_PLAN[id]||['—'])[0]+' / сар (жишээ)',a?pill('Идэвхтэй'):`<button class="sbtn pri" data-act="on:${id}" ${dis}>Идэвхжүүлэх</button>`); }).join('')}</div>
+      <div class="sgroup">${row('Төлбөр','QPay төлбөр хараахан холбогдоогүй',pill('Холбогдоогүй','grey'))}</div>`,
+    security:()=>`<h3>Аюулгүй байдал</h3><p class="d">Утасны дугаар, нууц үгээр нэвтэрнэ.</p>
+      <div class="sgroup">${row('PIN код, хоёр шаттай баталгаажуулалт','Хараахан боломжгүй',pill('Удахгүй','grey'))}</div>
+      <div class="sgroup">${row('Энэ төхөөрөмж','Одоо идэвхтэй',`<button class="sbtn" data-hlout>Гарах</button>`)}</div>`,
+    contacts:()=>`<h3>Яаралтай холбоо</h3><p class="d">Яаралтай холбоо барих хүн бүртгэх боломж хараахан нэмэгдээгүй.</p><div class="sgroup">${row('Бүртгэсэн хүн алга','Малын эмч, хөршийн утсыг удахгүй энд нэмнэ')}</div>`};
+  { const _rs=renderSettings; renderSettings=function(){ _rs(); const own=ROLE==='owner', f=SX[setCur]; if(f) smain.innerHTML=`<div>${f(own,own?'':'disabled')}</div>`;
+      if(setCur==='users'&&!renderSettings._m){ renderSettings._m=1; loadMembers().finally(()=>{ renderSettings._m=0; }); }
+      if(setCur==='devices'&&DEVICES==null) loadDevices(); }; }
+  { const _os=openSettings; openSettings=function(sec){ DEVICES=null; _os(sec); }; }
+  smain.addEventListener('click',e=>{ const rm=e.target.closest('[data-hlrm]'), out=e.target.closest('[data-hlout]'); if(!rm&&!out) return; e.stopImmediatePropagation();
+    if(out){ api('/auth/logout',{method:'POST'}).finally(()=>location.replace('/login')); return; }
+    const m=MEMBERS.find(x=>x.id===rm.dataset.hlrm); if(!m) return;
+    confirmBox({title:`${m.name}-г хасах уу?`,lead:'Энэ аж ахуйг цаашид харах боломжгүй болно.',rows:[['Хэн',esc(m.name)+', '+esc(m.phone)]],ok:'Хасах',
+      run:()=>api(`/farms/${farmId}/members/${encodeURIComponent(m.id)}`,{method:'DELETE'}).then(l=>{ MEMBERS=l; renderSettings(); showToast('Хаслаа'); }).catch(fail)}); },true);
+  addEventListener('focus',()=>{ if(!settingsEl.hidden&&setCur==='users') loadMembers(); });
+
+  /* ---- profile: the farm's members, herd, recent registrations ---- */
+  SEASONS.forEach(s=>{ s[1]=''; });
+  { const _pr=renderProfile; renderProfile=function(){
+      TEAM.length=0; MEMBERS.forEach((m,i)=>TEAM.push([esc(m.name),m.role==='owner'?'Эзэн, бүх эрх':'Туслах малчин',m.id===B.me.id?ROLE:'-',['#2F7A4B','#6B5BA8','#B07A1C','#2468B8'][i%4]]));
+      _pr(); const st=profileEl.querySelectorAll('.pf-stat');
+      if(st[0]){ st[0].querySelector('b').textContent=fmtN(ST.herd); const em=st[0].querySelector('em'); em.textContent=REG.month?`+${REG.month} энэ сард`:'Энэ сард бүртгэлгүй'; }
+      if(st[2]){ const h=MEMBERS.filter(m=>m.role!=='owner').length; st[2].querySelector('em').textContent=h?`${h} туслах малчин`:'Туслах малчингүй'; }
+      { const mt=profileEl.querySelector('.pf-meta span'); if(mt&&mt.lastChild) mt.lastChild.textContent=B.farm.name; }
+      profileEl.querySelectorAll('.pf-farm div').forEach(d=>{ const k=d.querySelector('small'), v=d.querySelector('b'); if(!k||!v) return;
+        if(k.textContent==='Холболт') v.textContent=ST.offline?(ST.neverSeen?'Gateway холбогдоогүй':'Тасарсан'):'Gateway холбогдсон';
+        if(k.textContent==='Мал') v.textContent=SPECIES.length?SPECIES.map(([n,c])=>`${n} ${c}`).join(' / '):'—'; });
+      profileEl.querySelectorAll('.pf-card').forEach(c=>{ const h=c.querySelector('h3'); if(!h) return; const t=h.firstChild&&h.firstChild.textContent;
+        if(t==='Багц'){ const r=c.querySelector('.pf-row'); if(r) r.innerHTML='<span>Төлбөр<small>QPay хараахан холбогдоогүй</small></span><b>—</b>'; }
+        if(t==='Аюулгүй байдал') c.querySelectorAll('.pf-row').forEach((r,i)=>{ r.innerHTML=i===0?'<span>Нэвтрэлт<small>Утасны дугаар, нууц үг</small></span><span class="pf-role">Идэвхтэй</span>'
+          :i===1?'<span>PIN, хоёр шаттай баталгаажуулалт<small>Хараахан боломжгүй</small></span><span class="pf-role">Удахгүй</span>':'<span>Нэвтэрсэн төхөөрөмж<small>Энэ төхөөрөмж</small></span><b>1</b>'; });
+        if(t==='Сүүлийн үйл ажиллагаа'&&!c.querySelector('.pf-list li')) c.querySelector('.pf-list').innerHTML='<li><span class="dot2 ok"></span><span class="tx"><b>Үйл ажиллагаа алга</b><small>Мал бүртгэх, дохио хүлээн авахад энд гарна</small></span></li>'; }); }; }
 })(); }
 
 refresh();

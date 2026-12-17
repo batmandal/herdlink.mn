@@ -1025,10 +1025,26 @@ const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const pad=n=>String(n).padStart(2,'0');
 const hm=t=>{ t=((Math.floor(t)%1440)+1440)%1440; return pad(Math.floor(t/60))+':'+pad(t%60); };
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+if(window.HLM&&HLM.real&&HLM.farmName) document.querySelector('.place').textContent=HLM.farmName;
 const REDUCED=matchMedia('(prefers-reduced-motion: reduce)').matches;
 
+/* HerdLink platform: in the signed-in app (HLM.real) everything on the map is the farmer's own:
+   items  'area'   {name, pts:[[lat,lng]…]}           pasture boundary drawn on the map = the geofence
+          'place'  {name, ic:'camp'|'well'|'gate', lat, lng}
+          'collar' {serial, herd, tag}                  registered collar; shown as waiting until the gateway reports that serial
+          'note'   {lat, lng, text, t}                  map notes
+          'config' id 'cfg' {interval}                  collar report interval (minutes), sent to the collars as a command
+   positions come from GET /api/farms/:id/gps (window.HL_DATA.collars, refreshed every minute). */
+const REAL=!!(window.HLM&&HLM.real);
+const esc=x=>String(x==null?'':x).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
+function realOrigin(){ const cs=(window.HL_DATA&&HL_DATA.collars)||[];
+  for(const c of cs){ const f=c.fixes&&c.fixes[c.fixes.length-1]; if(f) return [f[1],f[2]]; }
+  const a=HLM.items('area').find(i=>Array.isArray(i.data.pts)&&i.data.pts.length); if(a) return a.data.pts[0];
+  const p=HLM.items('place').find(i=>isFinite(i.data.lat)); if(p) return [p.data.lat,p.data.lng];
+  return null; }
+const ORG=REAL?realOrigin():null;
 /* ---------- site geometry (metres; x east, y south) — same site as the electric-fence module ---------- */
-const LAT0=45.4300, LNG0=100.5800, MLAT=111320, MLNG=111320*Math.cos(LAT0*Math.PI/180);
+const LAT0=ORG?ORG[0]:45.4300, LNG0=ORG?ORG[1]:100.5800, MLAT=111320, MLNG=111320*Math.cos(LAT0*Math.PI/180);
 const LL=([x,y])=>[LAT0-y/MLAT, LNG0+x/MLNG];
 const XY=ll=>[(ll.lng-LNG0)*MLNG,(LAT0-ll.lat)*MLAT];
 const rivX=y=>40+Math.sin(y/170)*26+Math.sin(y/63+1)*9;
@@ -1039,8 +1055,17 @@ const POLY=[...FN,...FE.slice(1),...FS.slice(1),...FW.slice(1)];
 const CAMP=[[1160,875],[1295,875],[1295,980],[1160,980]], CAMPC=[1228,928];
 const GATE=[1080,1031], WELL=[690,560];
 const inPoly=(p,poly)=>{ let c=false; for(let i=0,j=poly.length-1;i<poly.length;j=i++){ const [xi,yi]=poly[i],[xj,yj]=poly[j]; if(((yi>p[1])!==(yj>p[1]))&&(p[0]<(xj-xi)*(p[1]-yi)/(yj-yi)+xi)) c=!c; } return c; };
-const segD=(p,a,b)=>{ const dx=b[0]-a[0],dy=b[1]-a[1]; const t=clamp(((p[0]-a[0])*dx+(p[1]-a[1])*dy)/(dx*dx+dy*dy),0,1); return Math.hypot(p[0]-a[0]-t*dx,p[1]-a[1]-t*dy); };
-const edgeInfo=p=>{ let best={d:1e9,seg:null}; SEGS.forEach(s=>{ for(let i=0;i<s.pts.length-1;i++){ const d=segD(p,s.pts[i],s.pts[i+1]); if(d<best.d) best={d,seg:s}; } }); return best; };
+const segD=(p,a,b)=>{ const dx=b[0]-a[0],dy=b[1]-a[1]; const t=clamp(((p[0]-a[0])*dx+(p[1]-a[1])*dy)/(dx*dx+dy*dy||1),0,1); return Math.hypot(p[0]-a[0]-t*dx,p[1]-a[1]-t*dy); };
+/* real mode: the farmer's pasture areas (closed polygons, metres) */
+let AREAS=[], PLACES=[], CAMPR=null;
+function applyGeom(){ if(!REAL) return;
+  AREAS=HLM.items('area').filter(i=>Array.isArray(i.data.pts)&&i.data.pts.length>=3).map(i=>({id:i.id,name:i.data.name||'Бэлчээр',ll:i.data.pts,poly:i.data.pts.map(([la,ln])=>XY({lat:la,lng:ln}))}));
+  PLACES=HLM.items('place').filter(i=>isFinite(i.data.lat)&&isFinite(i.data.lng)).map(i=>({id:i.id,name:i.data.name||'',ic:i.data.ic||'camp',ll:[i.data.lat,i.data.lng],p:XY({lat:i.data.lat,lng:i.data.lng})}));
+  const c=PLACES.find(p=>p.ic==='camp'); CAMPR=c?c.p:null; }
+const inArea=p=>REAL?AREAS.some(a=>inPoly(p,a.poly)):inPoly(p,POLY);
+const edgeInfo=p=>{ let best={d:1e9,seg:null};
+  if(REAL){ AREAS.forEach(a=>{ const P=a.poly; for(let i=0;i<P.length;i++){ const d=segD(p,P[i],P[(i+1)%P.length]); if(d<best.d) best={d,seg:a}; } }); return best; }
+  SEGS.forEach(s=>{ for(let i=0;i<s.pts.length-1;i++){ const d=segD(p,s.pts[i],s.pts[i+1]); if(d<best.d) best={d,seg:s}; } }); return best; };
 const dist=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
 const fmM=m=>m>=1000?(m/1000).toFixed(1)+' км':Math.round(m)+' м';
 
@@ -1054,11 +1079,16 @@ const HERDS=[
 const nCol={sheep:8,cattle:4,horse:3,horse2:3,horse3:2};
 /* HerdLink platform: real collars and their position fixes arrive as window.HL_DATA; without it the sample herd below */
 const HLD=window.HL_DATA;
-if(HLD&&HLD.heads) HERDS.forEach(h=>{ const n=HLD.heads[h.sp]; if(n!=null) h.head=n; });
+if(REAL){ /* real herd groups: head counts from the registry, no invented herd names */
+  const NM={sheep:'Хонин сүрэг',cattle:'Үхрийн сүрэг',horse:'Адууны сүрэг',horse2:'Адуу, 2-р сүрэг',horse3:'Адуу, 3-р сүрэг'};
+  HERDS.forEach(h=>{ h.name=NM[h.id]; const n=HLM.heads[h.sp]; h.head=(h.id==='horse2'||h.id==='horse3'||n==null)?null:n; });
+} else if(HLD&&HLD.heads) HERDS.forEach(h=>{ const n=HLD.heads[h.sp]; if(n!=null) h.head=n; });
+const headTx=h=>h.head!=null?`${h.head} толгой, `:'';
 const MID=(()=>{ const d=new Date(); d.setHours(0,0,0,0); return d.getTime(); })();
 const R=(()=>{ let s=2384; return ()=>{ s=(s*16807)%2147483647; return (s-1)/2147483646; }; })();
-const ANI=[];
-if(HLD&&HLD.collars&&HLD.collars.length){
+const ANI=[]; let WAIT=[]; /* WAIT: registered collars the gateway has not reported a position for yet */
+if(REAL){ /* built from HL_DATA.collars + the farmer's 'collar' items once the map exists (buildANI) */ }
+else if(HLD&&HLD.collars&&HLD.collars.length){
   HLD.collars.forEach(c=>{ const hi=Math.max(0,HERDS.findIndex(h=>h.id===c.herd)); if(!c.fixes.length) return;
     ANI.push({id:c.animalTag||c.serial,h:HERDS[hi],hi,a0:0,r:1,w:1,bat:c.battery,
       fx:c.fixes.map(([ts,lat,lng])=>({t:(ts-MID)/60000,p:XY({lat,lng})}))}); });
@@ -1091,7 +1121,13 @@ const REPORT=5; // collar reports every 5 min
 function reported(a,t){ if(a.fx){ const i=Math.max(0,fxIdx(a,t)); const f=a.fx[Math.min(i,a.fx.length-1)]; return {p:f.p,last:Math.max(0,t-f.t)}; }
   if(ST.lost&&ST.lost.id===a.id&&t>=ST.lost.t) return {p:posAt(a,ST.lost.t),last:t-ST.lost.t}; return {p:posAt(a,t),last:((t%REPORT)+REPORT)%REPORT}; }
 function batOf(a){ return ST.bat&&ST.bat.id===a.id?8:a.bat; }
+let OFFMIN=30; /* real: no fix for this long = connection lost (3 report intervals, at least 30 min) */
 function statusOf(a,t){
+  if(REAL){ const r=reported(a,t), p=r.p, e=edgeInfo(p), off=r.last>OFFMIN;
+    if(AREAS.length&&!inArea(p)) return {l:'alarm',t:`Хашаанаас гадна, ${fmM(e.d)}`,p,e,last:r.last};
+    if(off) return {l:'off',t:`Холбоо тасарсан, сүүлд ${agoTx(r.last)}`,p,e,last:r.last};
+    if(a.bat!=null&&a.bat<15) return {l:'warn',t:`Батарей сул, ${a.bat}%`,p,e,last:r.last};
+    return {l:'ok',t:AREAS.length?'Хашаан дотор':'Бэлчээрийн хил зураагүй',p,e,last:r.last}; }
   const r=reported(a,t), p=r.p, e=edgeInfo(p), inside=inPoly(p,POLY);
   /* only two states: inside the fence or outside it */
   if(!inside) return {l:'alarm',t:`Хашаанаас гадна, ${fmM(e.d)}`,p,e,last:r.last};
@@ -1112,10 +1148,16 @@ function baseEvents(){ const L=[]; const day=Math.floor(simNow/1440)*1440;
       {t:D+515,l:'ok',x:'Үхрийн сүрэг бэлчээрт гарлаа',h:'cattle'},{t:D+790,l:'ok',x:'Үхрийн сүрэг худаг дээр ирлээ',h:'cattle'},
       {t:D+1128,l:'ok',x:'Хонин сүрэг өвөлжөөнд орлоо',h:'sheep'},{t:D+1141,l:'ok',x:'Үхрийн сүрэг өвөлжөөнд орлоо',h:'cattle'}); });
   return L; }
-function allEvents(){ return [...baseEvents(),...EVENTS].filter(e=>e.t<=simNow&&e.t>simNow-1440).sort((a,b)=>b.t-a.t); }
+/* real: area exits/returns derived from each collar's fixes against the farmer's areas */
+let REV=[];
+function realEvents(){ REV=[]; if(!AREAS.length) return;
+  ANI.forEach(a=>{ let prev=null; a.fx.forEach(f=>{ const ins=inArea(f.p);
+    if(prev!==null&&ins!==prev){ const e=edgeInfo(f.p); REV.push({t:f.t,l:ins?'ok':'alarm',x:ins?`${esc(a.id)} бэлчээрийн хүрээнд буцаж орлоо`:`${esc(a.id)} (${a.h.sh}) ${e.seg?esc(e.seg.name)+' — ':''}хилээс гарлаа`,id:a.id}); }
+    prev=ins; }); }); }
+function allEvents(){ return [...(REAL?REV:baseEvents()),...EVENTS].filter(e=>e.t<=simNow&&e.t>simNow-1440).sort((a,b)=>b.t-a.t); }
 
 /* ---------- map ---------- */
-const map=L.map('map',{zoomControl:false,attributionControl:true,preferCanvas:false,zoomSnap:0.5,minZoom:12,maxZoom:19}).setView(LL([720,560]),15);
+const map=L.map('map',{zoomControl:false,attributionControl:true,preferCanvas:false,zoomSnap:0.5,minZoom:REAL?4:12,maxZoom:19}).setView(REAL&&!ORG?[46.86,103.85]:LL([720,560]),REAL&&!ORG?6:15);
 const sat=L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:19,maxNativeZoom:18,attribution:'Esri, Maxar, Earthstar Geographics'});
 const topo=L.tileLayer('https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png',{maxZoom:19,maxNativeZoom:17,subdomains:'abc',attribution:'© OpenStreetMap, SRTM | OpenTopoMap'});
 
@@ -1133,13 +1175,13 @@ const terrain=L.GridLayer.extend({ createTile(coords){ const c=document.createEl
       let shade=clamp(1+(-hx*1.0+hy*0.7)*26,0.72,1.22);
       const veg=fbm(xm/140+11,ym/140+5,4), grain=hash((xm*1.7)|0,(ym*1.7)|0), tuft=z>=16?fbm(xm/22+5,ym/22+9,3):0.5;
       shade*=0.9+tuft*0.2;
-      const rd=Math.abs(xm-rivX(ym)); let r,gg,b;
+      const rd=REAL?1e9:Math.abs(xm-rivX(ym)); let r,gg,b; /* real: no sample river or tracks */
       // dry steppe palette (October): tan-olive, darker on ridges, greener patches
       r=176-hgt*40+veg*-22; gg=164-hgt*34+veg*6; b=118-hgt*30-veg*10;
       if(hgt>0.62){ const k=(hgt-0.62)*2.4; r-=k*40; gg-=k*44; b-=k*36; }
       if(rd<70){ const k=1-rd/70; r-=k*48; gg-=k*22; b-=k*40; }
       if(rd<13){ r=78; gg=104; b=112; shade=1; }
-      let td=1e9; TRACKS.forEach(tr=>{ for(let q=0;q<tr.length-1;q++) td=Math.min(td,segD([xm,ym],tr[q],tr[q+1])); });
+      let td=1e9; if(!REAL) TRACKS.forEach(tr=>{ for(let q=0;q<tr.length-1;q++) td=Math.min(td,segD([xm,ym],tr[q],tr[q+1])); });
       if(td<3.2){ r=r*0.35+206*0.65; gg=gg*0.35+190*0.65; b=b*0.35+156*0.65; }
       const n=(grain-0.5)*16; const o=(j*N+i)*4;
       img.data[o]=clamp(r*shade+n,0,255); img.data[o+1]=clamp(gg*shade+n,0,255); img.data[o+2]=clamp(b*shade+n,0,255); img.data[o+3]=255; } }
@@ -1164,23 +1206,38 @@ $$('.lgrid button').forEach(b=>b.addEventListener('click',()=>{ if(demoMode) ret
 
 /* static overlays: pasture, fences, river, places */
 const placesG=L.layerGroup().addTo(map);
-L.polygon(POLY.map(LL),{stroke:false,fillColor:'#7CD08E',fillOpacity:0.1,interactive:false}).addTo(map);
 const fenceLines={};
+const ICONS={camp:'<svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="#fff" stroke-width="2" stroke-linejoin="round"><path d="M3 9.5 10 3l7 6.5V17H3z"/></svg>',
+  well:'<svg width="16" height="16" viewBox="0 0 20 20" fill="#fff"><path d="M10 2.5C7 7 5 9.6 5 12.3a5 5 0 0 0 10 0C15 9.6 13 7 10 2.5z"/></svg>',
+  gate:'<svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"><path d="M3 17V4M17 17V4M3 7h14M3 12h14M3 7l14 5"/></svg>'};
+const placeIcon=(ic,nm)=>L.divIcon({className:'',html:`<div class="place-mk"><span class="pi">${ic in ICONS?ICONS[ic]:''}</span><span class="pl">${esc(nm)}</span></div>`,iconSize:[0,0]});
+/* real: the farmer's areas and places, redrawn when they change */
+const geoG=L.layerGroup().addTo(map); let geoSig='';
+function drawGeo(){ if(!REAL) return; const sig=JSON.stringify([AREAS.map(a=>[a.id,a.name,a.ll]),PLACES.map(p=>[p.id,p.name,p.ic,p.ll])]); if(sig===geoSig) return; geoSig=sig;
+  geoG.clearLayers(); placesG.clearLayers(); Object.keys(fenceLines).forEach(k=>delete fenceLines[k]);
+  AREAS.forEach(a=>{ const ll=[...a.ll,a.ll[0]];
+    L.polygon(a.ll,{stroke:false,fillColor:'#7CD08E',fillOpacity:0.1,interactive:false}).addTo(geoG);
+    L.polyline(ll,{color:'#141414',weight:7,opacity:0.55,interactive:false}).addTo(geoG); fenceLines[a.id]=L.polyline(ll,{color:'#F2C230',weight:3.5,interactive:false}).addTo(geoG);
+    /* label just inside the top edge, clear of places in the middle */
+    const ys=a.poly.map(q=>q[1]), y0=Math.min(...ys), c=[centroid(a.poly)[0],y0+(Math.max(...ys)-y0)*0.07]; L.marker(LL(c),{interactive:false,icon:L.divIcon({className:'',html:`<div class="fence-lab">${esc(a.name)}</div>`,iconSize:[0,0]})}).addTo(placesG); });
+  PLACES.forEach(p=>{ const m=L.marker(p.ll,{icon:placeIcon(p.ic,p.name),draggable:HLM.role==='owner',title:p.name}).addTo(placesG);
+    m.on('dragend',()=>{ const q=m.getLatLng(), it=HLM.item(p.id); if(!it) return;
+      HLM.save('place',p.id,{...it.data,lat:+q.lat.toFixed(6),lng:+q.lng.toFixed(6)}).then(()=>toast(`${p.name}: байршил шинэчлэгдлээ`)).catch(e=>{ toast(e.message); geoSig=''; drawGeo(); }); }); }); }
+if(!REAL){
+L.polygon(POLY.map(LL),{stroke:false,fillColor:'#7CD08E',fillOpacity:0.1,interactive:false}).addTo(map);
 SEGS.forEach(s=>{ const ll=s.pts.map(LL);
   if(s.nat){ L.polyline(ll,{color:'#0E2A3A',weight:6,opacity:0.35,interactive:false}).addTo(map); L.polyline(ll,{color:'#9AD3F0',weight:3,dashArray:'8 7',interactive:false}).addTo(map); }
   else { L.polyline(ll,{color:'#141414',weight:7,opacity:0.55,interactive:false}).addTo(map); fenceLines[s.id]=L.polyline(ll,{color:'#F2C230',weight:3.5,interactive:false}).addTo(map); }
   const mid=s.pts[Math.floor(s.pts.length/2)]; const inward=[mid[0]+(720-mid[0])*0.07,mid[1]+(560-mid[1])*0.07];
   L.marker(LL(inward),{interactive:false,icon:L.divIcon({className:'',html:`<div class="fence-lab">${s.name}</div>`,iconSize:[0,0]})}).addTo(placesG); });
 L.polygon(CAMP.map(LL),{color:'#fff',weight:2,fillColor:'#fff',fillOpacity:0.12,interactive:false}).addTo(placesG);
-const ICONS={camp:'<svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="#fff" stroke-width="2" stroke-linejoin="round"><path d="M3 9.5 10 3l7 6.5V17H3z"/></svg>',
-  well:'<svg width="16" height="16" viewBox="0 0 20 20" fill="#fff"><path d="M10 2.5C7 7 5 9.6 5 12.3a5 5 0 0 0 10 0C15 9.6 13 7 10 2.5z"/></svg>',
-  gate:'<svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"><path d="M3 17V4M17 17V4M3 7h14M3 12h14M3 7l14 5"/></svg>'};
 [[CAMPC,'camp','Өвөлжөө'],[WELL,'well','Худаг'],[GATE,'gate','Гол хаалга']].forEach(([p,ic,nm])=>
-  L.marker(LL(p),{interactive:false,icon:L.divIcon({className:'',html:`<div class="place-mk"><span class="pi">${ic in ICONS?ICONS[ic]:''}</span><span class="pl">${nm}</span></div>`,iconSize:[0,0]})}).addTo(placesG));
+  L.marker(LL(p),{interactive:false,icon:placeIcon(ic,nm)}).addTo(placesG));
+}
 $('#tPlaces').addEventListener('change',e=>{ e.target.checked?placesG.addTo(map):map.removeLayer(placesG); });
 
 /* markers */
-const mkHTML=(a,l,sel,label)=>`<div class="mk ${a.h.sp} ${l}${sel?' sel':''}"><b></b><i></i>${label?`<span class="lb">${a.id}</span>`:''}</div>`;
+const mkHTML=(a,l,sel,label)=>`<div class="mk ${a.h.sp} ${l}${sel?' sel':''}"><b></b><i></i>${label?`<span class="lb">${esc(a.id)}</span>`:''}</div>`;
 function addMarker(a){ a.mk=L.marker(LL(basePos(a,simNow)),{icon:L.divIcon({className:'',html:'',iconSize:[22,22],iconAnchor:[11,11]}),keyboard:true,title:a.id,riseOnHover:true});
   a.mk.on('click',()=>select(a.id)); a.mk.addTo(map); a.key=''; }
 ANI.forEach(addMarker);
@@ -1189,19 +1246,41 @@ const trackLine=L.polyline([],{color:'#FFFFFF',weight:3,opacity:0.95,interactive
 const trackCase=L.polyline([],{color:'#14201B',weight:6,opacity:0.45,interactive:false}).addTo(map); trackCase.bringToBack();
 const allTracks=L.layerGroup();
 let heat=null;
+/* real: collars = what the gateway reported (HL_DATA.collars) joined with the farmer's 'collar' items by serial */
+const serKey=s=>String(s||'').trim().toUpperCase();
+function buildANI(){ if(!REAL) return;
+  ANI.forEach(a=>{ if(a.mk) map.removeLayer(a.mk); }); ANI.length=0; WAIT=[];
+  const items=HLM.items('collar'), bySer=new Map(items.map(i=>[serKey(i.data.serial),i])), seen=new Set(), ids=new Set();
+  const herdOf=id=>Math.max(0,HERDS.findIndex(h=>h.id===id));
+  (HLD&&HLD.collars||[]).forEach(c=>{ const k=serKey(c.serial), it=bySer.get(k); seen.add(k);
+    const hi=herdOf((it&&it.data.herd)||c.herd), tag=(it&&it.data.tag)||c.animalTag||'';
+    if(!c.fixes||!c.fixes.length){ WAIT.push({serial:c.serial,tag,h:HERDS[hi],item:it||null,known:true}); return; }
+    let id=tag||c.serial; if(ids.has(id)) id=c.serial; ids.add(id);
+    ANI.push({id,serial:c.serial,tag,item:it||null,h:HERDS[hi],hi,a0:0,r:1,w:1,bat:c.battery,
+      fx:c.fixes.map(([ts,lat,lng])=>({t:(ts-MID)/60000,p:XY({lat,lng})}))}); });
+  items.forEach(i=>{ if(!seen.has(serKey(i.data.serial))) WAIT.push({serial:i.data.serial,tag:i.data.tag||'',h:HERDS[herdOf(i.data.herd)],item:i,known:false}); });
+  ANI.forEach(addMarker);
+  const cfg=HLM.item('cfg'); OFFMIN=Math.max(30,3*((cfg&&cfg.data.interval)||5));
+  if(SEL&&!ANI.some(a=>a.id===SEL)) SEL=null;
+  realEvents(); }
 
 /* ---------- selection & UI ---------- */
 let SEL=null, TAB='collars', FILTER='all', showTrack=true;
+if(REAL){ applyGeom(); drawGeo(); buildANI(); }
 const app=$('#app'), pbody=$('#pbody'), panel=$('#panel');
 function setSheet(c){ panel.className='panel'+(c?' '+c:''); $('#mapwrap').className='mapwrap'+(c?' '+c:''); }
 function select(id){ SEL=id; TAB='collars'; showTrack=true; if(app.classList.contains('phone')) setSheet(''); const a=ANI.find(x=>x.id===id); if(a){ const s=statusOf(a,viewT), z=Math.max(map.getZoom(),16.5); let c=L.latLng(LL(s.p));
     if(app.classList.contains('phone')){ const off=(panel.offsetHeight+60)/2+10; c=map.unproject(map.project(c,z).add([0,off]),z); }
     map.flyTo(c,z,{duration:REDUCED?0:0.8}); }
   if(app.classList.contains('phone')) setSheet(''); renderPanel(true); }
-function focusHerd(hid){ const pts=ANI.filter(a=>a.h.id===hid).map(a=>LL(statusOf(a,viewT).p)); map.flyToBounds(L.latLngBounds(pts).pad(0.6),{maxZoom:17,duration:REDUCED?0:0.8}); }
-function fitAll(){ map.flyToBounds(L.latLngBounds(POLY.map(LL)).pad(0.06),{duration:REDUCED?0:0.7}); }
+function focusHerd(hid){ const pts=ANI.filter(a=>a.h.id===hid).map(a=>LL(statusOf(a,viewT).p)); if(!pts.length) return; map.flyToBounds(L.latLngBounds(pts).pad(0.6),{maxZoom:17,duration:REDUCED?0:0.8}); }
+function fitAll(){ if(REAL){ /* collars' positions first, then the farmer's areas and places */
+    let pts=ANI.map(a=>LL(statusOf(a,viewT).p)); if(!pts.length) pts=[...AREAS.flatMap(a=>a.ll),...PLACES.map(p=>p.ll)];
+    if(!pts.length) return; if(pts.length===1){ map.flyTo(pts[0],16,{duration:REDUCED?0:0.7}); return; }
+    map.flyToBounds(L.latLngBounds(pts).pad(0.15),{maxZoom:17,duration:REDUCED?0:0.7}); return; }
+  map.flyToBounds(L.latLngBounds(POLY.map(LL)).pad(0.06),{duration:REDUCED?0:0.7}); }
 $('#fitBtn').addEventListener('click',fitAll);
-$('#campBtn').addEventListener('click',()=>map.flyTo(LL(CAMPC),17,{duration:REDUCED?0:0.7}));
+$('#campBtn').addEventListener('click',()=>{ if(REAL&&!CAMPR){ toast('Өвөлжөө тэмдэглээгүй байна. Тохиргоо › Газрууд'); return; } map.flyTo(LL(REAL?CAMPR:CAMPC),17,{duration:REDUCED?0:0.7}); });
 $('#zin').addEventListener('click',()=>map.zoomIn()); $('#zout').addEventListener('click',()=>map.zoomOut());
 map.on('click',()=>{ if(SEL){ SEL=null; renderPanel(true); } });
 
@@ -1213,7 +1292,7 @@ const agoTx=m=>m<1?'дөнгөж сая':lastTx(m)+' өмнө';
 function snapshot(t){ return ANI.map(a=>({a,s:statusOf(a,t)})); }
 function renderPanel(force){
   const snap=snapshot(viewT); const probs=snap.filter(x=>['alarm','warn','off'].includes(x.s.l));
-  $('#nCol').textContent=probs.length||ANI.length; $('#nCol').className='n'+(snap.some(x=>x.s.l==='alarm')?' alarm':'');
+  $('#nCol').textContent=probs.length||(ANI.length+WAIT.length); $('#nCol').className='n'+(snap.some(x=>x.s.l==='alarm')?' alarm':'');
   
   $$('.ptabs button').forEach(b=>b.setAttribute('aria-selected',String(b.dataset.tab===TAB)));
   if(!force && document.activeElement && pbody.contains(document.activeElement)) return;
@@ -1223,20 +1302,23 @@ function renderPanel(force){
     html=HERDS.map(h=>{ const xs=snap.filter(x=>x.a.h.id===h.id), l=worst(xs.map(x=>x.s.l)); const cen=centroid(xs.map(x=>x.s.p));
       const outN=xs.filter(x=>x.s.l==='alarm').length; const where=outN?`${outN} нь хашаанаас гадна`:'Бүгд хашаан дотор';
       const bad=xs.filter(x=>['alarm','warn','off'].includes(x.s.l));
-      return `<button class="row ${l}" data-herd="${h.id}">${shapeHTML(h.sp,l==='camp'?'ok':l)}<span class="tx"><b>${h.name}</b><small>${h.head} толгой, ${xs.length} хүзүүвч</small><small class="st">${bad.length?bad[0].s.t:where}</small></span><span class="rt">›</span></button>`; }).join('');
+      return `<button class="row ${l}" data-herd="${h.id}">${shapeHTML(h.sp,l==='camp'?'ok':l)}<span class="tx"><b>${h.name}</b><small>${headTx(h)}${xs.length} хүзүүвч</small><small class="st">${bad.length?bad[0].s.t:where}</small></span><span class="rt">›</span></button>`; }).join('');
+  } else if(TAB==='collars'&&REAL&&!ANI.length&&!WAIT.length){ html=emptyHTML();
   } else if(TAB==='collars'){
     const list=snap.filter(x=>FILTER==='all'||['alarm','warn','off'].includes(x.s.l)).sort((p,q)=>RANK[p.s.l]-RANK[q.s.l]||p.a.id.localeCompare(q.a.id));
-    html=`<div class="filters"><button class="chip" data-f="all" aria-pressed="${FILTER==='all'}">Бүгд ${ANI.length}</button><button class="chip" data-f="prob" aria-pressed="${FILTER==='prob'}">Асуудалтай ${probs.length}</button></div>`+
-      (list.length?list.map(({a,s})=>`<button class="row ${s.l}" data-id="${a.id}">${shapeHTML(a.h.sp,s.l==='camp'?'ok':s.l)}<span class="tx"><b class="mono">${a.id}</b><small>${a.h.name}</small><small class="st">${s.t}</small></span><span class="rt">${lastTx(s.last)}<br>${batHTML(batOf(a))}</span></button>`).join('')
-        :`<p style="padding:14px 16px;color:var(--ink3)">Асуудалтай хүзүүвч алга.</p>`);
+    html=`<div class="filters"><button class="chip" data-f="all" aria-pressed="${FILTER==='all'}">Бүгд ${ANI.length+WAIT.length}</button><button class="chip" data-f="prob" aria-pressed="${FILTER==='prob'}">Асуудалтай ${probs.length}</button></div>`+
+      (list.length?list.map(({a,s})=>`<button class="row ${s.l}" data-id="${esc(a.id)}">${shapeHTML(a.h.sp,s.l==='camp'?'ok':s.l)}<span class="tx"><b class="mono">${esc(a.id)}</b><small>${a.h.name}</small><small class="st">${s.t}</small></span><span class="rt">${lastTx(s.last)}<br>${a.bat!=null?batHTML(batOf(a)):''}</span></button>`).join('')
+        :(FILTER==='all'&&WAIT.length?'':`<p style="padding:14px 16px;color:var(--ink3)">${ANI.length?'Асуудалтай хүзүүвч алга.':'Байршил илгээсэн хүзүүвч алга.'}</p>`))+
+      (FILTER==='all'?WAIT.map(w=>`<button class="row off" data-wait="${esc(w.serial)}">${shapeHTML(w.h.sp,'off')}<span class="tx"><b class="mono">${esc(w.tag||w.serial)}</b><small>${w.h.name}${w.tag?', '+esc(w.serial):''}</small><small class="st">Анхны байршил хүлээж байна</small></span><span class="rt">›</span></button>`).join(''):'');
   } else if(TAB==='settings'){ html=settingsHTML();
   } else { const evs=allEvents();
-    html=evs.length?evs.map(e=>`<button class="ev ${e.l}" data-t="${e.t}" ${e.id?`data-id="${e.id}"`:''} ${e.h?`data-herd="${e.h}"`:''}><time>${hm(e.t)}</time><span class="d"></span><p>${e.x}</p></button>`).join(''):`<p style="padding:14px 16px;color:var(--ink3)">Сүүлийн 24 цагт үйл явдал алга.</p>`;
+    html=evs.length?evs.map(e=>`<button class="ev ${e.l}" data-t="${e.t}" ${e.id?`data-id="${esc(e.id)}"`:''} ${e.h?`data-herd="${e.h}"`:''}><time>${hm(e.t)}</time><span class="d"></span><p>${e.x}</p></button>`).join(''):`<p style="padding:14px 16px;color:var(--ink3)">Сүүлийн 24 цагт үйл явдал алга.</p>`;
   }
   pbody.innerHTML=html; }
-const CF={serial:'',herd:HERDS[0].id,tag:'',interval:5,busy:false,err:''};
+const CF={serial:'',herd:HERDS[0].id,tag:'',interval:5,busy:false,err:'',edit:null};
+if(REAL){ const c=HLM.item('cfg'); if(c&&c.data.interval) CF.interval=c.data.interval; }
 const newSerial=()=>'GL-'+String(100000+((Math.random()*899999)|0));
-function settingsHTML(){ const cnt=h=>ANI.filter(a=>a.h.id===h.id).length;
+function settingsHTML(){ if(REAL) return realSettingsHTML(); const cnt=h=>ANI.filter(a=>a.h.id===h.id).length;
   return `<div class="set">
     <section class="sbox"><h3>Шинэ хүзүүвч холбох</h3><p>Хүзүүвчийг асаагаад сериал дугаарыг оруулна уу, эсвэл QR-ыг уншуулна уу.</p>
       <label class="fl" for="cfSerial">Сериал дугаар</label>
@@ -1254,7 +1336,20 @@ pbody.addEventListener('input',e=>{ if(e.target.id==='cfSerial'){ CF.serial=e.ta
 pbody.addEventListener('change',e=>{ if(e.target.id==='cfHerd') CF.herd=e.target.value; });
 pbody.addEventListener('click',e=>{ const t=e.target;
   if(t.closest('[data-cf-scan]')){ CF.serial=newSerial(); CF.err=''; toast('QR уншигдлаа: '+CF.serial); renderPanel(true); return; }
-  const iv=t.closest('[data-cf-int]'); if(iv){ CF.interval=+iv.dataset.cfInt; toast(`Хүзүүвчнүүд ${CF.interval} минут тутам мэдээлнэ`); renderPanel(true); return; }
+  const iv=t.closest('[data-cf-int]'); if(iv&&REAL){ const m=+iv.dataset.cfInt; if(m===CF.interval) return;
+    HLM.save('config','cfg',{interval:m}).then(()=>{ CF.interval=m; renderPanel(true);
+      return HLM.log('command',{action:'interval',minutes:m}); }).then(()=>toast(`Хүзүүвчинд илгээлээ: ${m} минут тутам мэдээлнэ`)).catch(fail); return; }
+  if(t.closest('[data-cf-go]')&&REAL){ const ser=CF.serial.trim().toUpperCase();
+    if(!/^[A-Z0-9_-]{3,40}$/.test(ser)){ CF.err='Сериал дугаар 3–40 тэмдэгт (үсэг, тоо, зураас) байна.'; renderPanel(true); return; }
+    const dup=HLM.items('collar').find(i=>serKey(i.data.serial)===ser);
+    if(dup&&dup.id!==CF.edit){ CF.err='Энэ хүзүүвч аль хэдийн бүртгэгдсэн байна.'; renderPanel(true); return; }
+    const id=CF.edit&&CF.edit!=='new'?CF.edit:(dup?dup.id:HLM.newId('c')), known=[...ANI,...WAIT.filter(w=>w.known)].some(x=>serKey(x.serial)===ser);
+    CF.busy=true; renderPanel(true);
+    HLM.save('collar',id,{serial:ser,herd:CF.herd,tag:CF.tag.trim().slice(0,30)}).then(()=>{
+      toast(CF.edit?'Хүзүүвч хадгалагдлаа':known?`${ser} холбогдлоо`:`${ser} бүртгэгдлээ, анхны байршлыг хүлээж байна`);
+      Object.assign(CF,{serial:'',tag:'',busy:false,edit:null,err:''}); renderPanel(true); })
+      .catch(er=>{ CF.busy=false; CF.err=er.message; renderPanel(true); }); return; }
+  if(iv){ CF.interval=+iv.dataset.cfInt; toast(`Хүзүүвчнүүд ${CF.interval} минут тутам мэдээлнэ`); renderPanel(true); return; }
   if(t.closest('[data-cf-go]')){ if(!/^GL-\d{6}$/.test(CF.serial.trim())){ CF.err='Сериал дугаар GL-000000 хэлбэртэй байна.'; renderPanel(true); return; }
     if(ANI.some(a=>a.serial===CF.serial.trim())){ CF.err='Энэ хүзүүвч аль хэдийн холбогдсон байна.'; renderPanel(true); return; }
     CF.busy=true; renderPanel(true);
@@ -1262,6 +1357,90 @@ pbody.addEventListener('click',e=>{ const t=e.target;
       ANI.push({id,h,hi,a0:Math.random()*Math.PI*2,r:0.35+Math.random()*0.75,w:0.6+Math.random()*0.8,bat:100,serial:CF.serial.trim(),tag:CF.tag});
       if(typeof addMarker==='function') addMarker(ANI[ANI.length-1]);
       toast(`${id} хүзүүвч ${h.name}т холбогдлоо`); CF.serial=''; CF.tag=''; CF.busy=false; renderPanel(true); renderAll&&renderAll(true); },1200); } });
+/* ---------- real mode: the farmer's set-up (collars, pasture boundary, places) ---------- */
+let DRAW=null, PLACING=null; /* DRAW {id,name,pts:[[lat,lng]…],busy}; PLACING {ic,name} — the next map click places it */
+const PLACE_NM={camp:'Өвөлжөө',well:'Худаг',gate:'Хаалга'};
+const areaM2=P=>{ let s=0; for(let i=0,j=P.length-1;i<P.length;j=i++) s+=(P[j][0]+P[i][0])*(P[j][1]-P[i][1]); return Math.abs(s/2); };
+const fmHa=m2=>m2>=1e8?Math.round(m2/1e6).toLocaleString('ru-RU')+' км²':(m2/10000).toFixed(m2<1e6?1:0)+' га';
+const herdNm=id=>{ const h=HERDS.find(x=>x.id===id); return h?h.name:''; };
+function emptyHTML(){ return `<div class="set"><section class="sbox"><h3>Хүзүүвч холбогдоогүй байна</h3><p>GPS хүзүүвчийн сериал дугаарыг бүртгээд, бэлчээрийнхээ хилийг газрын зураг дээр зурна уу. Хүзүүвч анхны байршлаа илгээмэгц мал энд болон газрын зураг дээр гарна.</p>
+  <button class="btn pri wide" data-goset>Хүзүүвч нэмэх</button>${AREAS.length?'':'<button class="btn wide" data-draw-new>Бэлчээрийн хил зурах</button>'}</section></div>`; }
+function realSettingsHTML(){
+  const cnt=h=>ANI.filter(a=>a.h.id===h.id).length+WAIT.filter(w=>w.h.id===h.id).length;
+  const cols=[...ANI.map(a=>({serial:a.serial,tag:a.tag,h:a.h,item:a.item,wait:false})),...WAIT.map(w=>({...w,wait:true}))].sort((p,q)=>String(p.serial).localeCompare(String(q.serial)));
+  const dP=DRAW?DRAW.pts.map(([la,ln])=>XY({lat:la,lng:ln})):[];
+  const draw=DRAW?`<section class="sbox"><h3>${HLM.item(DRAW.id)?'Хилийг дахин зурах':'Бэлчээрийн хил зурах'}</h3><p>Газрын зураг дээр хилийн булан бүрт дарна уу (дор хаяж 3 цэг). Сүүлийн цэг эхний цэгтэйгээ нийлнэ.</p>
+      <label class="fl" for="drName">Нэр</label><input class="inp" id="drName" value="${esc(DRAW.name)}" maxlength="40" placeholder="Жишээ: Өвөлжөөний бэлчээр" autocomplete="off">
+      <div class="kv"><span>Цэг</span><b>${DRAW.pts.length}${dP.length>=3?', '+fmHa(areaM2(dP)):''}</b></div>
+      <div class="segc" style="margin-top:12px"><button data-dr-undo ${DRAW.pts.length?'':'disabled'}>Буцаах</button><button data-dr-cancel>Болих</button></div>
+      <button class="btn pri wide" data-dr-save ${DRAW.pts.length<3||DRAW.busy?'disabled':''}>${DRAW.busy?'Хадгалж байна…':'Хадгалах'}</button></section>`:'';
+  return `<div class="set">${draw}
+    <section class="sbox"><h3>${CF.edit?'Хүзүүвч засах':'Шинэ хүзүүвч холбох'}</h3><p>${CF.edit?'Сүрэг болон малын ээмгийг өөрчилнө.':'Хүзүүвчийн сериал дугаарыг оруулна уу. Хүзүүвч анхны байршлаа илгээмэгц газрын зураг дээр гарна.'}</p>
+      <label class="fl" for="cfSerial">Сериал дугаар</label>
+      <input class="inp mono" id="cfSerial" value="${esc(CF.serial)}" placeholder="GL-000000" autocomplete="off" aria-invalid="${!!CF.err}" ${CF.edit?'readonly':''}>
+      ${CF.err?`<div class="ferr">${esc(CF.err)}</div>`:''}
+      <label class="fl" for="cfHerd">Сүрэг</label>
+      <select class="inp" id="cfHerd">${HERDS.map(h=>`<option value="${h.id}" ${CF.herd===h.id?'selected':''}>${h.name}</option>`).join('')}</select>
+      <label class="fl" for="cfTag">Малын ээмэг <span>(заавал биш)</span></label>
+      <input class="inp mono" id="cfTag" value="${esc(CF.tag)}" placeholder="ХН-0000" maxlength="30" autocomplete="off">
+      <button class="btn pri wide" data-cf-go ${CF.busy?'disabled':''}>${CF.busy?'Хадгалж байна…':CF.edit?'Хадгалах':'Холбох'}</button>
+      ${CF.edit?'<button class="btn wide" data-cf-cancel>Болих</button>':''}</section>
+    <section class="sbox"><h3>Бэлчээрийн хил</h3><p>Мал энэ хилээс гарвал анхааруулга өгнө.</p>
+      ${AREAS.length?AREAS.map(a=>`<div class="kv"><span>${esc(a.name)}<br>${fmHa(areaM2(a.poly))}</span><b style="white-space:nowrap"><button class="chip" data-dr-edit="${esc(a.id)}">Дахин зурах</button> <button class="chip" data-del-area="${esc(a.id)}">Устгах</button></b></div>`).join(''):'<div class="kv"><span>Хил зураагүй байна</span><b></b></div>'}
+      ${DRAW?'':'<button class="btn wide" data-draw-new>Хил зурах</button>'}</section>
+    <section class="sbox"><h3>Газрууд</h3><p>Өвөлжөө, худаг, хаалгыг газрын зураг дээр тэмдэглэнэ. Тэмдгийг чирж байршлыг нь засна.</p>
+      ${PLACES.map(p=>`<div class="kv"><span>${esc(p.name)}</span><b><button class="chip" data-del-place="${esc(p.id)}">Устгах</button></b></div>`).join('')}
+      ${PLACING?`<label class="fl" for="plName">Нэр</label><input class="inp" id="plName" value="${esc(PLACING.name)}" maxlength="40" autocomplete="off"><p style="margin:10px 0 0;font-size:13px;color:var(--ink3)">Газрын зураг дээр байрлалд нь дарна уу.</p><button class="btn wide" data-pl-cancel>Болих</button>`
+        :`<div class="segc" style="margin-top:10px">${['camp','well','gate'].map(k=>`<button data-pl-add="${k}">+ ${PLACE_NM[k]}</button>`).join('')}</div>`}</section>
+    <section class="sbox"><h3>Мэдээлэл илгээх давтамж</h3><p>Богино давтамж нь байршлыг нарийн харуулах ч батарейг хурдан дуусгана. Тохиргоог гарц хүзүүвчинд дамжуулна.</p>
+      <div class="segc">${[1,5,15].map(m=>`<button data-cf-int="${m}" aria-pressed="${CF.interval===m}">${m} мин</button>`).join('')}</div></section>
+    <section class="sbox"><h3>Холбогдсон хүзүүвч</h3>${HERDS.filter(h=>cnt(h)).map(h=>`<div class="kv"><span>${h.name}</span><b>${cnt(h)}</b></div>`).join('')||'<div class="kv"><span>Хүзүүвч бүртгээгүй</span><b>0</b></div>'}
+      ${cols.map(c=>`<div class="kv"><span><span class="mono">${esc(c.serial)}</span>${c.tag?', '+esc(c.tag):''}<br><small>${c.h.name}${c.wait?', байршил хүлээж байна':''}</small></span><b style="white-space:nowrap"><button class="chip" data-cf-edit="${esc(c.serial)}">Засах</button>${c.item?` <button class="chip" data-cf-del="${esc(c.item.id)}">Устгах</button>`:''}</b></div>`).join('')}</section></div>`; }
+/* temporary drawing on the map */
+const drawG=L.layerGroup().addTo(map);
+function renderDraw(){ drawG.clearLayers(); if(!DRAW) return; const P=DRAW.pts;
+  if(P.length>=3) L.polygon(P,{color:'#F2C230',weight:3,dashArray:'6 6',fillColor:'#7CD08E',fillOpacity:0.15,interactive:false}).addTo(drawG);
+  else if(P.length) L.polyline(P,{color:'#F2C230',weight:3,dashArray:'6 6',interactive:false}).addTo(drawG);
+  P.forEach((p,i)=>L.circleMarker(p,{radius:i?5:7,color:'#141414',weight:2,fillColor:'#F2C230',fillOpacity:1,interactive:false}).addTo(drawG)); }
+function setPick(on){ $('#map').classList.toggle('noting',on||noting); }
+function startDraw(id){ const it=id?HLM.item(id):null; if(!owner()){ toast('Энэ үйлдлийг зөвхөн эзэмшигч хийнэ'); return; }
+  PLACING=null; DRAW={id:it?it.id:HLM.newId('a'),name:it?it.data.name||'':(AREAS.length?'':'Бэлчээр'),pts:[],busy:false};
+  TAB='settings'; SEL=null; setPick(true); if(app.classList.contains('phone')) setSheet('peek'); renderDraw(); renderPanel(true);
+  toast('Газрын зураг дээр хилийн булан бүрт дарна уу'); }
+function stopDraw(){ DRAW=null; setPick(!!PLACING); renderDraw(); renderPanel(true); }
+const owner=()=>!REAL||HLM.role==='owner';
+function fail(e){ toast(e&&e.message?e.message:'Хадгалж чадсангүй'); }
+if(REAL){
+  map.on('click',e=>{ if(noting) return;
+    if(DRAW){ DRAW.pts.push([+e.latlng.lat.toFixed(6),+e.latlng.lng.toFixed(6)]); renderDraw(); renderPanel(true); return; }
+    if(PLACING){ const pl=PLACING, nm=(pl.name||'').trim()||PLACE_NM[pl.ic]; PLACING=null; setPick(false);
+      HLM.save('place',HLM.newId('p'),{name:nm.slice(0,40),ic:pl.ic,lat:+e.latlng.lat.toFixed(6),lng:+e.latlng.lng.toFixed(6)}).then(()=>toast(`${nm} тэмдэглэгдлээ`)).catch(fail); renderPanel(true); } });
+  pbody.addEventListener('input',e=>{ if(e.target.id==='drName'&&DRAW) DRAW.name=e.target.value; if(e.target.id==='plName'&&PLACING) PLACING.name=e.target.value; });
+  pbody.addEventListener('click',e=>{ const t=e.target, q=s=>t.closest(s);
+    if(q('[data-goset]')){ TAB='settings'; renderPanel(true); setTimeout(()=>{ const i=$('#cfSerial'); if(i) i.focus(); },30); return; }
+    if(q('[data-draw-new]')){ startDraw(null); return; }
+    const de=q('[data-dr-edit]'); if(de){ startDraw(de.dataset.drEdit); return; }
+    if(q('[data-dr-undo]')&&DRAW){ DRAW.pts.pop(); renderDraw(); renderPanel(true); return; }
+    if(q('[data-dr-cancel]')){ stopDraw(); return; }
+    if(q('[data-dr-save]')&&DRAW&&DRAW.pts.length>=3){ const d=DRAW; d.busy=true; renderPanel(true);
+      HLM.save('area',d.id,{name:(d.name||'').trim().slice(0,40)||'Бэлчээр',pts:d.pts}).then(()=>{ toast('Бэлчээрийн хил хадгалагдлаа'); DRAW=null; setPick(false); renderDraw(); renderPanel(true); fitAll(); })
+        .catch(er=>{ d.busy=false; fail(er); renderPanel(true); }); return; }
+    const da=q('[data-del-area]'); if(da){ const a=AREAS.find(x=>x.id===da.dataset.delArea); if(a&&confirm(`"${a.name}" хилийг устгах уу?`)) HLM.remove(a.id).then(()=>toast('Хил устгагдлаа')).catch(fail); return; }
+    const pa=q('[data-pl-add]'); if(pa){ if(!owner()){ toast('Энэ үйлдлийг зөвхөн эзэмшигч хийнэ'); return; } DRAW=null; renderDraw(); PLACING={ic:pa.dataset.plAdd,name:PLACE_NM[pa.dataset.plAdd]}; setPick(true); renderPanel(true); toast('Газрын зураг дээр байрлалд нь дарна уу'); return; }
+    if(q('[data-pl-cancel]')){ PLACING=null; setPick(false); renderPanel(true); return; }
+    const dp=q('[data-del-place]'); if(dp){ const p=PLACES.find(x=>x.id===dp.dataset.delPlace); if(p&&confirm(`"${p.name}" устгах уу?`)) HLM.remove(p.id).then(()=>toast(`${p.name} устгагдлаа`)).catch(fail); return; }
+    const ce=q('[data-cf-edit]'); if(ce){ const ser=ce.dataset.cfEdit, it=HLM.items('collar').find(i=>serKey(i.data.serial)===serKey(ser)), c=[...ANI,...WAIT].find(x=>serKey(x.serial)===serKey(ser));
+      Object.assign(CF,{edit:it?it.id:'new',serial:ser,herd:(it&&it.data.herd)||(c&&c.h.id)||'sheep',tag:(it&&it.data.tag)||(c&&c.tag)||'',err:''}); renderPanel(true); pbody.scrollTop=0; return; }
+    if(q('[data-cf-cancel]')){ Object.assign(CF,{edit:null,serial:'',tag:'',err:''}); renderPanel(true); return; }
+    const cd=q('[data-cf-del]'); if(cd){ const it=HLM.item(cd.dataset.cfDel); if(it&&confirm(`${it.data.serial} хүзүүвчийн бүртгэлийг устгах уу?`)) HLM.remove(it.id).then(()=>toast('Хүзүүвчийн бүртгэл устгагдлаа')).catch(fail); return; }
+    const wt=q('[data-wait]'); if(wt){ TAB='settings'; renderPanel(true); return; }
+  });
+  HLM.on(()=>{ applyGeom(); drawGeo(); buildANI(); syncNotes(); const c=HLM.item('cfg'); if(c&&c.data.interval) CF.interval=c.data.interval;
+    const ae=document.activeElement; renderMap(); renderStatus(); renderPanel(!(ae&&pbody.contains(ae)&&/INPUT|SELECT|TEXTAREA/.test(ae.tagName))); renderTicks(); renderTracks(); renderHeat(); });
+  /* positions: the gateway keeps adding fixes, fetch them every minute */
+  setInterval(()=>{ if(document.hidden) return;
+    fetch('/api/farms/'+HLM.farmId+'/gps',{credentials:'same-origin'}).then(r=>r.ok?r.json():null).then(d=>{ if(!Array.isArray(d)) return; HLD.collars=d; buildANI(); renderAll(true); }).catch(()=>{}); },60000);
+}
 function centroid(ps){ return [ps.reduce((s,p)=>s+p[0],0)/ps.length, ps.reduce((s,p)=>s+p[1],0)/ps.length]; }
 function detailHTML(id){ const a=ANI.find(x=>x.id===id), s=statusOf(a,viewT), ll=LL(s.p);
   let walked=0, prev=posAt(a,viewT-720); const hours=[];
@@ -1271,18 +1450,19 @@ function detailHTML(id){ const a=ANI.find(x=>x.id===id), s=statusOf(a,viewT), ll
   const stTx=s.t;
   const nav=`https://www.google.com/maps/dir/?api=1&destination=${ll[0].toFixed(6)},${ll[1].toFixed(6)}`;
   return `<div class="det"><button class="back" data-back>‹ Бүх хүзүүвч</button>
-    <h2>${shapeHTML(a.h.sp,s.l==='camp'?'ok':s.l)}<span class="mono">${a.id}</span></h2><div class="sub">${a.h.sh}, ${a.h.name}</div>
+    <h2>${shapeHTML(a.h.sp,s.l==='camp'?'ok':s.l)}<span class="mono">${esc(a.id)}</span></h2><div class="sub">${a.h.sh}, ${a.h.name}</div>
     <div class="stbox ${s.l==='camp'?'':s.l}">${stTx}</div>
     <div class="kv"><span>Сүүлд илэрсэн</span><b>${agoTx(s.last)}</b></div>
-    <div class="kv"><span>Батарей</span><b>${batHTML(batOf(a))}</b></div>
-    <div class="kv"><span>Хил хүртэл</span><b>${inPoly(s.p,POLY)?fmM(s.e.d)+', '+s.e.seg.name:'Хилээс гадна'}</b></div>
-    <div class="kv"><span>Өвөлжөөнөөс</span><b>${fmM(dist(s.p,CAMPC))}</b></div>
+    ${REAL&&a.serial!==a.id?`<div class="kv"><span>Хүзүүвч</span><b class="mono">${esc(a.serial)}</b></div>`:''}
+    <div class="kv"><span>Батарей</span><b>${a.bat!=null?batHTML(batOf(a)):'—'}</b></div>
+    <div class="kv"><span>Хил хүртэл</span><b>${REAL&&!AREAS.length?'Хил зураагүй':inArea(s.p)?fmM(s.e.d)+', '+esc(s.e.seg.name):'Хилээс гадна'}</b></div>
+    <div class="kv"><span>Өвөлжөөнөөс</span><b>${REAL&&!CAMPR?'—':fmM(dist(s.p,REAL?CAMPR:CAMPC))}</b></div>
     <div class="kv"><span>Сүүлийн 12 цагт явсан</span><b>${fmM(walked)}</b></div>
     <div class="kv"><span>Координат</span><b class="mono">${ll[0].toFixed(5)}, ${ll[1].toFixed(5)}</b></div>
     <div class="act">Цаг тутмын хөдөлгөөн, 24 цаг</div><div class="bars">${hours.map(m=>`<i style="height:${Math.max(4,m/mx*100)}%"></i>`).join('')}</div>
     <div class="btns"><button class="btn" data-track aria-pressed="${showTrack}">Сүүлийн 6 цагийн мөр</button>
       <a class="btn pri" href="${nav}" target="_blank" rel="noopener">Чиглэл авах (Google Maps)</a>
-      <button class="btn" data-reg>Мал бүртгэлд нээх</button></div></div>`; }
+      ${REAL?'':'<button class="btn" data-reg>Мал бүртгэлд нээх</button>'}</div></div>`; }
 pbody.addEventListener('click',e=>{ const t=e.target;
   const r=t.closest('[data-id]'); const hb=t.closest('[data-herd]'); const ev=t.closest('.ev');
   if(t.closest('[data-back]')){ SEL=null; renderPanel(true); return; }
@@ -1301,10 +1481,10 @@ function renderStatus(){ const snap=snapshot(viewT);
   const inP=snap.filter(x=>x.s.l==='ok').length, inC=snap.filter(x=>x.s.l==='camp').length;
   let html='';
   if(!al.length&&!wn.length&&!of.length){
-    html=`<div class="s-ok"><svg width="30" height="30" viewBox="0 0 30 30"><circle cx="15" cy="15" r="15" fill="currentColor"/><path d="M9 15.5l4 4 8-9" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span><b>Бүх мал хүрээн дотор</b><small>${ANI.length} хүзүүвч хэвийн мэдээлж байна</small></span></div>`;
+    html=`<div class="s-ok"><svg width="30" height="30" viewBox="0 0 30 30"><circle cx="15" cy="15" r="15" fill="currentColor"/><path d="M9 15.5l4 4 8-9" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span><b>${REAL&&!ANI.length?'Хүзүүвч холбогдоогүй':'Бүх мал хүрээн дотор'}</b><small>${REAL&&!ANI.length?(WAIT.length?WAIT.length+' хүзүүвч анхны байршлаа хүлээж байна':'Тохиргоо хэсэгт хүзүүвч нэмнэ үү'):ANI.length+' хүзүүвч хэвийн мэдээлж байна'}</small></span></div>`;
   } else {
-    html=[...al.map(x=>['alarm',`${x.a.h.sh} ${x.a.id} хашаанаас гарлаа`,x]),...of.map(x=>['off',`${x.a.id} холбоо тасарсан`,x]),...wn.map(x=>['warn',`${x.a.id}: ${x.s.t}`,x])].slice(0,3)
-      .map(([l,tt,x])=>`<button class="al ${l}" data-id="${x.a.id}"><span class="ic">${l==='off'?'?':'!'}</span><span><b>${tt}</b><small>${l==='alarm'?x.s.t+', сүүлд '+agoTx(x.s.last):l==='off'?'Сүүлд мэдээлсэн газарт нь тэмдэглэсэн':x.a.h.name}</small></span><span class="go">Харах ›</span></button>`).join('');
+    html=[...al.map(x=>['alarm',`${x.a.h.sh} ${esc(x.a.id)} хашаанаас гарлаа`,x]),...of.map(x=>['off',`${esc(x.a.id)} холбоо тасарсан`,x]),...wn.map(x=>['warn',`${esc(x.a.id)}: ${x.s.t}`,x])].slice(0,3)
+      .map(([l,tt,x])=>`<button class="al ${l}" data-id="${esc(x.a.id)}"><span class="ic">${l==='off'?'?':'!'}</span><span><b>${tt}</b><small>${l==='alarm'?x.s.t+', сүүлд '+agoTx(x.s.last):l==='off'?'Сүүлд мэдээлсэн газарт нь тэмдэглэсэн':x.a.h.name}</small></span><span class="go">Харах ›</span></button>`).join('');
   }
   html+=`<div class="counts" style="padding-top:${al.length||wn.length||of.length?'10px':'0'}"><span>Хашаан дотор ${inP+inC}</span>${wn.length?`<span style="background:var(--warn-bg);color:var(--warn-ink)">Анхааруулга ${wn.length}</span>`:''}${of.length?`<span>Холбоогүй ${of.length}</span>`:''}${al.length?`<span style="background:var(--danger);color:#fff">Гадна ${al.length}</span>`:''}</div>`;
   const st=$('#status'); if(st._h!==html){ st.innerHTML=html; st._h=html; } }
@@ -1320,12 +1500,12 @@ function renderMap(){ const z=map.getZoom(), herdMode=z<14.5, snap=snapshot(view
   HERDS.forEach(h=>{ const xs=snap.filter(x=>x.a.h.id===h.id&&x.s.l!=='alarm'); if(!xs.length){ map.removeLayer(h.mk); return; }
     const l=worst(snap.filter(x=>x.a.h.id===h.id).map(x=>x.s.l)), ll=l==='camp'?'ok':l;
     h.mk.setLatLng(LL(centroid(xs.map(x=>x.s.p))));
-    const key=ll; if(h.key!==key){ h.key=key; h.mk.setIcon(L.divIcon({className:'',html:`<div class="herd lbl ${ll}">${h.sh} ${h.head}<small>${xs.length} хүзүүвч</small></div>`,iconSize:[0,0]})); }
+    const key=ll; if(h.key!==key){ h.key=key; h.mk.setIcon(L.divIcon({className:'',html:`<div class="herd lbl ${ll}">${h.sh}${h.head!=null?' '+h.head:''}<small>${xs.length} хүзүүвч</small></div>`,iconSize:[0,0]})); }
     if(herdMode&&!map.hasLayer(h.mk)) h.mk.addTo(map); if(!herdMode&&map.hasLayer(h.mk)) map.removeLayer(h.mk); });
   // fence segment the escaped animal crossed
   const al=snap.find(x=>x.s.l==='alarm'); SEGS.forEach(sg=>{ if(fenceLines[sg.id]) fenceLines[sg.id].setStyle({color:al&&al.s.e.seg.id===sg.id?'#FF4A3D':'#F2C230'}); });
   // track of the selected animal
-  if(SEL&&showTrack){ const a=ANI.find(x=>x.id===SEL); const pts=[]; const end=ST.lost&&ST.lost.id===a.id?Math.min(viewT,ST.lost.t):viewT; for(let t=end-360;t<=end;t+=5) pts.push(LL(posAt(a,t))); trackLine.setLatLngs(pts); trackCase.setLatLngs(pts); }
+  if(SEL&&showTrack){ const a=ANI.find(x=>x.id===SEL); const pts=[]; const end=!REAL&&ST.lost&&ST.lost.id===a.id?Math.min(viewT,ST.lost.t):viewT; for(let t=end-360;t<=end;t+=5) pts.push(LL(posAt(a,t))); trackLine.setLatLngs(pts); trackCase.setLatLngs(pts); }
   else { trackLine.setLatLngs([]); trackCase.setLatLngs([]); } }
 function renderTracks(){ allTracks.clearLayers(); if(!$('#tTracks').checked) return;
   ANI.forEach(a=>{ const pts=[]; for(let t=viewT-120;t<=viewT;t+=4) pts.push(LL(posAt(a,t))); L.polyline(pts,{color:'#FFFFFF',weight:1.6,opacity:0.75,interactive:false}).addTo(allTracks); }); }
@@ -1349,7 +1529,8 @@ $('#nowBtn').addEventListener('click',()=>{ live=true; playing=false; setPlay();
 function setPlay(){ $('#playIc').innerHTML=playing?'<path d="M4 2.5h3v11H4zM9 2.5h3v11H9z" fill="currentColor"/>':'<path d="M4 2.5v11l9-5.5z" fill="currentColor"/>'; $('#play').setAttribute('aria-label',playing?'Зогсоох':'Тоглуулах'); }
 $('#play').addEventListener('click',()=>{ if(live){ live=false; viewT=simNow-360; } playing=!playing; setPlay(); });
 
-/* scenarios */
+/* scenarios (prototype only: hidden in the real app) */
+if(REAL){ $('#testBtn').hidden=true; $('#test').hidden=true; }
 const pick=hid=>ANI.find(a=>a.h.id===hid);
 $('#testBtn').addEventListener('click',e=>{ e.stopPropagation(); const t=$('#test'); t.hidden=!t.hidden; $('#testBtn').setAttribute('aria-expanded',String(!t.hidden)); });
 document.addEventListener('click',e=>{ if(!$('#test').hidden&&!e.target.closest('#test,#testBtn')) $('#test').hidden=true; });
@@ -1374,31 +1555,39 @@ addEventListener('resize',fitFrame);
 
 /* ---------- user map notes ---------- */
 const NOTE_KEY='hl-gps-notes', notesG=L.layerGroup().addTo(map);
-let NOTES=[]; try{ NOTES=JSON.parse(localStorage.getItem(NOTE_KEY)||'[]')||[]; }catch(e){ NOTES=[]; }
-const saveNotes=()=>{ try{ localStorage.setItem(NOTE_KEY,JSON.stringify(NOTES.filter(n=>n.text).map(({mk,...n})=>n))); }catch(e){} };
+let NOTES=[]; if(!REAL) try{ NOTES=JSON.parse(localStorage.getItem(NOTE_KEY)||'[]')||[]; }catch(e){ NOTES=[]; }
+/* real: each note is an item 'note' {lat,lng,text,t}; saveNotes(n) stores that one note */
+const noteData=n=>({lat:+n.ll[0].toFixed(6),lng:+n.ll[1].toFixed(6),text:n.text.slice(0,140),t:n.t||Date.now()});
+const saveNotes=n=>{ if(REAL){ if(n&&n.text) HLM.save('note',n.id,noteData(n)).catch(fail); return; }
+  try{ localStorage.setItem(NOTE_KEY,JSON.stringify(NOTES.filter(n=>n.text).map(({mk,...n})=>n))); }catch(e){} };
+let noteSig='';
+function syncNotes(){ if(!REAL) return; const its=HLM.items('note').filter(i=>isFinite(i.data.lat)&&i.data.text);
+  const sig=JSON.stringify(its.map(i=>[i.id,i.data])); if(sig===noteSig) return; noteSig=sig;
+  NOTES.filter(n=>n.text).forEach(n=>notesG.removeLayer(n.mk)); NOTES=NOTES.filter(n=>!n.text);
+  its.forEach(i=>{ const n={id:i.id,ll:[i.data.lat,i.data.lng],text:i.data.text,t:i.data.t||0}; NOTES.push(n); drawNote(n); }); }
 const escH=x=>String(x).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'})[c]);
 const noteIcon=(n,fresh)=>L.divIcon({className:'',iconSize:[0,0],html:`<div class="unote${fresh?' new':''}"><span class="pn"><svg width="12" height="12" viewBox="0 0 12 12"><circle cx="6" cy="6" r="3" fill="#fff"/></svg></span>${n.text?`<span class="tx">${escH(n.text)}</span>`:''}</div>`});
 function drawNote(n,fresh){ n.mk=L.marker(n.ll,{icon:noteIcon(n,fresh),draggable:true,title:n.text||'Тэмдэглэгээ',zIndexOffset:500}).addTo(notesG);
   n.mk.on('click',()=>editNote(n));
-  n.mk.on('dragend',()=>{ const p=n.mk.getLatLng(); n.ll=[p.lat,p.lng]; saveNotes(); toast('Тэмдэглэгээний байршил шинэчлэгдлээ'); }); }
-function removeNote(n){ notesG.removeLayer(n.mk); NOTES=NOTES.filter(x=>x!==n); saveNotes(); }
+  n.mk.on('dragend',()=>{ const p=n.mk.getLatLng(); n.ll=[p.lat,p.lng]; saveNotes(n); toast('Тэмдэглэгээний байршил шинэчлэгдлээ'); }); }
+function removeNote(n){ notesG.removeLayer(n.mk); NOTES=NOTES.filter(x=>x!==n); if(REAL){ if(HLM.item(n.id)) HLM.remove(n.id).catch(fail); return; } saveNotes(); }
 function editNote(n){ const isNew=!n.text;
   const el=document.createElement('div'); el.className='nform';
   el.innerHTML=`<b>${isNew?'Шинэ тэмдэглэгээ':'Тэмдэглэгээ'}</b><textarea maxlength="140" placeholder="Жишээ: Худаг, эвдэрсэн шон, хортой өвс…">${escH(n.text)}</textarea>${n.t?`<small>${new Date(n.t).toLocaleString('mn-MN',{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'})}</small>`:''}<div class="bt"><button class="del" type="button">${isNew?'Болих':'Устгах'}</button><button class="ok" type="button">Хадгалах</button></div>`;
   const ta=el.querySelector('textarea'); let done=false;
   const pop=L.popup({className:'npop',offset:[0,-34],closeButton:false,autoPanPadding:[60,60],minWidth:230}).setLatLng(n.mk.getLatLng()).setContent(el).openOn(map);
-  const save=()=>{ const v=ta.value.trim(); if(!v){ ta.focus(); return; } done=true; n.text=v; n.t=n.t||Date.now(); n.mk.setIcon(noteIcon(n)); n.mk.options.title=v; saveNotes(); map.closePopup(pop); toast(isNew?'Тэмдэглэгээ нэмэгдлээ':'Тэмдэглэгээ хадгалагдлаа'); };
+  const save=()=>{ const v=ta.value.trim(); if(!v){ ta.focus(); return; } done=true; n.text=v; n.t=n.t||Date.now(); n.mk.setIcon(noteIcon(n)); n.mk.options.title=v; saveNotes(n); map.closePopup(pop); toast(isNew?'Тэмдэглэгээ нэмэгдлээ':'Тэмдэглэгээ хадгалагдлаа'); };
   el.querySelector('.ok').addEventListener('click',save);
   el.querySelector('.del').addEventListener('click',()=>{ done=true; removeNote(n); map.closePopup(pop); if(!isNew) toast('Тэмдэглэгээ устгагдлаа'); });
   ta.addEventListener('keydown',ev=>{ if(ev.key==='Enter'&&!ev.shiftKey){ ev.preventDefault(); save(); } if(ev.key==='Escape') map.closePopup(pop); });
   L.DomEvent.disableClickPropagation(el);
   pop.on('remove',()=>{ if(!done&&!n.text) removeNote(n); });
   setTimeout(()=>ta.focus(),60); }
-NOTES.forEach(n=>drawNote(n));
+NOTES.forEach(n=>drawNote(n)); syncNotes();
 let noting=false; const noteBtn=$('#noteBtn');
-function setNoting(on){ noting=on; noteBtn.setAttribute('aria-pressed',String(on)); $('#map').classList.toggle('noting',on); if(on) toast('Газрын зураг дээр дарж тэмдэглэгээ тавина уу'); }
+function setNoting(on){ if(on&&REAL){ DRAW=null; PLACING=null; renderDraw(); } noting=on; noteBtn.setAttribute('aria-pressed',String(on)); $('#map').classList.toggle('noting',on); if(on) toast('Газрын зураг дээр дарж тэмдэглэгээ тавина уу'); }
 noteBtn.addEventListener('click',()=>setNoting(!noting));
-map.on('click',e=>{ if(!noting) return; setNoting(false); const n={id:Date.now().toString(36),ll:[e.latlng.lat,e.latlng.lng],text:'',t:0}; NOTES.push(n); drawNote(n,true); editNote(n); });
+map.on('click',e=>{ if(!noting) return; setNoting(false); const n={id:REAL?HLM.newId('n'):Date.now().toString(36),ll:[e.latlng.lat,e.latlng.lng],text:'',t:0}; NOTES.push(n); drawNote(n,true); editNote(n); });
 addEventListener('keydown',e=>{ if(e.key==='Escape'&&noting) setNoting(false); });
 
 function toast(m){ const t=$('#toast'); t.textContent=m; t.classList.add('show'); clearTimeout(t._t); t._t=setTimeout(()=>t.classList.remove('show'),2400); }

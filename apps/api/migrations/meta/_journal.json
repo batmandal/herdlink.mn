@@ -29,6 +29,13 @@
       "when": 1797475794462,
       "tag": "0003_registry_rfid",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "6",
+      "when": 1797477284402,
+      "tag": "0004_module_store",
+      "breakpoints": true
     }
   ]
 }

@@ -1,6 +1,6 @@
 /* Runs before the HerdLink screens (public/legacy/app.js): loads the signed-in user's farm, and serves module pages
    together with their farm data when a module is opened. */
-import type { Me, Overview, Thresholds, Animal, RegistryAnimal, GpsCollar, Camera, CameraEvent } from '@herdlink/shared';
+import { STORE_MODULES, type Me, type Overview, type Thresholds, type Animal, type RegistryAnimal, type GpsCollar, type Camera, type CameraEvent, type ModData } from '@herdlink/shared';
 import { api, queryClient } from './api';
 
 type Boot = { me: Me; farm: Me['farms'][number]; ov: Overview; th: Thresholds; animals: Animal[] };
@@ -40,24 +40,38 @@ const MOD_DATA: Record<string, (farmId: string) => Promise<unknown>> = {
       .map((a) => ({ ...a, sp: SPECIES_KEY[a.species] ?? 'sheep' })),
   }),
   gps: async (f) => {
-    const [collars, herd] = await Promise.all([farmQ<GpsCollar[]>(f, 'gps', '/gps'), farmQ<RegistryAnimal[]>(f, 'registry', '/registry')]);
-    const heads: Record<string, number> = {};
-    for (const a of herd) { const k = SPECIES_KEY[a.species] ?? a.species; heads[k] = (heads[k] ?? 0) + 1; }
-    return { collars, heads };
+    const collars = await farmQ<GpsCollar[]>(f, 'gps', '/gps');
+    return { collars };
   },
   camera: (f) => farmQ<{ cameras: Camera[]; events: CameraEvent[] }>(f, 'cameras', '/cameras'),
 };
+/* every module page: who is looking, the herd size, and the page's own store (always fresh: pages edit it) */
+async function common(boot: Boot, id: string) {
+  const f = boot.farm.id;
+  const store = (STORE_MODULES as readonly string[]).includes(id)
+    ? await queryClient.fetchQuery({ queryKey: [f, 'mod', id], queryFn: () => api<ModData>(`/farms/${f}/mod/${id}${id === 'env' ? '?hours=168' : ''}`), staleTime: 0 })
+    : null;
+  const herd = await farmQ<RegistryAnimal[]>(f, 'registry', '/registry');
+  const heads: Record<string, number> = {};
+  for (const a of herd) if (a.exitAt == null) { const k = SPECIES_KEY[a.species] ?? a.species; heads[k] = (heads[k] ?? 0) + 1; }
+  return { farmId: f, farmName: boot.farm.name, role: boot.farm.role, user: boot.me.name, heads, store };
+}
 window.HL_MODDATA = {};
 /* the registry page saved something: drop cached farm data that depends on it */
 addEventListener('message', (e) => {
-  if ((e.data as { hl?: string } | null)?.hl !== 'registry-changed') return;
+  const m = (e.data as { hl?: string } | null)?.hl;
+  if (m !== 'registry-changed' && m !== 'mod-changed') return;
   void window.HL_BOOT_P.then((b) => { if (b) void queryClient.invalidateQueries({ queryKey: [b.farm.id] }); });
 });
 const pages = new Map<string, Promise<string>>();
 window.HL_MOD = async (id) => {
   if (!pages.has(id)) pages.set(id, fetch(`/mod/${id}.html`).then((r) => { if (!r.ok) throw new Error(String(r.status)); return r.text(); }));
   const boot = await window.HL_BOOT_P;
-  const [html, data] = await Promise.all([pages.get(id)!, boot && MOD_DATA[id] ? MOD_DATA[id](boot.farm.id) : null]);
-  window.HL_MODDATA[id] = data;
+  const [html, own, base] = await Promise.all([
+    pages.get(id)!,
+    boot && MOD_DATA[id] ? MOD_DATA[id](boot.farm.id) : null,
+    boot ? common(boot, id) : null,
+  ]);
+  window.HL_MODDATA[id] = base ? { ...base, ...(own as object | null) } : null;
   return html;
 };

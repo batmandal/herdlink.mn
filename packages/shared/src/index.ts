@@ -30,6 +30,9 @@ export const MODULES = {
   feed: { name: 'Өвс тэжээл' },
   gps: { name: 'Малын байршил' },
   camera: { name: 'Камер' },
+  gate: { name: 'Хаалга' },
+  env: { name: 'Хашааны орчин' },
+  drone: { name: 'Дрон' },
 } as const;
 export type ModuleId = keyof typeof MODULES;
 // no store yet: a new farm starts with these on
@@ -91,6 +94,25 @@ export function formatValue(metric: Metric, v: number): string {
 
 export const GATEWAY_OFFLINE_MS = 15 * 60 * 1000;
 
+/* ---------- module pages: what the farmer set up (items), what happened (logs), what sensors measured ---------- */
+/** modules whose page keeps its set-up and journal in the generic store */
+export const STORE_MODULES = ['water', 'fence', 'gate', 'env', 'feed', 'drone', 'gps', 'camera'] as const;
+export type StoreModule = (typeof STORE_MODULES)[number];
+const ident = z.string().trim().regex(/^[A-Za-z0-9_-]{1,40}$/, 'Буруу дугаар');
+/** a sensor: "<module>.<measure>" or "<module>.<measure>:<item id>", e.g. water.level:t1, env.temp:b2 */
+export const SENSOR_KEY = /^(water|fence|gate|env|feed|drone|gps|camera)\.[a-z0-9_]{1,30}(:[A-Za-z0-9_-]{1,40})?$/;
+const jsonData = z.record(z.string(), z.unknown()).refine((d) => JSON.stringify(d).length <= 16_000, 'Өгөгдөл хэт том байна');
+export const modItemInput = z.object({ kind: z.string().trim().regex(/^[a-z0-9_]{1,30}$/), data: jsonData });
+export const modLogInput = z.object({
+  kind: z.string().trim().regex(/^[a-z0-9_]{1,30}$/), item: ident.nullable().optional(),
+  ts: z.number().int().optional(), data: jsonData.default({}),
+});
+export type ModItem = { id: string; kind: string; data: Record<string, unknown>; updatedAt: number };
+export type ModLog = { id: string; kind: string; item: string | null; ts: number; data: Record<string, unknown>; by: string | null };
+/** last value and 5-minute history ([bucket, avg, min, max]) per sensor */
+export type ModSensor = { v: number; ts: number; h: [number, number, number, number][] };
+export type ModData = { module: StoreModule; items: ModItem[]; logs: ModLog[]; sensors: Record<string, ModSensor>; gateway: number | null };
+
 /* ---------- gateway ingest ---------- */
 export const ingestInput = z.object({
   readings: z
@@ -98,6 +120,11 @@ export const ingestInput = z.object({
     .max(500)
     .default([]),
   acks: z.array(z.object({ id: z.string(), ok: z.boolean() })).max(50).optional(),
+  /** any module sensor, see SENSOR_KEY; kept as 5-minute aggregates */
+  sensors: z.array(z.object({ key: z.string().regex(SENSOR_KEY), value: z.number().finite(), ts: z.number().int().optional() })).max(1000).optional(),
+  /** module events from devices (gate passages, drone flights, pump runs…) */
+  events: z.array(z.object({ module: z.enum(STORE_MODULES), kind: z.string().regex(/^[a-z0-9_]{1,30}$/), item: z.string().max(40).optional(),
+    ts: z.number().int(), data: z.record(z.string(), z.unknown()).optional() })).max(500).optional(),
   /** GPS collars: position fixes, collars are created on first report */
   gps: z.array(z.object({
     serial: z.string().trim().min(1).max(40),
