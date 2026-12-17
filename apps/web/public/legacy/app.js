@@ -2310,6 +2310,27 @@ if(HL_BOOT){ (function(){
   addEventListener('message',e=>{ if(!e.data||(e.data.hl!=='registry-changed'&&e.data.hl!=='mod-changed')) return;
     api(`/farms/${farmId}/overview`).then(ov=>{ ST.herd=ov.animals; const m=MODULES.find(x=>x.id==='registry'); if(m) m.baseMetric=`${ST.herd.toLocaleString('ru-RU')} толгой`; refresh(); }).catch(()=>{}); });
 
+  /* the board's live camera / map cards only for modules the farm has switched on */
+  { const _lo=liveOn; liveOn=function(){ return _lo()&&(isOn('camera')||isOn('gps')); };
+    const liveCards=()=>{ const cam=isOn('camera'), gps=isOn('gps');
+      lcamCard.classList.toggle('hl-off',!cam); mapCard.hidden=!gps;
+      if(!cam&&gps&&!isNarrow()) mapCard.style.top=(abH()+12)+'px'; };
+    const _rf=refresh; refresh=function(){ _rf(); liveCards(); liveVis(); }; liveCards(); }
+  /* reload on a module page: show home again once the module is open (or did not open) */
+  { const t0=Date.now(), deep=()=>{ if(modOpen||!settingsEl.hidden||!profileEl.hidden||!storeEl.hidden||Date.now()-t0>4000) document.documentElement.classList.remove('hl-deep'); else setTimeout(deep,100); }; deep(); }
+  /* the chosen day/night mode survives a reload */
+  { try{ const sv=localStorage.getItem('hl-phase'); if(sv==='day'||sv==='night'){ phaseMode=sv; document.querySelectorAll('.seg button').forEach(s=>s.setAttribute('aria-pressed',String(s.dataset.phase===sv))); applyPhase(); railStatus(); } }catch(_){}
+    const _ap=applyPhase; applyPhase=function(){ _ap(); try{ if(phaseMode==='auto') localStorage.removeItem('hl-phase'); else localStorage.setItem('hl-phase',phaseMode); }catch(_){} }; }
+  /* settings, profile and the store keep their place in the address, so a reload opens them again */
+  { const OV=[['settings',settingsEl],['profile',profileEl],['store',storeEl]];
+    const sync=()=>{ if(/^#m-/.test(location.hash)) return; const open=OV.find(([,el])=>!el.hidden);
+      const want=open?'#'+open[0]+(open[0]==='settings'&&typeof setCur==='string'?'-'+setCur:''):'';
+      if(location.hash!==want&&!(want===''&&!/^#(settings|profile|store)/.test(location.hash))) history.replaceState(null,'',location.pathname+location.search+want); };
+    const mo=new MutationObserver(sync); OV.forEach(([,el])=>mo.observe(el,{attributes:true,attributeFilter:['hidden']}));
+    document.getElementById('snav')&&document.getElementById('snav').addEventListener('click',()=>setTimeout(sync,0));
+    const m=location.hash.match(/^#(settings|profile|store)(?:-([a-z]+))?/);
+    if(m) setTimeout(()=>{ if(m[1]==='settings') openSettings(SETS.some(([k])=>k===m[2])?m[2]:undefined); else if(m[1]==='profile') openProfile(); else openStore(); },450); }
+
   /* a farm's own numbers only: no sensor yet → "—", never the sample figure */
   STATUS_DOT.none='var(--off)'; MET_COL.none=MET_COL.off;
   const NONE={water:'Мэдрэгчгүй',fence:'Мэдрэгчгүй',feed:'Бүртгэлгүй',camera:'Камергүй',gate:'Төхөөрөмжгүй',env:'Мэдрэгчгүй',drone:'Төхөөрөмжгүй',gps:'Хүзүүвчгүй'};

@@ -35,8 +35,9 @@ export const MODULES = {
   drone: { name: 'Дрон' },
 } as const;
 export type ModuleId = keyof typeof MODULES;
-// no store yet: a new farm starts with these on
-export const DEFAULT_MODULES: ModuleId[] = ['registry', 'water', 'fence', 'feed'];
+// a new farm starts with what works without devices (the registry, the feed journal); the rest turn on from the
+// store or by themselves when a gateway first sends that module's data
+export const DEFAULT_MODULES: ModuleId[] = ['registry', 'feed'];
 
 /* ---------- metrics & rules ---------- */
 export type Level = 'ok' | 'warn' | 'alarm';

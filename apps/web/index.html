@@ -13,6 +13,7 @@
 <!-- the original HerdLink look, unchanged: painted before any script runs -->
 <link rel="stylesheet" href="/src/legacy/legacy.css">
 <!-- TypeScript: session, farm data, module data, React islands -->
+<script>/* reload on a module page: keep the home screen from flashing before the module opens */if(/^#(m-[a-z]+|settings|profile|store)/.test(location.hash))document.documentElement.classList.add('hl-deep');try{var _ph=localStorage.getItem('hl-phase');if(_ph==='night'||_ph==='day'){document.documentElement.dataset.theme=_ph==='night'?'dark':'light';document.documentElement.dataset.phase=_ph;}}catch(_){}</script>
 <script type="module" src="/src/boot.ts"></script>
 </head>
 <body>
