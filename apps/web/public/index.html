@@ -4027,6 +4027,10 @@ if(HL_BOOT){ (function(){
   const lo=umenu.querySelector('[data-logout]'); lo.hidden=false;
   lo.addEventListener('click',()=>api('/auth/logout',{method:'POST'}).finally(()=>location.replace('/login')));
 
+  /* old addresses from the first version open the matching place here */
+  if(location.pathname==='/settings'){ history.replaceState(null,'','/'); openSettings('users'); }
+  else if(location.pathname!=='/'){ history.replaceState(null,'','/'); }
+
   /* no weather source yet: show the clock and the farm, hide the sample forecast */
   document.getElementById('wxTemp').hidden=true; document.querySelector('#wxBtn svg').style.display='none';
   document.querySelector('#wxBtn .d span').textContent=B.farm.name; document.getElementById('alertBtn').hidden=true;
