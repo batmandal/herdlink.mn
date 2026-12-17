@@ -2789,6 +2789,26 @@ if(HL_BOOT){ (function(){
         if(t==='Аюулгүй байдал') c.querySelectorAll('.pf-row').forEach((r,i)=>{ r.innerHTML=i===0?'<span>Нэвтрэлт<small>Утасны дугаар, нууц үг</small></span><span class="pf-role">Идэвхтэй</span>'
           :i===1?'<span>PIN, хоёр шаттай баталгаажуулалт<small>Хараахан боломжгүй</small></span><span class="pf-role">Удахгүй</span>':'<span>Нэвтэрсэн төхөөрөмж<small>Энэ төхөөрөмж</small></span><b>1</b>'; });
         if(t==='Сүүлийн үйл ажиллагаа'&&!c.querySelector('.pf-list li')) c.querySelector('.pf-list').innerHTML='<li><span class="dot2 ok"></span><span class="tx"><b>Үйл ажиллагаа алга</b><small>Мал бүртгэх, дохио хүлээн авахад энд гарна</small></span></li>'; }); }; }
+
+  /* ---- a new farm: the calm card becomes "first steps" until the farm has animals, feed and a gateway ---- */
+  { const steps=()=>{ const own=ROLE==='owner', reg=typeof REG!=='undefined'?REG.total:(ST.herd||0);
+      const extra=MODULES.filter(m=>isOn(m.id)&&!['registry','feed'].includes(m.id)).length;
+      return [
+        {k:'registry',t:'Малаа бүртгэх',d:reg?`${reg.toLocaleString('ru-RU')} мал бүртгэлтэй`:'Ээмэг эсвэл RFID-аар',done:reg>0},
+        {k:'feed',t:'Тэжээлээ оруулах',d:MODSUM.feed?'Нөөц бүртгэгдсэн':'Өвс, тэжээлийн нөөц',done:!!MODSUM.feed},
+        own&&{k:'devices',t:'Gateway холбох',d:ST.neverSeen?'Мэдрэгч, камер, хүзүүвчийн өгөгдөлд':'Холбогдсон',done:!ST.neverSeen},
+        own&&{k:'store',t:'Модуль нэмэх',d:extra?`${extra} модуль нэмсэн`:'Ус, хашаа, камер, GPS…',done:extra>0},
+      ].filter(Boolean); };
+    const go=k=>{ if(k==='devices') openSettings('devices'); else if(k==='store') openStore(); else goModule(k,modEl(k)); };
+    const _rh=renderHome; renderHome=function(list){ _rh(list); if(list.length||!ST.neverSeen) return;
+      const h=hwrap.querySelector('.hcalm'); if(!h) return; const st=steps(), n=st.filter(x=>x.done).length;
+      h.classList.add('hl-start');
+      h.querySelector('.when').textContent=`Эхлэх · ${n}/${st.length}`;
+      h.querySelector('h3').textContent=n?'Үргэлжлүүлье':'Аж ахуйгаа тохируулъя';
+      h.querySelector('.sub').textContent='Эдгээрийг хийсний дараа энд асуудал, мэдрэгчийн утга гарна.';
+      const v=h.querySelector('.vit'); v.innerHTML=st.map((x,i)=>`<button type="button" class="hl-step${x.done?' done':''}" data-step="${x.k}"><span class="n">${x.done?'✓':i+1}</span><span class="t"><b>${x.t}</b><small>${x.d}</small></span></button>`).join('');
+      if(!v.dataset.hlStep){ v.dataset.hlStep='1'; v.addEventListener('click',e=>{ const b=e.target.closest('[data-step]'); if(b) go(b.dataset.step); }); } }; }
+
 })(); }
 
 refresh();

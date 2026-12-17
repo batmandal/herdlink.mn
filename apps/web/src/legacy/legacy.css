@@ -1589,3 +1589,16 @@ body.live .dock{top:auto;bottom:calc(env(safe-area-inset-bottom,0px) + 16px)}
 .hl-deep #home{visibility:hidden}
 /* board cards of modules the farm has not switched on */
 .lv.hl-off{visibility:hidden;height:0!important;min-height:0!important;padding:0!important;border:0!important;overflow:hidden}
+
+/* first steps on a new farm's home card */
+.hcalm.okc.hl-start{grid-template-columns:minmax(0,1fr) 300px}
+.hcalm.okc.hl-start .vit{padding:6px 8px}
+.hl-step{display:flex;align-items:center;gap:12px;width:100%;padding:10px 8px;border:0;border-top:1px solid rgba(30,51,38,.1);background:none;text-align:left;cursor:pointer;font:inherit;color:#1E3326;border-radius:10px}
+.hl-step:first-child{border-top:0}
+.hl-step:hover{background:rgba(31,90,67,.07)}
+.hl-step .n{flex:none;width:28px;height:28px;border-radius:50%;display:grid;place-items:center;font-weight:700;font-size:14px;background:#1F5A43;color:#fff}
+.hl-step.done .n{background:#DCE8DC;color:#1F5A43}
+.hl-step .t{display:flex;flex-direction:column;min-width:0}
+.hl-step b{font-size:15px;font-weight:700} .hl-step small{font-size:12.5px;color:#5B6A60}
+.hl-step.done b{color:#5B6A60;text-decoration:line-through;text-decoration-thickness:1px}
+@media (max-width:720px){ .hcalm.okc.hl-start .vit{display:flex;flex-direction:column;padding:4px 6px} }
