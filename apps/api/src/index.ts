@@ -34,7 +34,13 @@ async function body<S extends z.ZodType>(c: C, schema: S): Promise<z.infer<S>> {
 
 app.onError((err, c) => {
   if (err instanceof HTTPException) return c.json({ error: err.message }, err.status);
-  console.error(err);
+  const cause = String((err as { cause?: unknown }).cause ?? err.message);
+  console.error(err.message.slice(0, 200), '| cause:', cause.slice(0, 300));
+  // D1 briefly overloaded / reset: tell the client to retry instead of a hard failure
+  if (/overload|too many|queue|reset|timeout|network connection lost/i.test(cause)) {
+    c.header('Retry-After', '1');
+    return c.json({ error: 'Сервер түр завгүй байна, дахин оролдоно уу' }, 503);
+  }
   return c.json({ error: 'Серверийн алдаа гарлаа' }, 500);
 });
 
