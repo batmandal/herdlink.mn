@@ -36,6 +36,13 @@
       "when": 1797477284402,
       "tag": "0004_module_store",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "6",
+      "when": 1798032217955,
+      "tag": "0005_animal_regno",
+      "breakpoints": true
     }
   ]
 }

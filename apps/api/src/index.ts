@@ -226,6 +226,7 @@ app.post('/farms/:farmId/modules', async (c) => {
 const toRegistry = (a: typeof t.animals.$inferSelect): RegistryAnimal => ({
   ...toAnimal(a), breed: a.breed, color: a.color, eid: a.eid, birthDate: a.birthDate, damId: a.damId, sireId: a.sireId,
   castrated: a.castrated, origin: a.origin, exitAt: a.exitAt, exitReason: a.exitReason, exitNote: a.exitNote, exitBuyer: a.exitBuyer, exitPrice: a.exitPrice,
+  regNo: a.regNo,
 });
 const uniqueMsg = (e: unknown) => /eid/i.test(String((e as { cause?: unknown })?.cause ?? e))
   ? 'Энэ RFID ээмэг өөр малд бүртгэлтэй байна' : 'Энэ ээмгийн дугаар бүртгэлтэй байна';
@@ -292,7 +293,9 @@ app.post('/farms/:farmId/animals', async (c) => {
   const row = { id: crypto.randomUUID(), farmId: c.var.farmId, tag: inp.tag, species: inp.species, sex: inp.sex,
     birthYear: inp.birthYear ?? (inp.birthDate ? new Date(inp.birthDate).getFullYear() : null), name: inp.name || null, note: inp.note || null,
     eid: inp.eid ?? null, breed: inp.breed || null, color: inp.color || null, birthDate: inp.birthDate ?? null,
-    damId: inp.damId ?? null, sireId: inp.sireId ?? null, castrated: inp.castrated ?? false, origin: inp.origin || null, createdAt: Date.now() };
+    damId: inp.damId ?? null, sireId: inp.sireId ?? null, castrated: inp.castrated ?? false, origin: inp.origin || null, createdAt: Date.now(),
+    // next number of this farm, taken in the same statement (D1 runs one write at a time, so two can not get the same)
+    regNo: sql<number>`(SELECT coalesce(max(reg_no), 0) + 1 FROM animals WHERE farm_id = ${c.var.farmId})` };
   try { await db(c).insert(t.animals).values(row); }
   catch (e) { if (isUnique(e)) fail(409, uniqueMsg(e)); throw e; }
   const [saved] = await db(c).select().from(t.animals).where(eq(t.animals.id, row.id));
@@ -495,7 +498,11 @@ async function ingestModules(c: C, farmId: string, inp: z.output<typeof ingestIn
   for (const k of inp.cameras ?? [])
     stmts.push(d.insert(t.cameras).values({ farmId, id: k.id, name: k.name, scene: k.scene ?? 'pen', online: k.online ?? true })
       .onConflictDoUpdate({ target: [t.cameras.farmId, t.cameras.id], set: { name: k.name, online: k.online ?? true, ...(k.scene && { scene: k.scene }) } }));
-  const reads = (inp.rfid ?? []).map((r) => ({ eid: parseEid(r.eid), ts: r.ts, source: r.reader ?? 'gateway' })).filter((r) => r.eid && ok(r.ts));
+  // UHF gate readers report a tag many times a second while it is in range: keep one read per tag and reader per 30 s
+  const seen = new Map<string, number>();
+  const reads = (inp.rfid ?? []).map((r) => ({ eid: parseEid(r.eid), ts: r.ts, source: r.reader ?? 'gateway' }))
+    .filter((r) => r.eid && ok(r.ts)).sort((a, b) => a.ts - b.ts)
+    .filter((r) => { const k = r.eid + '|' + r.source, p = seen.get(k); if (p !== undefined && r.ts - p < 30_000) return false; seen.set(k, r.ts); return true; });
   if (reads.length) {
     turnOn.push('registry');
     fixStmts.push(c.env.DB.prepare(`INSERT OR IGNORE INTO rfid_reads (farm_id, eid, ts, source) SELECT ?1, value->>0, value->>1, value->>2 FROM json_each(?2)`)

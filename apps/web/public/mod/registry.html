@@ -578,7 +578,9 @@ let R=mulberry(20261016);
 const ri=(a,b)=>a+Math.floor(R()*(b-a+1)),pick=a=>a[Math.floor(R()*a.length)];
 const pad=(n,l=2)=>String(n).padStart(l,'0');
 const fD=d=>`${d.getFullYear()}.${pad(d.getMonth()+1)}.${pad(d.getDate())}`;
-const fE=e=>`${e.slice(0,3)} ${e.slice(3,7)} ${e.slice(7,11)} ${e.slice(11)}`;
+/* FDX-B: 496 0000 1234 5678; UHF EPC: 24 hex in groups of four */
+const fE=e=>!e?'':/^\d{15}$/.test(e)?`${e.slice(0,3)} ${e.slice(3,7)} ${e.slice(7,11)} ${e.slice(11)}`:e.replace(/(.{4})(?=.)/g,'$1 ');
+const hlSid=n=>'HL-'+String(n).padStart(5,'0');
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const pct=v=>(v*100).toFixed(v>=.1||v===0?0:1)+'%';
@@ -644,7 +646,7 @@ if(HLREAL){ ALL.length=0; const byId=new Map(); const seqs={};
   window.HL_DATA.animals.forEach((r,i)=>{ const sp=SP[r.sp]?r.sp:'sheep', by=r.birthYear||new Date(r.birthDate||r.createdAt).getFullYear();
     const bd=new Date(r.birthDate||new Date(by,3,1).getTime());
     const a={ord:i,sp,sex:r.sex==='эм'?'F':'M',bd,by,wf:1,color:r.color||'—',seq:parseInt(String(r.tag).replace(/\D/g,''),10)||(seqs[sp]=(seqs[sp]||0)+1),kids:[],ev:[],photos:[null,null,null,null],
-      breed:r.breed||'—',tag:r.tag,eid:r.eid||'',sid:'HL-'+by+'-'+pad(i,5),reg:new Date(r.createdAt),active:true,hlId:r.id,_dam:r.damId,_sire:r.sireId,note:r.note};
+      breed:r.breed||'—',tag:r.tag,eid:r.eid||'',sid:r.regNo?hlSid(r.regNo):'—',reg:new Date(r.createdAt),active:true,hlId:r.id,_dam:r.damId,_sire:r.sireId,note:r.note};
     a.mark=r.note||r.name||''; if(r.castrated) a.cast=true; a._w=[];
     if(r.exitAt){ a.exit=new Date(r.exitAt); a.exitR=r.exitReason||'Гарсан'; a.exitNote=r.exitNote; a.exitBuyer=r.exitBuyer; a.exitPrice=r.exitPrice; a.exitUser=true; }
     a._origin=r.origin; ALL.push(a); byId.set(r.id,a); });
@@ -840,6 +842,7 @@ function qMatch(a,q){if(!q)return{ok:true};const ql=q.toLowerCase(),qd=q.replace
   const tg=a.tag.toLowerCase().replace('-','');
   if(tg.includes(qt))return{ok:true,tag:true};
   if(qd.length>=4&&a.eid.includes(qd))return{ok:true,why:'RFID'};
+  {const qh=q.toUpperCase().replace(/[\s-]/g,'');if(qh.length>=4&&/^[0-9A-F]+$/.test(qh)&&a.eid.includes(qh))return{ok:true,why:'RFID'};}
   if(a.sid.toLowerCase().replace(/-/g,'').includes(qt)&&qt.length>=3)return{ok:true,why:'Тусгай дугаар'};
   if(qt.length>=3){const pm=p=>{if(!p)return false;const t=p.tag.toLowerCase().replace('-','');return t===qt||(/^\d+$/.test(qt)&&+t.replace(/\D/g,'')===+qt);};if(pm(a.dam))return{ok:true,why:'Эх нь '+a.dam.tag};if(pm(a.sire))return{ok:true,why:'Эцэг нь '+a.sire.tag};}
   if(ql.length>=2&&a.color.toLowerCase().includes(ql))return{ok:true,why:'Зүс'};
@@ -1098,7 +1101,7 @@ function renderForm(){const f=S.form,ed=f.mode==='edit',s=f.sp?SP[f.sp]:null;con
   const sires=s?ALL.filter(a=>a.active&&!a.exit&&a.sp===f.sp&&a.isSire):[];
   $('#fwrap').innerHTML=`<div class="fcols"><div>
    <div class="fsec"><h3>Таних тэмдэг</h3><p>RFID ээмгийг уншуулахад дугаар автоматаар бөглөгдөнө.</p>
-    <label class="fl" for="fEid">RFID</label><div class="idrow"><input class="inp m" id="fEid" value="${f.eid?fE(f.eid):''}" placeholder="${window.HLP?'Уншуулах эсвэл 15 оронтой дугаар':'Уншуулаагүй'}" ${window.HLP?'inputmode="numeric"':'readonly'} aria-invalid="${!!f.err.eid}"><button class="btn" id="fScan" ${ed&&!window.HLP?'disabled':''}>${ed&&window.HLP?'Ээмэг солих':'Уншуулах'}</button></div>${E('eid')}
+    <label class="fl" for="fEid">RFID</label><div class="idrow"><input class="inp m" id="fEid" value="${f.eid?fE(f.eid):''}" placeholder="${window.HLP?'Уншуулах эсвэл дугаараа оруулах':'Уншуулаагүй'}" ${window.HLP?'inputmode="numeric"':'readonly'} aria-invalid="${!!f.err.eid}"><button class="btn" id="fScan" ${ed&&!window.HLP?'disabled':''}>${ed&&window.HLP?'Ээмэг солих':'Уншуулах'}</button></div>${E('eid')}
     <div class="f2"><div><label class="fl" for="fTag">Ээмэгний дугаар</label><input class="inp m" id="fTag" value="${esc(f.tag)}" ${ed?'readonly':''} placeholder="${s?nextTag(f.sp):'Эхлээд төрлөө сонгоно'}" aria-invalid="${!!f.err.tag}">${E('tag')}</div>
      <div><label class="fl">Тусгай дугаар</label><input class="inp m" value="${ed?f.a.sid:'Хадгалахад олгогдоно'}" readonly style="color:var(--ink3)"></div></div></div>
    <div class="fsec"><h3>Үндсэн мэдээлэл</h3>
@@ -1133,7 +1136,7 @@ $('#fwrap').addEventListener('click',e=>{const f=S.form;if(!f)return;const t=e.t
   if('fCert' in t.dataset){const tmp={};S.certFor=tmp;const old=$('#certIn').onchange;$('#certIn').onchange=async ev=>{const fl=ev.target.files[0];ev.target.value='';$('#certIn').onchange=old;if(!fl)return;const img=fl.type.startsWith('image/')?await shrink(fl,1400):null;f.cert={kind:'Оруулсан гэрчилгээ',file:fl.name,img,date:new Date()};renderForm();};$('#certIn').click();}});
 $('#fwrap').addEventListener('change',e=>{if(['fDam','fSire'].includes(e.target.id)){readForm();renderForm();}});
 $('#fSave').onclick=()=>{const f=S.form;readForm();f.err={};const ed=f.mode==='edit';
-  if(window.HLP&&f.eid&&!/^\d{15}$/.test(f.eid))f.err.eid='RFID дугаар 15 оронтой байна.';
+  if(window.HLP&&f.eid&&HLP.parseEid(f.eid)!==f.eid)f.err.eid='RFID дугаар буруу байна: 15 оронтой (FDX-B) эсвэл 24 тэмдэгттэй (UHF) байна.';
   if(!ed){if(!f.eid)f.err.eid='RFID ээмгийг уншуулна уу. Ээмэггүй бол эхлээд ээмэг зүүнэ.';if(!f.sp)f.err.sp='Төрөл зүйлээ сонгоно уу.';
     if(!f.tag&&f.sp)f.tag=nextTag(f.sp);if(f.tag&&ALL.some(a=>a.tag.toLowerCase()===f.tag.toLowerCase()))f.err.tag=`${f.tag} дугаар өөр малд бүртгэлтэй байна.`;
     if(f.eid&&ALL.some(a=>a.eid===f.eid)){const o=ALL.find(a=>a.eid===f.eid);f.err.eid=`Энэ RFID ${o.tag}-д бүртгэлтэй байна.`;}
@@ -1147,7 +1150,7 @@ $('#fSave').onclick=()=>{const f=S.form;readForm();f.err={};const ed=f.mode==='e
     if(ed){a=f.a;if(f.eid&&f.eid!==a.eid){EIDS.delete(a.eid);a.eid=f.eid;EIDS.add(f.eid);}a.breed=f.breed;a.color=f.color;a.mark=f.mark;a.sex=f.sex==='F'?'F':'M';a.cast=f.sex==='C';if(f.photos.some((p,i)=>p!==a.photos[i]))a.model=null;a.photos=f.photos.slice();a.cert=f.cert;}
     else{const s=SP[f.sp],bd=new Date(f.bdate+'T09:00');a={ord:ORD++,sp:f.sp,sex:f.sex==='F'?'F':'M',cast:f.sex==='C',bd,by:bd.getFullYear(),wf:1,color:f.color,seq:+f.tag.replace(/\D/g,'')||1,tag:f.tag,eid:f.eid,breed:f.breed,kids:[],ev:[],photos:f.photos.slice(),active:true,reg:new Date(),mark:f.mark,cert:f.cert,
       dam:f.origin==='born'?f.dam:null,sire:f.origin==='born'?f.sire:null,origin:f.origin==='born'?'Манайд төрсөн':`Худалдаж авсан, ${f.seller}`};
-      a.sid='HL-'+a.by+'-'+pad(a.ord,5);a._w=[];if(a.dam){a.dam.kids.push(a);a.comp='Хүндрэлгүй';}if(a.sire)a.sire.kids.push(a);EIDS.add(a.eid);ALL.push(a);IDX.set(a.ord,a);if(rec)a.hlId=rec.id;}
+      a.sid='HL-'+a.by+'-'+pad(a.ord,5);a._w=[];if(a.dam){a.dam.kids.push(a);a.comp='Хүндрэлгүй';}if(a.sire)a.sire.kids.push(a);EIDS.add(a.eid);ALL.push(a);IDX.set(a.ord,a);if(rec){a.hlId=rec.id;if(rec.regNo)a.sid=hlSid(rec.regNo);}}
     if(a.photos.filter(Boolean).length===4&&!ed)a.building=false;
     toast(ed?`${a.tag} хадгалагдлаа`:`${a.tag} бүртгэгдлээ`);S.form=null;
     S.dirty=true;if(ed){nav('back',()=>{S.stack.pop();go(S.stack[S.stack.length-1],false);});}else{nav('fwd',()=>{S.stack=[{p:'list'}];go({p:'det',id:a.ord});});}})

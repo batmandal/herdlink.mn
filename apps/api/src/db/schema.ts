@@ -63,8 +63,11 @@ export const animals = sqliteTable('animals', {
   exitNote: text('exit_note'),
   exitBuyer: text('exit_buyer'),
   exitPrice: integer('exit_price'),
+  // the farm's own registration number (HL-00001…): given once, never reused or changed, independent of tags and chips
+  regNo: integer('reg_no'),
   createdAt: ts('created_at').notNull(),
-}, (t) => [uniqueIndex('animals_farm_tag').on(t.farmId, t.tag), uniqueIndex('animals_farm_eid').on(t.farmId, t.eid)]);
+}, (t) => [uniqueIndex('animals_farm_tag').on(t.farmId, t.tag), uniqueIndex('animals_farm_eid').on(t.farmId, t.eid),
+  uniqueIndex('animals_farm_regno').on(t.farmId, t.regNo)]);
 
 /* every ear tag a fixed reader saw (counts at the pen entrance) */
 export const rfidReads = sqliteTable('rfid_reads', {

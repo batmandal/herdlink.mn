@@ -174,4 +174,29 @@ await check('a large count (1500 reads) is stored in one post', async () => {
   eq(r.status, 200, await r.text());
   eq((await own(`/farms/${farm}/rfid?since=${t0 - 2000}`)).d.filter((x) => x.eid.startsWith('496000')).length, 1500);
 });
+await check('UHF chip (24-hex EPC) registers, and the same chip cannot go on a second animal', async () => {
+  const epc = '0000000000000000' + Math.floor(Math.random() * 0xffffffff).toString(16).toUpperCase().padStart(8, '0');
+  const a = await own(`/farms/${farm}/animals`, 'POST', { tag: 'UHF-1', species: 'хонь', sex: 'эм', eid: epc.toLowerCase() });
+  eq(a.s, 201, JSON.stringify(a.d)); eq(a.d.eid, epc);
+  const b = await own(`/farms/${farm}/animals`, 'POST', { tag: 'UHF-2', species: 'хонь', sex: 'эм', eid: epc });
+  eq(b.s, 409); ok(/RFID/.test(b.d.error), b.d.error);
+  eq((await own(`/farms/${farm}/animals`, 'POST', { tag: 'UHF-3', species: 'хонь', sex: 'эм', eid: '0000000000000000000000000000000B28' })).s, 400);
+});
+await check('every animal gets the next registration number, and keeps it', async () => {
+  const x = await own(`/farms/${farm}/animals`, 'POST', { tag: 'REG-1', species: 'ямаа', sex: 'эм' });
+  const y = await own(`/farms/${farm}/animals`, 'POST', { tag: 'REG-2', species: 'ямаа', sex: 'эр' });
+  ok(x.d.regNo > 0, 'regNo ' + x.d.regNo); eq(y.d.regNo, x.d.regNo + 1);
+  const p = await own(`/farms/${farm}/animals/${x.d.id}`, 'PATCH', { tag: 'REG-1b', eid: null });
+  eq(p.s, 200); eq((await own(`/farms/${farm}/registry`)).d.find((a) => a.id === x.d.id).regNo, x.d.regNo);
+  const top2 = Math.max(0, ...(await other(`/farms/${farm2}/registry`)).d.map((a) => a.regNo || 0));
+  const n2 = await other(`/farms/${farm2}/animals`, 'POST', { tag: 'N-1', species: 'хонь', sex: 'эм' });
+  eq(n2.d.regNo, top2 + 1, 'numbers are per farm');
+});
+await check('a UHF gate reader repeating a tag is stored once per 30 s', async () => {
+  const t0 = Date.now() - 120_000, epc = 'E28011700000020' + String(Math.floor(Math.random() * 1e9)).padStart(9, '0');
+  const rf = Array.from({ length: 200 }, (_, i) => ({ eid: epc, ts: t0 + i * 10, reader: 'gate' }))   // 2 s in range
+    .concat([{ eid: epc, ts: t0 + 45_000, reader: 'gate' }]);                                       // back 45 s later
+  eq((await ingest({ rfid: rf })).status, 200);
+  eq((await own(`/farms/${farm}/rfid?since=${t0 - 1}`)).d.filter((x) => x.eid === epc).length, 2);
+});
 console.log(`\n${passed} passed`);

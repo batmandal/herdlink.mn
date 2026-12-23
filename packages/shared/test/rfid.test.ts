@@ -15,6 +15,18 @@ describe('parseEid: what RFID readers send', () => {
   ])('%j → %s', (raw, want) => expect(parseEid(raw)).toBe(want));
 
   it.each([['98200012345678'], ['9820001234567890'], ['abc'], [''], ['1234 5678']])('rejects %j', (raw) => expect(parseEid(raw)).toBeNull());
+
+  // UHF EPC Gen2 (fixed gate readers, some handhelds): 96-bit EPC = 24 hex characters
+  it.each([
+    ['000000000000000000000214', '000000000000000000000214'], // all digits, but no country code: EPC, not FDX-B 000000000000214
+    ['000000000000000000000B28', '000000000000000000000B28'],
+    ['000000000000000000002bfc\r\n', '000000000000000000002BFC'],
+    ['E280 1170 0000 0208 0C6B 1D53', 'E2801170000002080C6B1D53'],
+    ['EPC:E2801170000002080C6B1D53', 'E2801170000002080C6B1D53'],
+    ['E2801170000002080C6B1D53AABBCCDD', 'E2801170000002080C6B1D53AABBCCDD'], // 128-bit
+    ['000000000496000012345678', '496000012345678'],          // FDX-B reader padding to 24 digits stays FDX-B
+  ])('UHF %j → %s', (raw, want) => expect(parseEid(raw)).toBe(want));
+  it.each([['0000000000000000000000000000000B28'], ['00000000000000000000B28'], ['000000000000000']])('rejects broken read %j', (raw) => expect(parseEid(raw)).toBeNull());
 });
 
 describe('animal input', () => {

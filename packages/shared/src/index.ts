@@ -151,19 +151,29 @@ export const SPECIES = ['хонь', 'ямаа', 'үхэр', 'адуу', 'тэм�
 /* ---------- RFID ear tags (ISO 11784/11785 FDX-B / HDX: 3-digit country or maker code + 12-digit national id) ---------- */
 /** Pull a 15-digit animal EID out of whatever a reader sends:
  *  "982000123456789", "982 000123456789", "982_000123456789", "LA 982 000123456789", "0982000123456789\r\n", "A00000982000123456789"… */
+/**
+ * The chip number a reader sends, normalised; null when it is not one.
+ * - ISO 11784/11785 FDX-B / HDX animal tags (134.2 kHz): 15 digits, e.g. 496000012345678. Readers add spaces, dashes,
+ *   prefixes or leading zeros.
+ * - UHF EPC Gen2 tags (860–960 MHz, fixed gate readers): 24 or 32 hex characters, kept as upper-case hex.
+ * A line that is neither (two reads run together, a cut-off read) is rejected.
+ */
 export function parseEid(raw: string): string | null {
-  const groups = raw.match(/\d[\d _-]*\d/g);
-  if (!groups) return null;
-  for (const g of groups) {
+  const s = String(raw), h = s.trim().replace(/^EPC[:\s]*/i, '').replace(/[\s_-]/g, '');
+  const fdxPadded = (d: string) => d.length > 15 && /^0+$/.test(d.slice(0, d.length - 15)) && !d.slice(-15).startsWith('000');
+  if (/^(?:[0-9A-Fa-f]{24}|[0-9A-Fa-f]{32})$/.test(h)) return /^\d+$/.test(h) && fdxPadded(h) ? h.slice(-15) : h.toUpperCase();
+  for (const g of s.match(/\d[\d _-]*\d/g) ?? []) {
     const d = g.replace(/[ _-]/g, '');
-    if (d.length === 15) return d;
-    if (d.length > 15 && /^0+$/.test(d.slice(0, d.length - 15))) return d.slice(-15); // zero-padded
+    if (d.length === 15 && !/^0+$/.test(d)) return d; // all zeros: a reader glitch, not a tag
+    if (fdxPadded(d)) return d.slice(-15);
   }
   return null;
 }
+export const isEpc = (eid: string) => !/^\d{15}$/.test(eid);
+export const EID_FORMAT_MSG = 'RFID дугаар буруу байна: 15 оронтой (FDX-B) эсвэл 24 тэмдэгттэй (UHF) байна';
 export const eidSchema = z.string().trim().transform((v, ctx) => {
   const e = parseEid(v);
-  if (!e) { ctx.addIssue({ code: 'custom', message: 'RFID дугаар 15 оронтой байна' }); return z.NEVER; }
+  if (!e) { ctx.addIssue({ code: 'custom', message: EID_FORMAT_MSG }); return z.NEVER; }
   return e;
 });
 
@@ -221,6 +231,8 @@ export type RegistryAnimal = Animal & {
   breed: string | null; color: string | null; eid: string | null; birthDate: number | null; damId: string | null; sireId: string | null;
   castrated: boolean; origin: string | null;
   exitAt: number | null; exitReason: string | null; exitNote: string | null; exitBuyer: string | null; exitPrice: number | null;
+  /** the farm's own registration number, shown as HL-00001 */
+  regNo: number | null;
 };
 export type RfidRead = { eid: string; ts: number; source: string };
 export type GpsCollar = { id: string; serial: string; herd: string; battery: number; animalTag: string | null; fixes: [ts: number, lat: number, lng: number][] };

@@ -1,6 +1,6 @@
 /* HerdLink platform for the registry page: saves to the farm's registry (API) and connects RFID readers.
  *
- * Readers (ISO 11784/11785 FDX-B/HDX ear tags, 15-digit EID):
+ * Readers: ISO 11784/11785 FDX-B/HDX ear tags (15-digit EID) and UHF EPC Gen2 tags (24/32 hex):
  *  - keyboard mode (HID): Bluetooth or USB readers set to "keyboard" type the number + Enter. Recognised anywhere on the
  *    page by the typing speed, no setup.
  *  - USB serial: readers with a USB/serial cable (Chrome or Edge on a computer, Web Serial). Connected once, reconnected
@@ -20,12 +20,13 @@
 
   /* ---------- EID parsing (same rules as @herdlink/shared parseEid) ---------- */
   function parseEid(raw) {
-    const groups = String(raw).match(/\d[\d _-]*\d/g);
-    if (!groups) return null;
-    for (const g of groups) {
+    const s = String(raw), h = s.trim().replace(/^EPC[:\s]*/i, '').replace(/[\s_-]/g, '');
+    const fdxPadded = (d) => d.length > 15 && /^0+$/.test(d.slice(0, d.length - 15)) && !d.slice(-15).startsWith('000');
+    if (/^(?:[0-9A-Fa-f]{24}|[0-9A-Fa-f]{32})$/.test(h)) return /^\d+$/.test(h) && fdxPadded(h) ? h.slice(-15) : h.toUpperCase();
+    for (const g of s.match(/\d[\d _-]*\d/g) || []) {
       const d = g.replace(/[ _-]/g, '');
-      if (d.length === 15) return d;
-      if (d.length > 15 && /^0+$/.test(d.slice(0, d.length - 15))) return d.slice(-15);
+      if (d.length === 15 && !/^0+$/.test(d)) return d; // all zeros: a reader glitch, not a tag
+      if (fdxPadded(d)) return d.slice(-15);
     }
     return null;
   }
@@ -79,14 +80,15 @@
 
   /* ---------- reads: one place for every reader ---------- */
   const byEid = () => new Map(ALL.filter((a) => a.eid).map((a) => [a.eid, a]));
-  let last = { eid: '', t: 0 }, waiting = null;
+  const recent = new Map(); let waiting = null; // eid → last time it was taken
   const reader = { kind: null, name: '', port: null, lastEid: '', lastAt: 0 }; // kind: 'serial' | 'hid'
   function onRead(raw, via) {
     const eid = parseEid(raw);
     if (!eid) return;
     const now = Date.now();
-    if (eid === last.eid && now - last.t < 2000) return; // readers repeat the same tag
-    last = { eid, t: now };
+    // readers repeat a tag while it is in range (UHF many times a second, and several tags at once): take each one once per 3 s
+    if (now - (recent.get(eid) || 0) < 3000) { recent.set(eid, now); return; }
+    recent.set(eid, now); if (recent.size > 500) recent.clear();
     reader.lastEid = eid; reader.lastAt = now;
     if (via === 'hid' && !reader.kind) reader.kind = 'hid';
     renderChip(); renderReaderModal();
@@ -120,14 +122,14 @@
   // QR labels are not printed by the platform yet
   const qr = $('#sQr'); if (qr) qr.hidden = true;
 
-  /* ---------- keyboard-mode readers: 15 digits typed within a fraction of a second, then Enter ---------- */
+  /* ---------- keyboard-mode readers: a chip number typed within a fraction of a second, then Enter ---------- */
   function hid(doc) {
     let buf = '', t0 = 0, tl = 0, target = null;
     doc.addEventListener('keydown', (e) => {
       const now = performance.now();
       if (e.key === 'Enter' || e.key === 'Tab') {
-        const digits = buf.replace(/\D/g, '');
-        if (digits.length >= 15 && now - t0 < 1500 && parseEid(buf)) {
+        const chars = buf.replace(/[ _-]/g, '');
+        if (chars.length >= 15 && now - t0 < 1500 && parseEid(buf)) {
           e.preventDefault(); e.stopPropagation();
           // the digits went into whatever input had focus: take them out again
           if (target && 'value' in target && target.value.endsWith(buf)) { target.value = target.value.slice(0, -buf.length); target.dispatchEvent(new Event('input', { bubbles: true })); }
@@ -136,8 +138,9 @@
         buf = ''; return;
       }
       if (e.key.length !== 1 || e.ctrlKey || e.metaKey || e.altKey) return;
-      if (!/[\d _-]/.test(e.key) || now - tl > 80) { buf = ''; t0 = now; target = e.target; }
-      if (/[\d _-]/.test(e.key)) { if (!buf) { t0 = now; target = e.target; } buf += e.key; }
+      const ok = /[\dA-Fa-f _-]/.test(e.key);
+      if (!ok || now - tl > 80) { buf = ''; t0 = now; target = e.target; }
+      if (ok) { if (!buf) { t0 = now; target = e.target; } buf += e.key; }
       tl = now;
     }, true);
   }
@@ -220,7 +223,7 @@
     const lastTx = reader.lastEid ? `${fE(reader.lastEid)} · ${new Date(reader.lastAt).toLocaleTimeString('en-GB', { hour12: false })}` : 'Одоогоор юу ч уншигдаагүй';
     modal.innerHTML = `<div class="hlr" role="dialog" aria-modal="true" aria-label="RFID уншигч">
       <h3>RFID уншигч</h3>
-      <p>15 оронтой ISO 11784/11785 (FDX-B, HDX) малын ээмэг уншина. Уншсан ээмэг нээлттэй байгаа цонхонд очно: тооллого, бүртгэлийн хуудас, эсвэл малыг хайж нээнэ.</p>
+      <p>ISO 11784/11785 (FDX-B, HDX, 15 оронтой) малын ээмэг болон UHF (EPC, 24 тэмдэгттэй) чип уншина. Уншсан ээмэг нээлттэй байгаа цонхонд очно: тооллого, бүртгэлийн хуудас, эсвэл малыг хайж нээнэ.</p>
       <div class="hl-opt"><b>USB кабелиар (Serial)</b>
         ${SERIAL ? `<p>Уншигчийг компьютерт USB-ээр залгаад Холбох дарж жагсаалтаас сонгоно. Дараагийн удаа өөрөө холбогдоно.</p>
         <div class="hl-row"><select id="hlBaud" aria-label="Хурд">${[9600, 19200, 38400, 57600, 115200].map((b) => `<option ${b === baud ? 'selected' : ''}>${b}</option>`).join('')}</select>
@@ -236,11 +239,11 @@
         <p>Gateway-д холбосон суурин уншигчийн уншилтыг Тооллого эхлүүлэх үед автоматаар тооцно.</p>
       </div>
       <div class="hl-opt"><b>Сүүлд уншигдсан</b><span class="hl-last">${lastTx}</span>
-        <div class="hl-row"><input id="hlMan" inputmode="numeric" placeholder="Гараар: 15 оронтой дугаар" aria-label="RFID дугаар гараар"><button class="btn" id="hlManB">Оруулах</button></div>
+        <div class="hl-row"><input id="hlMan" autocapitalize="characters" placeholder="Гараар: чипийн дугаар" aria-label="RFID дугаар гараар"><button class="btn" id="hlManB">Оруулах</button></div>
       </div>
       <button class="btn hl-x" data-x>Хаах</button></div>`;
     const ser = $('#hlSer', modal); if (ser) ser.onclick = () => { baud = +$('#hlBaud', modal).value; localStorage.setItem('hl-rfid-baud', String(baud)); connectSerial(); };
-    const man = () => { const v = $('#hlMan', modal).value; if (!parseEid(v)) { toast('RFID дугаар 15 оронтой байна'); return; } closeReaderModal(); onRead(v, 'manual'); };
+    const man = () => { const v = $('#hlMan', modal).value; if (!parseEid(v)) { toast('RFID дугаар буруу байна: 15 оронтой (FDX-B) эсвэл 24 тэмдэгттэй (UHF)'); return; } closeReaderModal(); onRead(v, 'manual'); };
     $('#hlManB', modal).onclick = man; $('#hlMan', modal).onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); man(); } };
   }
 

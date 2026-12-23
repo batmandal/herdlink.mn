@@ -62,6 +62,9 @@ for (let i = 0; i < animals.length; i += 200)
 
 // collars go on adult animals of the collar's herd (horse herds → horses, sheep → sheep, cattle → cattle)
 const HERD = { sheep: 'хонь', cattle: 'үхэр', horse: 'адуу', horse2: 'адуу', horse3: 'адуу' };
+out.push(`/* registration numbers (HL-00001…) for the animals just added, after the farm's last one */`);
+out.push(`UPDATE animals SET reg_no = x.n FROM (SELECT id, (SELECT coalesce(max(m.reg_no), 0) FROM animals m WHERE m.farm_id = a.farm_id)
+  + ROW_NUMBER() OVER (ORDER BY created_at, id) AS n FROM animals a WHERE farm_id = ${q(FARM)} AND reg_no IS NULL) AS x WHERE animals.id = x.id;`);
 out.push(`/* collars: put each on an adult animal of its herd, in serial order */`);
 for (const [herd, sp] of Object.entries(HERD)) {
   const pool = animals.filter((a) => a.species === sp && a.birthYear <= 2024).map((a) => a.id);
