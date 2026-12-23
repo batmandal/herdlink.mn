@@ -1605,3 +1605,11 @@ body.live .dock{top:auto;bottom:calc(env(safe-area-inset-bottom,0px) + 16px)}
 
 /* digits line up without a monospace font (its dotted zero is not wanted) */
 body{font-variant-numeric:tabular-nums}
+
+/* until the app has drawn the farm's own state, show only the logo (no half-built page on refresh) */
+#hlSplash{display:none}
+.hl-boot #hlSplash{display:grid;place-items:center;position:fixed;inset:0;z-index:2147483000;background:var(--app-bg,#F2EDE5)}
+.hl-boot[data-theme="dark"] #hlSplash{background:#0E1726}
+.hl-boot #hlSplash img{width:56px;height:56px;animation:hlPulse 1.2s ease-in-out infinite}
+@keyframes hlPulse{50%{opacity:.45;transform:scale(.94)}}
+@media (prefers-reduced-motion:reduce){ .hl-boot #hlSplash img{animation:none} }

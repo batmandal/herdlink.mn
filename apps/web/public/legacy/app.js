@@ -2317,7 +2317,7 @@ if(HL_BOOT){ (function(){
       if(!cam&&gps&&!isNarrow()) mapCard.style.top=(abH()+12)+'px'; };
     const _rf=refresh; refresh=function(){ _rf(); liveCards(); liveVis(); }; liveCards(); }
   /* reload on a module page: show home again once the module is open (or did not open) */
-  { const t0=Date.now(), deep=()=>{ if(modOpen||!settingsEl.hidden||!profileEl.hidden||!storeEl.hidden||Date.now()-t0>4000) document.documentElement.classList.remove('hl-deep'); else setTimeout(deep,100); }; deep(); }
+  { const t0=Date.now(), deep=()=>{ if(modOpen||!settingsEl.hidden||!profileEl.hidden||!storeEl.hidden||Date.now()-t0>4000) document.documentElement.classList.remove('hl-deep','hl-boot'); else setTimeout(deep,100); }; deep(); }
   /* the chosen day/night mode survives a reload */
   { try{ const sv=localStorage.getItem('hl-phase'); if(sv==='day'||sv==='night'){ phaseMode=sv; document.querySelectorAll('.seg button').forEach(s=>s.setAttribute('aria-pressed',String(s.dataset.phase===sv))); applyPhase(); railStatus(); } }catch(_){}
     const _ap=applyPhase; applyPhase=function(){ _ap(); try{ if(phaseMode==='auto') localStorage.removeItem('hl-phase'); else localStorage.setItem('hl-phase',phaseMode); }catch(_){} }; }
@@ -2813,5 +2813,6 @@ if(HL_BOOT){ (function(){
 
 refresh();
 requestAnimationFrame(frame);
+requestAnimationFrame(()=>requestAnimationFrame(()=>{ if(!document.documentElement.classList.contains('hl-deep')) document.documentElement.classList.remove('hl-boot'); }));
 }).catch(function(e){ if(e && e.message === 'auth') return; console.error(e);
-  document.body.insertAdjacentHTML('beforeend', '<div class="hl-boot-err"><b>HerdLink ачаалж чадсангүй.</b><span>' + (e && e.message ? String(e.message).replace(/</g, '&lt;') : '') + '</span><button onclick="location.reload()">Дахин оролдох</button></div>'); });
+  document.documentElement.classList.remove('hl-boot'); document.body.insertAdjacentHTML('beforeend', '<div class="hl-boot-err"><b>HerdLink ачаалж чадсангүй.</b><span>' + (e && e.message ? String(e.message).replace(/</g, '&lt;') : '') + '</span><button onclick="location.reload()">Дахин оролдох</button></div>'); });

@@ -13,16 +13,17 @@
 <!-- the original HerdLink look, unchanged: painted before any script runs -->
 <link rel="stylesheet" href="/src/legacy/legacy.css">
 <!-- TypeScript: session, farm data, module data, React islands -->
-<script>/* reload on a module page: keep the home screen from flashing before the module opens */if(/^#(m-[a-z]+|settings|profile|store)/.test(location.hash))document.documentElement.classList.add('hl-deep');try{var _ph=localStorage.getItem('hl-phase');if(_ph==='night'||_ph==='day'){document.documentElement.dataset.theme=_ph==='night'?'dark':'light';document.documentElement.dataset.phase=_ph;}}catch(_){}</script>
+<script>/* reload on a module page: keep the home screen from flashing before the module opens */document.documentElement.classList.add('hl-boot');setTimeout(function(){document.documentElement.classList.remove('hl-boot')},10000);if(/^#(m-[a-z]+|settings|profile|store)/.test(location.hash))document.documentElement.classList.add('hl-deep');try{var _ph=localStorage.getItem('hl-phase');if(_ph==='night'||_ph==='day'){document.documentElement.dataset.theme=_ph==='night'?'dark':'light';document.documentElement.dataset.phase=_ph;}}catch(_){}</script>
 <script type="module" src="/src/boot.ts"></script>
 </head>
 <body>
+<div id="hlSplash" aria-hidden="true"><img src="/icon.svg" alt=""></div>
 <div id="stars"></div>
 <div id="stage"></div>
 <section class="gridview" id="gridview" aria-label="Бүх модуль">
   <header class="ghd">
     <svg class="hills" viewBox="0 0 1200 70" preserveAspectRatio="none" aria-hidden="true"><path d="M0 70V48l90-20 70 12 110-30 90 22 80-14 120 26 90-18 110 8 100-30 90 20 80-6 110 22 60-8v50z" fill="var(--g-line)"/><path d="M0 70V58l140-16 120 10 160-18 140 14 120-8 160 16 120-12 140 10 100-6v40z" fill="var(--g-grid)"/></svg>
-    <div class="ttl"><b>HerdLink</b><small>Жинст, Баянхонгор, өвөлжөө</small></div>
+    <div class="ttl"><b>HerdLink</b><small></small></div>
     <div class="kpis" id="kpis"></div>
     <div class="clock"><b id="gclock">--:--</b><small id="gdate"></small></div>
   </header>
@@ -40,7 +41,7 @@
 <header class="top">
   <div class="brand">
     <b>HerdLink</b>
-    <span id="site">Хүрэн толгойн өвөлжөө</span>
+    <span id="site"></span>
     <div class="counts" id="counts"></div>
     <div class="alerts" id="alerts" aria-live="assertive" hidden style="display:none"></div><!-- 3D view: no alert cards on top; the problem tile itself stands out -->
     <div class="nextcard" id="nextCard" aria-live="polite"></div>
@@ -55,12 +56,12 @@
   <div class="weather">
     <button class="wx" id="wxBtn" aria-label="Цаг агаар">
       <svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true"><circle cx="13" cy="13" r="6" fill="#E6A93A"/><path d="M10 26h15a5 5 0 0 0 0-10 7 7 0 0 0-13.4 2A4 4 0 0 0 10 26z" fill="#C9D3D8"/></svg>
-      <span class="t" id="wxTemp">−6°</span>
-      <span class="d"><strong id="clock">--:--</strong><span>Үүлэрхэг, салхи 6 м/с</span></span>
+      <span class="t" id="wxTemp" hidden></span>
+      <span class="d"><strong id="clock">--:--</strong><span></span></span>
     </button>
-    <button class="alert" id="alertBtn">
+    <button class="alert" id="alertBtn" hidden>
       <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5 15 14H1z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M8 6v3.6M8 11.4v.2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
-      <span>Маргааш 14:00-с цасан шуурга, салхи 18 м/с</span>
+      <span></span>
     </button>
   </div>
   <div class="uwrap">
@@ -127,7 +128,7 @@
 <header class="appbar" id="appbar">
   <div class="ab-logo" aria-label="HerdLink"><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M20 4c-3 5-3 9 0 13 3-4 3-8 0-13zM36 20c-5-3-9-3-13 0 4 3 8 3 13 0zM20 36c3-5 3-9 0-13-3 4-3 8 0 13zM4 20c5 3 9 3 13 0-4-3-8-3-13 0zM8.7 8.7c1.4 5.6 4.2 8.4 8.5 8.5-.1-4.3-2.9-7.1-8.5-8.5zM31.3 8.7c-5.6 1.4-8.4 4.2-8.5 8.5 4.3-.1 7.1-2.9 8.5-8.5zM31.3 31.3c-1.4-5.6-4.2-8.4-8.5-8.5.1 4.3 2.9 7.1 8.5 8.5zM8.7 31.3c5.6-1.4 8.4-4.2 8.5-8.5-4.3.1-7.1 2.9-8.5 8.5z"/></svg></div>
   <button class="ab-back" id="abBack" hidden aria-label="Буцах"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 5 8 12l6.5 7"/></svg></button>
-  <div class="ab-t"><small id="abCrumb">Хүрэн толгойн өвөлжөө</small><h1 id="abTitle">3D газар</h1></div>
+  <div class="ab-t"><small id="abCrumb"></small><h1 id="abTitle">HerdLink</h1></div>
   <div class="ab-r" id="abRight"></div>
 </header>
 <section class="profile" id="profile" hidden aria-label="Профайл"></section>
