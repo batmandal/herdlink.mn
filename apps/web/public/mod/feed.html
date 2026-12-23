@@ -213,7 +213,7 @@ svg.i{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.7;stro
     </section>
     <div class="cols">
       <section class="card" aria-labelledby="hisH">
-        <div class="ch"><div><h2 id="hisH">Өгсөн тэжээл</h2><p class="sub">«Тогтмол» нь өдөр бүрийн хэмжээгээр автоматаар тооцсон.</p></div></div>
+        <div class="ch"><div><h2 id="hisH">Өгсөн тэжээл</h2><p class="sub">Тогтмол нь өдөр бүрийн хэмжээгээр автоматаар тооцсон.</p></div></div>
         <div id="hist2"></div>
       </section>
       <section class="card" aria-labelledby="entH">
@@ -347,7 +347,7 @@ function renderFeeds(){ $('#feeds').innerHTML=DB.F.map(f=>{ const s=stats(f);
       <div class="fbar" role="img" aria-label="${Math.round(s.pct)}% хэрэглэсэн"><i style="width:${s.pct.toFixed(1)}%"></i></div>
       <div class="fmeta"><span>Хэрэглэсэн <b>${nf(s.used)}</b></span><span class="${s.lv}">${when}</span></div>
       <button class="btn" data-give="${f.id}">Өгсөн оруулах</button></article>`; }).join('')
-    +(REAL&&!DB.F.length?`<p class="sub" style="grid-column:1/-1">Тэжээл бүртгээгүй байна. «+ Тэжээл нэмэх» дарж бэлтгэсэн өвс, хивэг зэрэг тэжээлээ нэмнэ үү. Үлдэгдэл, хэдэн хоног хүрэх нь өгсөн тэжээлээс тооцогдоно.</p>`:'')
+    +(REAL&&!DB.F.length?`<p class="sub" style="grid-column:1/-1">Тэжээл бүртгээгүй байна. + Тэжээл нэмэх дарж бэлтгэсэн өвс, хивэг зэрэг тэжээлээ нэмнэ үү. Үлдэгдэл, хэдэн хоног хүрэх нь өгсөн тэжээлээс тооцогдоно.</p>`:'')
     +`<button class="fadd" id="fAdd2"><i>+</i>Тэжээл нэмэх<small>Өвс, хивэг, эрдэнэ шиш…</small></button>`; }
 $('#feeds').addEventListener('click',e=>{ const ed=e.target.closest('[data-edit]'); if(ed){ openFeedForm(ed.dataset.edit); return; }
   const gv=e.target.closest('[data-give]'); if(gv){ ENT.f=gv.dataset.give; ENT.a=''; renderEntry(); const a=$('#eAmt'); if(a){ a.focus(); a.scrollIntoView({block:'nearest',behavior:'smooth'}); } return; }
@@ -488,7 +488,7 @@ let WF=null;
 function openWeighForm(){ WF={tag:'',kg:'',d:TODAY,err:{}}; drawWeighForm(); $('#fmod').hidden=false; setTimeout(()=>{ const i=$('#wfTag'); if(i) i.focus(); },30); }
 function drawWeighForm(){ const E=k=>WF.err[k]?`<div class="ferr">${WF.err[k]}</div>`:'', none=REG.ok&&!REG.list.length;
   $('#fmod').innerHTML=`<div class="mbox fbox"><h3>Жин оруулах</h3>
-    ${none?`<p class="fnote">Мал бүртгэлд мал алга. Эхлээд «Мал бүртгэл» хэсэгт малаа бүртгэнэ үү.</p>`:''}
+    ${none?`<p class="fnote">Мал бүртгэлд мал алга. Эхлээд Мал бүртгэл хэсэгт малаа бүртгэнэ үү.</p>`:''}
     <label class="fl" for="wfTag">Ээмгийн дугаар</label><input class="inp mono" id="wfTag" list="wfTags" value="${esc(WF.tag)}" placeholder="Жишээ нь: ХН-0012" autocomplete="off" aria-invalid="${!!WF.err.tag}" ${none?'disabled':''}>${E('tag')}
     <datalist id="wfTags">${REG.list.slice(0,800).map(a=>`<option value="${esc(a.tag)}">${esc(SPN(SPK[a.species]))}</option>`).join('')}</datalist>
     <div class="erow"><div><label class="fl" for="wfKg">Жин</label><div class="unitw"><input class="inp" id="wfKg" type="number" inputmode="decimal" min="0" step="any" value="${WF.kg}" aria-invalid="${!!WF.err.kg}" ${none?'disabled':''}><span>кг</span></div>${E('kg')}</div>

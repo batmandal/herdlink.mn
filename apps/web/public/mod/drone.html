@@ -267,7 +267,7 @@ function frame(){ const pts=[...POLY,...R.draft]; if(HOME) pts.push(HOME); R.pla
 const fresh=()=>HLM.gateway!=null&&Date.now()-HLM.gateway<30*60e3;
 const lastFlight=m=>HLM.logs('flight').find(l=>!m||l.data.mission===m)||null;
 function realBlock(){ /* why a flight cannot be started, or '' */
-  if(!R.drone) return 'Дрон бүртгээгүй байна. «Тохиргоо» хэсэгт дроноо нэмнэ үү.';
+  if(!R.drone) return 'Дрон бүртгээгүй байна. Тохиргоо хэсэгт дроноо нэмнэ үү.';
   if(!HOME) return 'Дроны баазын байршлыг тэмдэглэнэ үү.';
   if(S.mission!=='search'&&POLY.length<3) return 'Бэлчээрийн хилийг газрын зураг дээр зурна уу.';
   if(S.mission==='search'&&!S.searchC) return 'Газрын зураг дээр дарж хайх цэгээ сонгоно уу.';
@@ -365,7 +365,7 @@ function renderMisReal(){ const heads=Object.values(HLM.heads||{}).reduce((a,n)=
   $('#start').hidden=S.flying; $('#rth').hidden=!S.flying; $('#start').disabled=!!why||!ok; $('#rth').disabled=HLM.gateway==null;
   const st=!R.drone?'drone':!HOME?'home':''; $('#setup').hidden=!st||S.flying; $('#setup').dataset.do=st; $('#setup').textContent=st==='drone'?'Дрон нэмэх':'Бааз тэмдэглэх';
   const cmd=HLM.logs('command')[0], lf=lastFlight(), pend=cmd&&cmd.data.action==='start'&&Date.now()-cmd.ts<30*60e3&&(!lf||lf.ts<cmd.ts)&&!S.flying;
-  $('#hint').textContent=why||(!ok?'Батарей хүрэлцэхгүй. Өндрийг нэмж маршрутыг богиносгоно уу.':pend?`${hm(new Date(cmd.ts))}-д «${MIS[cmd.data.mission]?MIS[cmd.data.mission].n:'Нислэг'}» тушаал илгээсэн, дрон хүлээн авахыг хүлээж байна.`:
+  $('#hint').textContent=why||(!ok?'Батарей хүрэлцэхгүй. Өндрийг нэмж маршрутыг богиносгоно уу.':pend?`${hm(new Date(cmd.ts))}-д ${MIS[cmd.data.mission]?MIS[cmd.data.mission].n:'Нислэг'} тушаал илгээсэн, дрон хүлээн авахыг хүлээж байна.`:
     !fresh()?`Станц сүүлд ${ago(HLM.gateway)}-д холбогдсон. Тушаал станц холбогдоход хүрнэ.`:bat==null?'Батарейн мэдээлэл ирээгүй байна.':S.alt>=100?'Өндөр нислэг хурдан ч жижиг мал алдагдаж болзошгүй.':S.alt<=50?'Нам нислэг нарийвчлалтай ч удаан.':'Өндрийг өөрчлөхөд маршрут, хугацаа шууд өөрчлөгдөнө.');
   $('#mapSub').textContent=R.mode==='draw'?'Бэлчээрийн хилийн булан бүр дээр дарна уу':R.mode==='place'?'Байрлал дээр дарна уу':!R.framed?'Эхлээд дроны баазыг тэмдэглэнэ':POLY.length<3?'Бэлчээрийн хилээ зурна уу':S.mission==='search'?'Газрын зураг дээр дарж хайх цэгээ сонгоно':MIS[S.mission].d; }
 function setMission(k){ S.mission=k; S.overlay=REAL&&k==='pasture'&&!!(lastFlight('pasture')&&lastFlight('pasture').data.cells); buildRoute(); renderAll(); }
@@ -421,13 +421,13 @@ function drawFeedReal(W,H,wx,wy,mpp,night){ /* no live video in the platform yet
   if(POLY.length>2){ g.strokeStyle='#E2B654'; g.lineWidth=3; g.beginPath(); POLY.forEach((p,i)=>i?g.lineTo(wx(p[0]),wy(p[1])):g.moveTo(wx(p[0]),wy(p[1]))); g.closePath(); g.stroke(); }
   if(night){ g.fillStyle='rgba(20,40,30,.55)'; g.fillRect(0,0,W,H); }
   $('#hud').hidden=true; $('#idle').hidden=false;
-  $('#idleTx').innerHTML=!R.drone?'<b>Дрон бүртгээгүй байна</b>«Тохиргоо» хэсэгт дроноо нэмнэ үү':S.flying?'<b>Дрон нисэж байна</b>Шууд дүрс холбогдоогүй. Байршил газрын зураг дээр харагдана':R.state==null?'<b>Дрон холбогдоогүй</b>Станц холбогдоход төлөв энд гарна':'<b>Дрон бааз дээр байна</b>Шууд дүрс холбогдоогүй'; }
+  $('#idleTx').innerHTML=!R.drone?'<b>Дрон бүртгээгүй байна</b>Тохиргоо хэсэгт дроноо нэмнэ үү':S.flying?'<b>Дрон нисэж байна</b>Шууд дүрс холбогдоогүй. Байршил газрын зураг дээр харагдана':R.state==null?'<b>Дрон холбогдоогүй</b>Станц холбогдоход төлөв энд гарна':'<b>Дрон бааз дээр байна</b>Шууд дүрс холбогдоогүй'; }
 
 /* ---------- flight loop ---------- */
 function start(){ S.flying=true; S.stage='climb'; S.seg=0; S.segT=0; S.flown=[[...HOME]]; S.dist=0; S.t0=Date.now(); S.finds=[]; S.seen={}; S.overlay=false; renderAll(); toast(`${MIS[S.mission].n} эхэллээ`); }
 function rth(){ if(!S.flying) return; S.stage='rth'; S.route=[...S.flown.slice(-1),HOME]; S.seg=0; S.segT=0; renderMis(); toast('Бааз руу буцаж байна'); }
 function land(){ S.flying=false; S.stage='idle'; S.pos=[...HOME];
-  if(S.mission==='count'){ const tot=HERDS.reduce((a,h)=>a+h.cnt,0); addFind({key:'sum',l:'warn',x:`Нийт ${(tot-6).toLocaleString('en-US').replace(',',' ')} / ${tot.toLocaleString('en-US').replace(',',' ')} толгой тоолов`,sub:'6 толгой илрээгүй. «Мал хайх» даалгавар өгөхийг зөвлөж байна'}); }
+  if(S.mission==='count'){ const tot=HERDS.reduce((a,h)=>a+h.cnt,0); addFind({key:'sum',l:'warn',x:`Нийт ${(tot-6).toLocaleString('en-US').replace(',',' ')} / ${tot.toLocaleString('en-US').replace(',',' ')} толгой тоолов`,sub:'6 толгой илрээгүй. Мал хайх даалгавар өгөхийг зөвлөж байна'}); }
   if(S.mission==='fence'&&!HL.fence) addFind({key:'fok',l:'ok',x:'Хашаа бүтэн, гэмтэл илрээгүй',sub:'3.6 км шалгав'});
   if(S.mission==='pasture'){ S.overlay=true; addFind({key:'past',l:'info',x:'Бэлчээрийн зураглал бэлэн',sub:'Баруун хойд хэсэг их идэгдсэн. Сүргийг зүүн тийш шилжүүлэхийг зөвлөж байна'}); }
   if(S.mission==='search'&&!S.seen.lost) addFind({key:'nl',l:'info',x:'Энэ хэсэгт мал илрээгүй',sub:'Өөр цэг сонгож дахин хайна уу'});
@@ -454,7 +454,7 @@ setInterval(()=>{ if(S.flying){ renderTele(); renderPre(); } },250);
 function confirmBox(o){ $('#mT').textContent=o.t; $('#mL').textContent=o.l; $('#mDel').hidden=true; $('#mR').innerHTML=o.r.map(r=>`<div class="mrow${r[2]?' r':''}"><span>${esc(r[0])}</span><b>${esc(r[1])}</b></div>`).join(''); $('#mOk').textContent=o.ok; $('#modal').hidden=false; $('#mOk').focus();
   $('#mOk').onclick=()=>{ $('#modal').hidden=true; o.yes(); }; $('#mNo').onclick=()=>{ $('#modal').hidden=true; }; }
 $('#start').addEventListener('click',()=>REAL?startReal():confirmBox({t:`${MIS[S.mission].n} эхлүүлэх үү?`,l:'Дрон баазаас хөөрч маршрутаар нисээд өөрөө буцаж буух болно.',
-  r:[['Маршрут',`${(routeLen()/1000).toFixed(1)} км, ${S.alt} м өндөрт`],['Хугацаа',`≈ ${Math.round(estMin())} мин`],['Батарей',`≈ ${estBat()}%, буцахад ${Math.max(0,Math.round(S.bat)-estBat())}% үлдэнэ`],['Анхаар','Мал дрононос үргэж болзошгүй тул 40 м-ээс доош бууна',1],['Буцаах','Хүссэн үедээ «Бааз руу буцах» дарна']],
+  r:[['Маршрут',`${(routeLen()/1000).toFixed(1)} км, ${S.alt} м өндөрт`],['Хугацаа',`≈ ${Math.round(estMin())} мин`],['Батарей',`≈ ${estBat()}%, буцахад ${Math.max(0,Math.round(S.bat)-estBat())}% үлдэнэ`],['Анхаар','Мал дрононос үргэж болзошгүй тул 40 м-ээс доош бууна',1],['Буцаах','Хүссэн үедээ Бааз руу буцах дарна']],
   ok:'Хөөрөх',yes:start}));
 $('#rth').addEventListener('click',()=>REAL?rthReal():rth());
 function setTab(t){ $$('.pnav [data-tab]').forEach(b=>b.setAttribute('aria-current',String(b.dataset.tab===t))); $('#tabFly').hidden=t!=='fly'; $('#tabPlan').hidden=t!=='plan'; $('#tabLog').hidden=t!=='log'; $('#tabSet').hidden=t!=='set'; if(t==='log') renderLog(); if(t==='set') renderSet(); }
@@ -534,7 +534,7 @@ document.addEventListener('click',e=>{ if(!REAL) return; const t=e.target.closes
   if(t.dataset.unlog) return confirmBox({t:'Тэмдэглэлийг устгах уу?',l:'',r:[],ok:'Устгах',yes:()=>HLM.unlog(t.dataset.unlog).then(()=>toast('Устгалаа')).catch(er=>toast(er.message))}); });
 function startReal(){ const why=realBlock(); if(why) return toast(why); const bat=S.bat, eb=estBat();
   confirmBox({t:`${MIS[S.mission].n} эхлүүлэх үү?`,l:'Тушаал станцаар дронд илгээгдэнэ. Дрон баазаас хөөрч маршрутаар нисээд өөрөө буцаж буух болно.',
-    r:[['Маршрут',`${(routeLen()/1000).toFixed(1)} км, ${S.alt} м өндөрт`],['Хугацаа',`≈ ${Math.round(estMin())} мин`],['Батарей',bat==null?`≈ ${eb}% зарцуулна. Одоогийн цэнэг мэдэгдэхгүй`:`≈ ${eb}%, буцахад ${Math.max(0,Math.round(bat)-eb)}% үлдэнэ`,bat==null?1:0],['Анхаар','Мал дрононос үргэж болзошгүй тул 40 м-ээс доош бууна',1],['Буцаах','Хүссэн үедээ «Бааз руу буцах» дарна']],
+    r:[['Маршрут',`${(routeLen()/1000).toFixed(1)} км, ${S.alt} м өндөрт`],['Хугацаа',`≈ ${Math.round(estMin())} мин`],['Батарей',bat==null?`≈ ${eb}% зарцуулна. Одоогийн цэнэг мэдэгдэхгүй`:`≈ ${eb}%, буцахад ${Math.max(0,Math.round(bat)-eb)}% үлдэнэ`,bat==null?1:0],['Анхаар','Мал дрононос үргэж болзошгүй тул 40 м-ээс доош бууна',1],['Буцаах','Хүссэн үедээ Бааз руу буцах дарна']],
     ok:'Тушаал илгээх',yes:()=>HLM.log('command',Object.assign({action:'start',mission:S.mission,alt:S.alt,km:+(routeLen()/1000).toFixed(1),min:Math.round(estMin())},S.mission==='search'&&S.searchC?{at:toLL(S.searchC)}:{}),{item:R.drone.id})
       .then(()=>toast('Тушаал дронд илгээгдлээ. Дрон хөөрөхөд байршил энд гарна')).catch(e=>toast(e.message))}); }
 function rthReal(){ if(HLM.gateway==null) return toast('Станц холбогдоогүй байна');

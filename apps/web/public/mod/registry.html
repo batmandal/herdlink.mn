@@ -861,10 +861,10 @@ function renderList(){
   res.sort(so);S.list=res;S.shown=0;$('#rows').innerHTML='';$('#tbl').scrollTop=0;
   countTo($('#cnt'),res.length,res.length===arr.length&&!S.q?' мал':' илэрц');
   if(!res.length){const sp=S.sp!=='all'?SP[S.sp]:null;const none=S.herd==='in'&&sp&&!actives().some(a=>a.sp===S.sp);
-    if(S.herd==='out'&&!S.q&&!S.exr&&!S.sex&&S.age===''&&!S.cert){$('#rows').innerHTML=`<div class="empty"><h3>Сүргээс гарсан мал алга</h3><p>Зарсан, нядалсан, хорогдсон, алдсан мал энд хадгалагдана. Малын хуудаснаас «Сүргээс хасах»-ыг дарж бүртгэнэ.</p></div>`;return;}
-    if(S.herd==='out'&&S.exr&&!S.q&&!S.sex&&S.age===''&&!S.cert){$('#rows').innerHTML=`<div class="empty"><h3>«${S.exr}» гэж бүртгэсэн мал алга</h3><p>${sp?sp.n+' төрлөөс ':''}энэ шалтгаанаар сүргээс гарсан мал бүртгэгдээгүй байна.</p></div>`;return;}
+    if(S.herd==='out'&&!S.q&&!S.exr&&!S.sex&&S.age===''&&!S.cert){$('#rows').innerHTML=`<div class="empty"><h3>Сүргээс гарсан мал алга</h3><p>Зарсан, нядалсан, хорогдсон, алдсан мал энд хадгалагдана. Малын хуудаснаас Сүргээс хасах-ыг дарж бүртгэнэ.</p></div>`;return;}
+    if(S.herd==='out'&&S.exr&&!S.q&&!S.sex&&S.age===''&&!S.cert){$('#rows').innerHTML=`<div class="empty"><h3>${S.exr} гэж бүртгэсэн мал алга</h3><p>${sp?sp.n+' төрлөөс ':''}энэ шалтгаанаар сүргээс гарсан мал бүртгэгдээгүй байна.</p></div>`;return;}
     $('#rows').innerHTML=none?`<div class="empty"><h3>${sp.n} бүртгэгдээгүй байна</h3><p>RFID ээмэг зүүж, анхны ${sp.acc} бүртгэнэ үү.</p><button class="btn" data-new="${S.sp}">${sp.n} бүртгэх</button></div>`
-     :`<div class="empty"><h3>Тохирох мал олдсонгүй</h3><p>${S.q?`«${esc(S.q)}» гэсэн хайлтад тохирох мал алга. Ээмгийн сүүлийн 3–4 оронгоор хайж үзнэ үү.`:'Шүүлтүүрээ өөрчилж үзнэ үү.'}</p><button class="btn" id="resetF">Шүүлтүүр цэвэрлэх</button></div>`;return;}
+     :`<div class="empty"><h3>Тохирох мал олдсонгүй</h3><p>${S.q?`${esc(S.q)} гэсэн хайлтад тохирох мал алга. Ээмгийн сүүлийн 3–4 оронгоор хайж үзнэ үү.`:'Шүүлтүүрээ өөрчилж үзнэ үү.'}</p><button class="btn" id="resetF">Шүүлтүүр цэвэрлэх</button></div>`;return;}
   more();}
 function rowHTML([a,m]){const w=lastW(a);return `<button class="row" data-id="${a.ord}">${thumb(a)}
   <span class="tagc"><b>${hlTag(a.tag,m.tag?S.q:'')}</b><span>${role(a)}, ${esc(a.breed)}</span><span class="mob">${ageCls(a)}, ${ageTxt(a)}${w!=null?`, ${w.toFixed(1)} кг`:''}</span>${m.why?`<span class="why">${esc(m.why)}</span>`:''}</span>
@@ -1137,7 +1137,7 @@ $('#fSave').onclick=()=>{const f=S.form;readForm();f.err={};const ed=f.mode==='e
     if(!f.tag&&f.sp)f.tag=nextTag(f.sp);if(f.tag&&ALL.some(a=>a.tag.toLowerCase()===f.tag.toLowerCase()))f.err.tag=`${f.tag} дугаар өөр малд бүртгэлтэй байна.`;
     if(f.eid&&ALL.some(a=>a.eid===f.eid)){const o=ALL.find(a=>a.eid===f.eid);f.err.eid=`Энэ RFID ${o.tag}-д бүртгэлтэй байна.`;}
     const bd=new Date(f.bdate);if(!f.bdate||isNaN(bd))f.err.bd='Төрсөн огноог оруулна уу.';else if(bd>NOW)f.err.bd='Ирээдүйн огноо байж болохгүй.';
-    if(f.origin==='born'){if(!f.dam)f.err.dam='Эхийг сонгоно уу. Мэдэхгүй бол «Худалдаж авсан»-ыг сонгоно.';else if(!isNaN(bd)&&ageY(f.dam,bd)<1.8)f.err.dam=`${f.dam.tag} төл гаргах насанд хүрээгүй байна.`;}
+    if(f.origin==='born'){if(!f.dam)f.err.dam='Эхийг сонгоно уу. Мэдэхгүй бол Худалдаж авсан-ыг сонгоно.';else if(!isNaN(bd)&&ageY(f.dam,bd)<1.8)f.err.dam=`${f.dam.tag} төл гаргах насанд хүрээгүй байна.`;}
     else if(!f.seller)f.err.seller='Хаанаас авсныг бичнэ үү.';}
   if(!f.sex)f.err.sex='Хүйсээ сонгоно уу.';if(!f.color)f.err.color='Зүсээ сонгоно уу.';
   if(Object.keys(f.err).length){renderForm();$('#fMsg').textContent=`${Object.keys(f.err).length} талбарыг засна уу.`;$('#fMsg').className='msg err';const el=$('.ferr');el&&el.scrollIntoView({block:'center',behavior:RM.matches?'auto':'smooth'});return;}
@@ -1158,7 +1158,7 @@ const isoD=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
 const money=n=>String(n).replace(/\B(?=(\d{3})+(?!\d))/g,' ')+'₮';
 function openExit(a){if(!a||a.exit)return;S.ex={a,r:'',date:isoD(new Date()),buyer:'',price:'',note:''};$('#exErr').hidden=true;renderExit();openModal('mExit');}
 function renderExit(){const x=S.ex,a=x.a;
-  $('#mExitP').textContent=`${a.tag} (${SP[a.sp].ni}, ${role(a).toLowerCase()}) сүргийн тооноос хасагдана. Бүртгэл, удам, жингийн түүх нь «Гарсан» жагсаалтад хадгалагдана.`;
+  $('#mExitP').textContent=`${a.tag} (${SP[a.sp].ni}, ${role(a).toLowerCase()}) сүргийн тооноос хасагдана. Бүртгэл, удам, жингийн түүх нь Гарсан жагсаалтад хадгалагдана.`;
   $('#exBody').innerHTML=`<span class="fl" style="margin-top:0">Шалтгаан</span><div class="opts" id="exR">${EXR.map(([k,d])=>`<button type="button" data-r="${k}" aria-pressed="${x.r===k}">${k}<small>${d}</small></button>`).join('')}</div>
    <label class="fl" for="exD">Огноо</label><input class="inp m" id="exD" type="date" value="${x.date}" max="${isoD(new Date())}" min="${isoD(a.bd)}">
    ${x.r==='Зарсан'?`<div class="f2"><div><label class="fl" for="exB">Худалдан авагч<small>заавал биш</small></label><input class="inp" id="exB" value="${esc(x.buyer)}" placeholder="Нэр, утас"></div><div><label class="fl" for="exP">Үнэ, ₮<small>заавал биш</small></label><input class="inp m" id="exP" inputmode="numeric" value="${esc(x.price)}" placeholder="0"></div></div>`:''}

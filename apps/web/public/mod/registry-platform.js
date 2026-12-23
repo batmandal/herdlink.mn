@@ -112,7 +112,7 @@
     stopWait();
     const txt = btn.innerHTML;
     btn.classList.add('listen'); btn.innerHTML = '<i></i><span>Уншуулна уу…</span>';
-    if (!reader.kind) toast('Уншигчийг гар (keyboard) горимоор холбох эсвэл «Уншигч» товчоор холбоно уу');
+    if (!reader.kind) toast('Уншигчийг гар (keyboard) горимоор холбох эсвэл Уншигч товчоор холбоно уу');
     waiting = { btn, txt, mode, t: setTimeout(stopWait, 30000) };
   }
   function stopWait() { if (!waiting) return; clearTimeout(waiting.t); if (waiting.btn.isConnected) { waiting.btn.classList.remove('listen'); waiting.btn.innerHTML = waiting.txt; waiting.btn.disabled = false; } waiting = null; }
@@ -222,18 +222,18 @@
       <h3>RFID уншигч</h3>
       <p>15 оронтой ISO 11784/11785 (FDX-B, HDX) малын ээмэг уншина. Уншсан ээмэг нээлттэй байгаа цонхонд очно: тооллого, бүртгэлийн хуудас, эсвэл малыг хайж нээнэ.</p>
       <div class="hl-opt"><b>USB кабелиар (Serial)</b>
-        ${SERIAL ? `<p>Уншигчийг компьютерт USB-ээр залгаад «Холбох» дарж жагсаалтаас сонгоно. Дараагийн удаа өөрөө холбогдоно.</p>
+        ${SERIAL ? `<p>Уншигчийг компьютерт USB-ээр залгаад Холбох дарж жагсаалтаас сонгоно. Дараагийн удаа өөрөө холбогдоно.</p>
         <div class="hl-row"><select id="hlBaud" aria-label="Хурд">${[9600, 19200, 38400, 57600, 115200].map((b) => `<option ${b === baud ? 'selected' : ''}>${b}</option>`).join('')}</select>
         <button class="btn pri" id="hlSer">${reader.kind === 'serial' ? 'Дахин холбох' : 'Холбох'}</button></div>
         <span class="hl-st ${reader.kind === 'serial' ? 'ok' : ''}">${reader.kind === 'serial' ? 'Холбогдсон: ' + esc(reader.name) : 'Холбогдоогүй'}</span>`
         : `<p>Энэ браузер USB уншигч дэмжихгүй. Компьютер дээр Chrome эсвэл Edge-ээр нээнэ үү, эсвэл уншигчийг гар горимоор холбоно уу.</p>`}
       </div>
       <div class="hl-opt"><b>Bluetooth эсвэл USB, гар (keyboard) горим</b>
-        <p>Уншигчийн тохиргоог «HID / keyboard» болгоод утас, компьютертэйгээ хослуулна. Тохиргоо шаардлагагүй: ээмэг уншуулахад энд автоматаар танигдана.</p>
+        <p>Уншигчийн тохиргоог HID / keyboard болгоод утас, компьютертэйгээ хослуулна. Тохиргоо шаардлагагүй: ээмэг уншуулахад энд автоматаар танигдана.</p>
         <span class="hl-st ${reader.kind === 'hid' ? 'ok' : ''}">${reader.kind === 'hid' ? 'Ажиллаж байна' : 'Ээмэг уншуулж шалгана уу'}</span>
       </div>
       <div class="hl-opt"><b>Хашааны үүдний уншигч (gateway)</b>
-        <p>Gateway-д холбосон суурин уншигчийн уншилтыг «Тооллого эхлүүлэх» үед автоматаар тооцно.</p>
+        <p>Gateway-д холбосон суурин уншигчийн уншилтыг Тооллого эхлүүлэх үед автоматаар тооцно.</p>
       </div>
       <div class="hl-opt"><b>Сүүлд уншигдсан</b><span class="hl-last">${lastTx}</span>
         <div class="hl-row"><input id="hlMan" inputmode="numeric" placeholder="Гараар: 15 оронтой дугаар" aria-label="RFID дугаар гараар"><button class="btn" id="hlManB">Оруулах</button></div>

@@ -766,7 +766,7 @@ function renderPanel(id){
   const steps=nx?`<div class="steps"><h4>Дараагийн алхам</h4>${nx.map((s,i)=>`<button data-step="${i}" ${s.ctl&&ROLE!=='owner'?'disabled':''}>${s.l}<span aria-hidden="true">›</span></button>`).join('')}${ROLE!=='owner'&&nx.some(s=>s.ctl)?'<div class="why">Танд зөвхөн харах эрх байгаа тул төхөөрөмж удирдах боломжгүй. Эзэнд мэдэгдэнэ үү.</div>':''}</div>`:'';
   pBody.innerHTML=pre+steps+`<p class="lead">${d.lead}</p>${d.body}`+(a?`<button class="ghost" data-resolve="${id}">Шийдвэрлэсэн гэж тэмдэглэх</button>`:'');
   const note=document.getElementById('ackNote');
-  if(a && !ST.ack[id]){ pAction.textContent='Хүлээн авлаа'; pAction.dataset.ack='1'; note.textContent='Анивчилт зогсож, гэр бүлийн бусад гишүүдэд «хүлээн авсан» гэж харагдана. Асуудал шийдэгдэх хүртэл улаан хэвээр үлдэнэ.'; }
+  if(a && !ST.ack[id]){ pAction.textContent='Хүлээн авлаа'; pAction.dataset.ack='1'; note.textContent='Анивчилт зогсож, гэр бүлийн бусад гишүүдэд хүлээн авсан гэж харагдана. Асуудал шийдэгдэх хүртэл улаан хэвээр үлдэнэ.'; }
   else { pAction.textContent=d.action; delete pAction.dataset.ack; note.textContent=''; }
   pAction.disabled = !!mod && mod.status==='off' && ROLE!=='owner';
   pAction.dataset.id=id;
@@ -1276,7 +1276,7 @@ function renderSettings(){ const own=ROLE==='owner', dis=own?'':'disabled';
       ${MOD_ORDER.filter(id=>id!=='registry').map(id=>{ const n=MODULES.find(m=>m.id===id).name, a=isOn(id); return `<div class="srow"><div class="t"><b>${n}</b><small>${a?'Идэвхтэй':(MOD_PLAN[id]||['—'])[0]+' / сар'}</small></div>${a?'<span class="pill">Идэвхтэй</span>':`<button class="sbtn pri" data-act="on:${id}" ${dis}>Идэвхжүүлэх</button>`}</div>`; }).join('')}</div>
     <div class="sgroup"><div class="srow"><div class="t"><b>Дараагийн нэхэмжлэл</b><small>11-р сарын 1, ₮189,000 (жишээ)</small></div><button class="sbtn" data-act="invoice">Нэхэмжлэл харах</button></div></div>`,
   display:()=>`<h3>Харагдац</h3><p class="d">Нарны гэрэлд ч, шөнө ч уншигдахуйц тохируулна.</p>
-    <div class="sgroup"><div class="srow"><div class="t"><b>Өнгөний горим</b><small>«Цагаар» нь өвөлжөөний цагийн дагуу өдөр, шөнөө солино</small></div><select data-disp="phase" aria-label="Өнгөний горим"><option value="auto" ${phaseMode==='auto'?'selected':''}>Цагаар</option><option value="day" ${phaseMode==='day'?'selected':''}>Өдөр</option><option value="night" ${phaseMode==='night'?'selected':''}>Шөнө</option></select></div>
+    <div class="sgroup"><div class="srow"><div class="t"><b>Өнгөний горим</b><small>Цагаар нь өвөлжөөний цагийн дагуу өдөр, шөнөө солино</small></div><select data-disp="phase" aria-label="Өнгөний горим"><option value="auto" ${phaseMode==='auto'?'selected':''}>Цагаар</option><option value="day" ${phaseMode==='day'?'selected':''}>Өдөр</option><option value="night" ${phaseMode==='night'?'selected':''}>Шөнө</option></select></div>
       <div class="srow"><div class="t"><b>Том текст</b><small>Бүх бичгийг 12% томруулна</small></div><span class="sw"><input type="checkbox" data-disp="big" ${document.body.classList.contains('bigtext')?'checked':''} aria-label="Том текст"></span></div>
       <div class="srow"><div class="t"><b>Нарны гэрлийн өндөр контраст</b><small>Саарал туслах бичгийг бараан болгоно</small></div><span class="sw"><input type="checkbox" data-disp="hc" ${document.body.classList.contains('hicontrast')?'checked':''} aria-label="Өндөр контраст"></span></div></div>`,
   security:()=>`<h3>Аюулгүй байдал</h3><p class="d">Төхөөрөмж удирдах эрхтэй тул нэвтрэлтийг хамгаална.</p>
@@ -1312,7 +1312,7 @@ const toast=document.getElementById('toast'); let toastT;
 pAction.addEventListener('click',()=>{ const id=pAction.dataset.id;
   if(pAction.dataset.ack){ ST.ack[id]=true; refresh(); showToast('Хүлээн авлаа. Бусад гишүүдэд мэдэгдлээ'); return; }
   if(isMod(id)&&!isOn(id)){ activateModule(id); return; }
-  if(hasPage(id)){ openModule(id,pAction); return; } toast.textContent = id==='drone'?'Дрон модулийг идэвхжүүлэх хүсэлт илгээгдлээ':`«${pAction.textContent.replace(' нээх','')}» дэлгэрэнгүй хуудас энд нээгдэнэ`;
+  if(hasPage(id)){ openModule(id,pAction); return; } toast.textContent = id==='drone'?'Дрон модулийг идэвхжүүлэх хүсэлт илгээгдлээ':`${pAction.textContent.replace(' нээх','')} дэлгэрэнгүй хуудас энд нээгдэнэ`;
   toast.classList.add('show'); clearTimeout(toastT); toastT=setTimeout(()=>toast.classList.remove('show'),2600); });
 pBody.addEventListener('click',e=>{ const sg=e.target.closest('[data-settings]'); if(sg){ openSettings(sg.dataset.settings); return; }
   const st=e.target.closest('[data-step]'); if(st){ runStep(pAction.dataset.id,+st.dataset.step); return; }
@@ -2548,7 +2548,7 @@ if(HL_BOOT){ (function(){
       SPECIES.length=0; REG_SPLIT.length=0; keys.forEach(k=>{ SPECIES.push([cap(k),by[k][0],SP_COL[k]||'#8A8A80']); REG_SPLIT.push([by[k][1],by[k][2],by[k][3]]); });
       if(regSel>=SPECIES.length) regSel=0;
       REG={total:live.length,month:list.filter(a=>a.createdAt>=m0.getTime()).length,list};
-      HISTORY.length=0; [...list.map(a=>({ts:a.createdAt,t:`${a.tag}${a.name?' «'+a.name+'»':''} бүртгэсэн`,w:cap(a.species)})),
+      HISTORY.length=0; [...list.map(a=>({ts:a.createdAt,t:`${a.tag}${a.name?' ('+a.name+')':''} бүртгэсэн`,w:cap(a.species)})),
         ...list.filter(a=>a.exitAt).map(a=>({ts:a.exitAt,t:`${a.tag} бүртгэлээс гарсан${a.exitReason?', '+a.exitReason:''}`,w:cap(a.species)}))]
         .filter(e=>e.ts&&e.ts<=Date.now()).sort((a,b)=>b.ts-a.ts).slice(0,5).forEach(e=>HISTORY.push([whenTs(e.ts),esc(e.t),esc(e.w),'ok','registry']));
       regRing(); refresh(); }).catch(()=>{});
@@ -2590,7 +2590,7 @@ if(HL_BOOT){ (function(){
   /* grid cards: modules without data say so instead of drawing sample figures */
   const emptyArt=(id,t,s)=>`<div style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;padding:18px 18px 54px;text-align:center;color:var(--ci,var(--g-ink))"><i aria-hidden="true" style="width:46px;height:46px;flex:none;opacity:.45;background:currentColor;-webkit-mask:url('data:image/svg+xml;utf8,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="black" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">${RAIL_ICON[id]||''}</svg>`)}') center/contain no-repeat;mask:url('data:image/svg+xml;utf8,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="black" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">${RAIL_ICON[id]||''}</svg>`)}') center/contain no-repeat"></i><b style="font:700 17px 'Golos Text',sans-serif">${t}</b><small style="font-size:13px;opacity:.72;max-width:30ch">${s}</small></div>`;
   const EMPTY={water:['Мэдрэгчгүй','Усны түвшний мэдрэгчийг gateway-д холбоход энд гарна'],fence:['Мэдрэгчгүй','Хашааны хүчдэлийн мэдрэгчийг холбоход энд гарна'],
-    feed:['Нөөц бүртгээгүй','Тэжээлийн хуудаснаас «Өвс» нөөцөө бүртгэнэ үү'],camera:['Камергүй','Камерыг gateway-д холбоход энд гарна'],
+    feed:['Нөөц бүртгээгүй','Тэжээлийн хуудаснаас Өвс нөөцөө бүртгэнэ үү'],camera:['Камергүй','Камерыг gateway-д холбоход энд гарна'],
     gate:['Хаалга бүртгээгүй','Хаалганы хуудаснаас хаалгаа нэмнэ үү'],env:['Мэдрэгчгүй','Хашааны хэм, чийгийн мэдрэгч холбоход энд гарна'],
     drone:['Дрон холбогдоогүй','Дроныг gateway-д холбоход цэнэг, төлөв энд гарна'],gps:['Хүзүүвчгүй','GPS хүзүүвч байршлаа илгээхэд энд гарна'],registry:['Мал бүртгээгүй','Малын бүртгэлээс малаа нэмнэ үү']};
   const E=id=>emptyArt(id,EMPTY[id][0],EMPTY[id][1]);

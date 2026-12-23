@@ -35,7 +35,7 @@ export function seed({ now, R }) {
       else {
         const counts = { ...HEADS }, finds = [];
         if (R() < 0.3) { const k = R() < 0.6 ? 'sheep' : 'goat', miss = 1 + Math.floor(R() * 3); counts[k] -= miss;
-          finds.push({ l: 'warn', x: `${miss} толгой илрээгүй`, sub: '«Мал хайх» даалгавар өгөхийг зөвлөж байна' }); }
+          finds.push({ l: 'warn', x: `${miss} толгой илрээгүй`, sub: 'Мал хайх даалгавар өгөхийг зөвлөж байна' }); }
         const seen = Object.values(counts).reduce((a, n) => a + n, 0), reg = Object.values(HEADS).reduce((a, n) => a + n, 0);
         flights.push([t1, 'count', 60]);
         logs.push({ kind: 'flight', item: D, ts: t1 + 16 * 60e3, by: null, data: { mission: 'count', alt: 60, dist: 9000 + Math.round(R() * 900), dur: 15 + Math.round(R() * 3), result: `${seen} / ${reg} толгой`, counts, finds } });
