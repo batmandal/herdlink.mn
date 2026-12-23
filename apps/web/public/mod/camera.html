@@ -11,7 +11,7 @@
   --bg:#F2EDE5;--surface:#FBF8F3;--surface2:#F5F0E8;--surface3:#E9E1D4;--ink:#2A231C;--ink2:#4F4439;--ink3:#6E6152;--line:#E0D6C8;--line2:#CBBDA9;
   --pri:#1F5A43;--on-pri:#FBF8F3;--pri-soft:#E3ECE4;--ok:#3A6E1F;--warn-ink:#8A4A00;--warn-bg:#FBEFD6;--warn-dot:#C77700;--danger-ink:#A8261B;--danger-bg:#FBE9E5;--danger-dot:#BF3324;
   --rec:#2F6FB5;--rec-soft:rgba(47,111,181,.35);--feed:#1B1F1C;
-  --f-ui:"Golos Text",system-ui,-apple-system,"Segoe UI",sans-serif;--f-m:"IBM Plex Mono",ui-monospace,Menlo,monospace;
+  --f-ui:"Golos Text",system-ui,-apple-system,"Segoe UI",sans-serif;--f-m:"Golos Text",system-ui,sans-serif;
   color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
   --bg:#0E1726;--surface:#131E30;--surface2:#18243A;--surface3:#1F2C45;--ink:#F2F3F5;--ink2:#C3C8D2;--ink3:#A1A7B4;--line:rgba(255,255,255,.09);--line2:rgba(255,255,255,.17);
@@ -196,6 +196,7 @@ dialog.dlg::backdrop{background:rgba(0,0,0,.4)}
 }
 @media (max-width:820px){ body.real .th .tb[data-act="set"]{display:grid} }
 @media (prefers-reduced-motion:reduce){ .recdot{animation:none} .flash{transition:none} }
+body{font-variant-numeric:tabular-nums}
 </style>
 </head>
 <body>

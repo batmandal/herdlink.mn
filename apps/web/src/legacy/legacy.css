@@ -64,7 +64,7 @@ body.grid .nav-arrow.next,body:not(.grid) .nav-arrow.prev,body.panel-open .nav-a
 .gridview{position:fixed;inset:0;z-index:4;overflow-y:auto;padding:calc(env(safe-area-inset-top,0px) + 0px) 0 110px;background:var(--g-bg);color:var(--g-ink);
   opacity:0;visibility:hidden;transform:translateX(56px);transition:opacity .3s ease,transform .45s cubic-bezier(.2,.8,.2,1),visibility 0s .45s,padding-right .45s;
   --g-bg:#E9EEE7;--g-panel:#FFFFFF;--g-line:#DCE3DA;--g-ink:#15241B;--g-ink2:#4E5E54;--g-mut:#6E7D73;--g-grid:rgba(21,36,27,.08);
-  --c-blue:#2F7FC1;--c-water:#3C97CF;--c-green:#2F8A5B;--c-amber:#C98A0B;--c-red:#C9372C;--c-ochre:#D9A23A;--c-terra:#C2593A;--c-cream:#D9CFB5;--c-brown:#8A6343;--c-dark:#4A3A2E;--mono:"IBM Plex Mono",ui-monospace,Menlo,monospace}
+  --c-blue:#2F7FC1;--c-water:#3C97CF;--c-green:#2F8A5B;--c-amber:#C98A0B;--c-red:#C9372C;--c-ochre:#D9A23A;--c-terra:#C2593A;--c-cream:#D9CFB5;--c-brown:#8A6343;--c-dark:#4A3A2E;--mono:"Golos Text",system-ui,sans-serif}
 :root[data-theme="dark"] .gridview{--g-bg:#0B121C;--g-panel:#0F1926;--g-line:#1C2838;--g-ink:#E6EDF5;--g-ink2:#A9B7C6;--g-mut:#7F90A3;--g-grid:rgba(200,215,235,.07);
   --c-blue:#5B9BD5;--c-water:#4FA7E0;--c-green:#4CC27A;--c-amber:#E8A93A;--c-red:#E5483B;--c-cream:#E8E1CD}
 body.grid .gridview{opacity:1;visibility:visible;transform:none;transition:opacity .35s ease .12s,transform .5s cubic-bezier(.2,.8,.2,1) .12s,visibility 0s,padding-right .45s}
@@ -225,7 +225,7 @@ body.grid .top{opacity:0;pointer-events:none}
 .sres button{display:flex;gap:10px;align-items:center;width:100%;border:0;background:transparent;color:var(--ink);font:inherit;text-align:left;padding:10px 14px;cursor:pointer;border-bottom:1px solid var(--line)}
 .sres button:hover,.sres button:focus-visible{background:rgba(47,107,63,.08)}
 .sres b{font-weight:600} .sres small{display:block;font-size:13px;color:var(--ink-2)}
-.sres .tagno{font-family:"IBM Plex Mono",monospace;font-size:13px;color:var(--ink-2);margin-left:auto;white-space:nowrap}
+.sres .tagno{font-family:"Golos Text",sans-serif;font-size:13px;color:var(--ink-2);margin-left:auto;white-space:nowrap}
 .sres p{margin:0;padding:12px 14px;font-size:14px;color:var(--ink-2)}
 .uwrap{position:relative;margin-left:12px}
 .ubtn{width:46px;height:46px;border-radius:50%;border:0;background:var(--forest);color:var(--forest-ink);font:inherit;font-weight:700;font-size:17px;cursor:pointer;box-shadow:var(--shadow)}
@@ -1453,7 +1453,7 @@ body.live .lv{display:flex}
 .cam-v.ir canvas{filter:grayscale(1) brightness(1.55) contrast(1.15)}
 .cam-v::after{content:"";position:absolute;inset:0;pointer-events:none;opacity:.22;mix-blend-mode:overlay;
   background:repeating-linear-gradient(0deg,rgba(255,255,255,.14) 0 1px,transparent 1px 3px)}
-.cam-o{position:absolute;inset:0;pointer-events:none;font:600 11.5px/1 "IBM Plex Mono",monospace;color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.7)}
+.cam-o{position:absolute;inset:0;pointer-events:none;font:600 11.5px/1 "Golos Text",sans-serif;color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.7)}
 .cam-o .o-tl{position:absolute;left:10px;top:10px} .cam-o .o-tr{position:absolute;right:10px;top:10px;color:#FF8A7E} .cam-o .o-bl{position:absolute;left:10px;bottom:10px;opacity:.8}
 .cam-o .det{position:absolute;right:10px;bottom:10px;background:#B9281D;padding:5px 8px;border-radius:6px;font-family:"Golos Text",sans-serif;font-size:12px;display:none}
 .cam-v.wolf .det{display:block}
@@ -1566,7 +1566,7 @@ body.live .dock{top:auto;bottom:calc(env(safe-area-inset-bottom,0px) + 16px)}
 .hl-ov{position:fixed;inset:0;z-index:100;display:grid;place-items:center;padding:20px;background:rgba(14,23,38,.42);font-family:"Golos Text",sans-serif}
 .hl-box{width:min(440px,100%);display:flex;flex-direction:column;gap:12px;padding:24px;border-radius:22px;background:var(--surface-solid,#fff);color:var(--ink);box-shadow:0 20px 50px rgba(0,0,0,.25)}
 .hl-box h3{margin:0;font-size:22px;font-weight:800;letter-spacing:-.01em} .hl-box p{margin:0;color:var(--ink-2);font-size:15px}
-.hl-box code{display:block;padding:12px;border-radius:12px;background:var(--app-bg,#F2EDE5);font:13px "IBM Plex Mono",monospace;overflow-wrap:anywhere}
+.hl-box code{display:block;padding:12px;border-radius:12px;background:var(--app-bg,#F2EDE5);font:13px "Golos Text",sans-serif;overflow-wrap:anywhere}
 .hl-box form{display:flex;flex-direction:column;gap:12px} .hl-box label{display:flex;flex-direction:column;gap:6px;font-size:14px;font-weight:600;color:var(--ink-2)}
 .hl-box input{font:500 16px "Golos Text",sans-serif;color:var(--ink);background:var(--app-bg,#F2EDE5);border:0;border-radius:12px;padding:12px 14px}
 .hl-act{display:flex;gap:10px;margin-top:4px} .hl-act button{border:0;border-radius:14px;padding:12px 20px;font:600 15px "Golos Text",sans-serif;cursor:pointer;background:transparent;color:var(--ink-2)}
@@ -1602,3 +1602,6 @@ body.live .dock{top:auto;bottom:calc(env(safe-area-inset-bottom,0px) + 16px)}
 .hl-step b{font-size:15px;font-weight:700} .hl-step small{font-size:12.5px;color:#5B6A60}
 .hl-step.done b{color:#5B6A60;text-decoration:line-through;text-decoration-thickness:1px}
 @media (max-width:720px){ .hcalm.okc.hl-start .vit{display:flex;flex-direction:column;padding:4px 6px} }
+
+/* digits line up without a monospace font (its dotted zero is not wanted) */
+body{font-variant-numeric:tabular-nums}

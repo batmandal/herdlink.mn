@@ -9,7 +9,7 @@
 <style>
 :root{--bg:#F2EDE5;--surface:#FBF8F3;--surface2:#F5F0E8;--surface3:#E9E1D4;--ink:#2A231C;--ink2:#4F4439;--ink3:#6E6152;--line:#E0D6C8;--line2:#CBBDA9;
   --pri:#1F5A43;--on-pri:#FBF8F3;--pri-soft:#E3ECE4;--ok:#3A6E1F;--warn-ink:#8A4A00;--warn-bg:#FBEFD6;--warn-dot:#C77700;--danger-ink:#A8261B;--danger-bg:#FBE9E5;--danger-dot:#BF3324;
-  --route:#2F6FB5;--land:#E6E0CF;--field:#D7D0B5;--fence:#C9982F;--feed:#1B1F1C;--f-ui:"Golos Text",system-ui,-apple-system,"Segoe UI",sans-serif;--f-m:"IBM Plex Mono",ui-monospace,Menlo,monospace;
+  --route:#2F6FB5;--land:#E6E0CF;--field:#D7D0B5;--fence:#C9982F;--feed:#1B1F1C;--f-ui:"Golos Text",system-ui,-apple-system,"Segoe UI",sans-serif;--f-m:"Golos Text",system-ui,sans-serif;
   color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0E1726;--surface:#131E30;--surface2:#18243A;--surface3:#1F2C45;--ink:#F2F3F5;--ink2:#C3C8D2;--ink3:#A1A7B4;--line:rgba(255,255,255,.09);--line2:rgba(255,255,255,.17);
   --pri:#E8ECF1;--on-pri:#0E1726;--pri-soft:rgba(232,236,241,.10);--ok:#5CC48A;--warn-ink:#F5C451;--warn-bg:#3B3320;--warn-dot:#F2B544;--danger-ink:#FF8A7E;--danger-bg:#3E2326;--danger-dot:#FF6B5E;--route:#6AA9FF;--land:#151A22;--field:#1C2330;--fence:#E2B654;--feed:#06080A;color-scheme:dark}}
@@ -132,6 +132,7 @@ svg.i{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.7;stro
 @media (max-width:1180px){ .grid{grid-template-columns:minmax(0,1fr) minmax(300px,.8fr)} .grid .colFeed{grid-column:1} }
 @media (max-width:860px){ .grid{grid-template-columns:1fr} .pre{grid-template-columns:repeat(2,1fr)} .feat{grid-template-columns:1fr} .tele{grid-template-columns:repeat(2,1fr)} .pnav .pill{display:none} #app{padding:10px} }
 @media (prefers-reduced-motion:reduce){ .pingc{animation:none} .lock{transition:none} }
+body{font-variant-numeric:tabular-nums}
 </style>
 </head>
 <body>

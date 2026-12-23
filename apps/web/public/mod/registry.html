@@ -11,7 +11,7 @@
   --bg:#E9EDEB;--surface:#FFFFFF;--surface2:#F4F6F5;--surface3:#EBEFED;--ink:#14201B;--ink2:#3E4C46;--ink3:#5B6A64;--line:#DCE2DF;--line2:#C3CDC8;
   --pri:#1E6A55;--on-pri:#FFFFFF;--pri-soft:#E2EFEA;--link:#1A5E4B;--warn-ink:#8A5600;--warn-bg:#FFF2D6;--warn-dot:#D9961B;--danger-ink:#A8262B;--danger-bg:#FCE8E8;--danger-dot:#D33A3F;
   --paper:#FFFFFF;--paper-ink:#1B2420;--shadow:0 1px 2px rgba(20,32,27,.06),0 8px 24px rgba(20,32,27,.06);
-  --f-ui:"Onest",system-ui,-apple-system,"Segoe UI",sans-serif;--f-h:"Geologica","Onest",system-ui,sans-serif;--f-m:"IBM Plex Mono",ui-monospace,Menlo,monospace;
+  --f-ui:"Onest",system-ui,-apple-system,"Segoe UI",sans-serif;--f-h:"Geologica","Onest",system-ui,sans-serif;--f-m:"Onest",system-ui,sans-serif;
   color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
   --bg:#0C1210;--surface:#151D1A;--surface2:#1B2521;--surface3:#212D28;--ink:#E8EEEB;--ink2:#B6C3BD;--ink3:#90A099;--line:#26332E;--line2:#36453F;
@@ -489,6 +489,7 @@ html[data-nav="back"]::view-transition-old(pages){animation-name:vt-out-r}html[d
   .back{min-height:48px;font-size:15px}
 }
 .rsim>b{display:flex;align-items:center;gap:8px;cursor:pointer;user-select:none}
+body{font-variant-numeric:tabular-nums}
 </style>
 </head>
 <body>
