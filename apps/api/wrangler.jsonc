@@ -15,5 +15,9 @@
   ],
   "durable_objects": { "bindings": [{ "name": "FARM", "class_name": "FarmHub" }] },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["FarmHub"] }],
+  // login / register attempts per IP and per phone (Workers rate limiting: counts per Cloudflare location, no DB writes)
+  "ratelimits": [
+    { "name": "AUTH_LIMIT", "namespace_id": "1001", "simple": { "limit": 10, "period": 60 } }
+  ],
   "observability": { "enabled": true }
 }

@@ -23,7 +23,7 @@ const app = new Hono<{ Bindings: Env; Variables: Vars }>().basePath('/api');
 const db = (c: C) => drizzle(c.env.DB);
 const hub = (c: C, farmId: string) => c.env.FARM.get(c.env.FARM.idFromName(farmId));
 const isUnique = (e: unknown) => /UNIQUE constraint/.test(`${e} ${(e as { cause?: unknown })?.cause ?? ''}`);
-const fail = (status: 400 | 401 | 403 | 404 | 409, message: string) => { throw new HTTPException(status, { message }); };
+const fail = (status: 400 | 401 | 403 | 404 | 409 | 429, message: string) => { throw new HTTPException(status, { message }); };
 
 async function body<S extends z.ZodType>(c: C, schema: S): Promise<z.infer<S>> {
   const raw = await c.req.json().catch(() => fail(400, 'JSON буруу байна'));
@@ -62,8 +62,15 @@ async function me(c: C, userId: string): Promise<Me> {
   return { id: u!.id, name: u!.name, phone: u!.phone, farms };
 }
 
+/* too many login / register tries from one IP or for one phone → 429 for a minute */
+async function authLimit(c: C, ...keys: string[]) {
+  const rl = c.env.AUTH_LIMIT; if (!rl) return;
+  for (const key of keys) if (!(await rl.limit({ key })).success) fail(429, 'Олон удаа оролдлоо. 1 минутын дараа дахин оролдоно уу');
+}
+
 app.post('/auth/register', async (c) => {
   const inp = await body(c, registerInput);
+  await authLimit(c, 'reg:' + (c.req.header('cf-connecting-ip') ?? '-'));
   const d = db(c);
   const [dup] = await d.select({ id: t.users.id }).from(t.users).where(eq(t.users.phone, inp.phone));
   if (dup) fail(409, 'Энэ дугаар бүртгэлтэй байна');
@@ -80,6 +87,7 @@ app.post('/auth/register', async (c) => {
 
 app.post('/auth/login', async (c) => {
   const inp = await body(c, loginInput);
+  await authLimit(c, 'ip:' + (c.req.header('cf-connecting-ip') ?? '-'), 'phone:' + inp.phone);
   const [u] = await db(c).select().from(t.users).where(eq(t.users.phone, inp.phone));
   const ok = await verifyPassword(inp.password, u?.passwordHash ?? DUMMY_HASH);
   if (!u || !ok) fail(401, 'Утасны дугаар эсвэл нууц үг буруу байна');
@@ -247,6 +255,15 @@ app.get('/farms/:farmId/gps', async (c) => {
     .where(and(eq(t.collars.farmId, c.var.farmId), gte(t.gpsFixes.ts, since))).orderBy(t.gpsFixes.ts);
   const by = new Map<string, GpsCollar['fixes']>();
   for (const f of fixes) { const l = by.get(f.id) ?? []; l.push([f.ts, f.lat, f.lng]); by.set(f.id, l); }
+  // a collar silent for a day still shows where it was last seen
+  const quiet = cols.map(({ c: k }) => k.id).filter((id) => !by.has(id));
+  if (quiet.length) {
+    const r = await c.env.DB.prepare(
+      `SELECT g.collar_id id, g.ts, g.lat, g.lng FROM gps_fixes g JOIN (SELECT collar_id, max(ts) m FROM gps_fixes
+         WHERE collar_id IN (SELECT value FROM json_each(?1)) GROUP BY collar_id) x ON x.collar_id = g.collar_id AND x.m = g.ts`,
+    ).bind(JSON.stringify(quiet)).all<{ id: string; ts: number; lat: number; lng: number }>();
+    for (const f of r.results) by.set(f.id, [[f.ts, f.lat, f.lng]]);
+  }
   return c.json(cols.map(({ c: k, tag }): GpsCollar => ({ id: k.id, serial: k.serial, herd: k.herd, battery: k.battery, animalTag: tag, fixes: by.get(k.id) ?? [] })));
 });
 

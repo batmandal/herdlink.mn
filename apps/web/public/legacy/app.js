@@ -2453,7 +2453,9 @@ if(HL_BOOT){ (function(){
     fit(); setTimeout(fit,150); setTimeout(fit,800);
     const per={}; list.forEach(c=>{ const n=HERD_N[c.herd]||c.herd; per[n]=(per[n]||0)+1; });
     document.getElementById('mapLg').innerHTML=Object.entries(per).map(([n,k])=>`<span><i style="background:${HERD_COL[list.find(c=>(HERD_N[c.herd]||c.herd)===n).herd]}"></i>${n} ${k}</span>`).join('');
-    document.getElementById('mapCnt').textContent=`${list.length} хүзүүвч`; }
+    const last=Math.max(...list.map(c=>c.fixes[c.fixes.length-1][0])), old=Date.now()-last>2*3600e3;
+    { const lv=mapCard.querySelector('.lv-live'); if(lv) lv.hidden=old; }
+    document.getElementById('mapCnt').textContent=old?`${list.length} хүзүүвч · сүүлд ${new Date(last).toLocaleString('mn-MN',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'})}`:`${list.length} хүзүүвч`; }
 
   /* switching a module on is saved for the farm */
   { const _on=moduleOn; moduleOn=function(id){ const was=isOn(id); _on(id); if(!was) api(`/farms/${farmId}/modules`,{method:'POST',body:{module:id}}).catch(fail); }; }
